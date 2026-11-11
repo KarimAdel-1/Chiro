@@ -199,4 +199,4 @@ Full plan and exit gates: [product spec §12](docs/product/spec.md).
 
 ## License
 
-[MIT](LICENSE) © 2026 The Kivra authors
+[MIT](LICENSE) © 2026 [KarimAdel-1](https://github.com/KarimAdel-1)
