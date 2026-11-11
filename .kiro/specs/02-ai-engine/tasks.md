@@ -1,0 +1,83 @@
+# Implementation Plan: AI Engine Foundation
+
+Prerequisite: Phase 0 tasks 1–7 (database, auth, permissions, tenant isolation). Each task ends with its verification step; report the exact commands and results. Tests never call paid providers.
+
+- [ ] 1. Package and configuration
+  - [ ] 1.1 Create `packages/ai` (tsconfig, lint, vitest configs, `prompts/` folder); add a lint rule (`no-restricted-imports`) blocking `openai` outside `src/providers`
+  - [ ] 1.2 `config/models.ts`: tier → model (+ fallback) from `aiEnv`; `config/prices.ts`: validated price table; startup check that every configured model has a price
+  - Verify: unit tests for config validation; lint fails on a deliberate forbidden import
+  - _Requirements: 1.1, 1.2, 3.3_
+
+- [ ] 2. Providers
+  - [ ] 2.1 `LlmProvider` interface + `FakeLlmProvider` (scripted responses, tool calls, errors, invalid JSON, latency)
+  - [ ] 2.2 `OpenAiProvider` (official SDK): structured output, streaming, embeddings with `dimensions`, cached-token accounting, error mapping
+  - Verify: unit tests with the fake provider; a contract test for `OpenAiProvider` using a mocked HTTP layer
+  - _Requirements: 1.6, 12.1_
+
+- [ ] 3. Database tables for AI
+  - [ ] 3.1 Enable `vector`; add `workflow_runs`, `llm_usage`, `workspace_ai_limits`, `graph_checkpoints`, `graph_writes`, `kb_documents`, `kb_chunks`, `embedding_cache` with RLS, grants and indexes per design.md (`llm_usage` append-only)
+  - [ ] 3.2 Repositories for each table (workspace `Scope` only)
+  - [ ] 3.3 RLS integration tests for every new tenant table
+  - Verify: `pnpm db:migrate && pnpm test:integration --filter database`
+  - _Requirements: 2.2, 3.1, 3.4, 7.2, 9.1_
+
+- [ ] 4. Gateway
+  - [ ] 4.1 Router, cost calculation, token estimate
+  - [ ] 4.2 Budget guard (`BudgetHandle`) with refusal before the provider call
+  - [ ] 4.3 Retry classification + exponential backoff with jitter + fallback model
+  - [ ] 4.4 Structured output validation + single repair attempt
+  - [ ] 4.5 Ledger writes and tracing spans for every call (success and failure)
+  - Verify: unit tests per piece; an integration test checks ledger rows and RLS
+  - _Requirements: 1.3–1.5, 2.1, 2.4, 3.1–3.2, 10.1_
+
+- [ ] 5. Registries
+  - [ ] 5.1 Prompt registry: file loader, front-matter variables, strict rendering, content hash
+  - [ ] 5.2 Tool registry: definitions, input/output validation, permission check against the acting user's role, timeouts
+  - [ ] 5.3 Agent registry: definitions validated at startup (unknown tool/prompt fails)
+  - Verify: unit tests, including startup failure cases
+  - _Requirements: 4.1–4.3, 5.1–5.5, 6.1–6.5_
+
+- [ ] 6. Agent executor
+  - [ ] 6.1 Tool loop with allow-list, parallel tool runs, structured tool errors, iteration cap, immutable message building
+  - Verify: unit tests with the fake provider (normal path, disallowed tool, invalid tool input, iteration limit, output schema failure)
+  - _Requirements: 4.4, 4.5, 6.3_
+
+- [ ] 7. Safety layer
+  - [ ] 7.1 Protected-topic blocklist with a test suite of allowed and blocked questions
+  - [ ] 7.2 `small`-tier classifier with the fail-closed wrapper
+  - [ ] 7.3 Grounding validators (segments/facts/chunks exist in workspace; quote matches source)
+  - [ ] 7.4 Untrusted-content wrapping
+  - Verify: unit + integration tests; classifier timeout → blocked
+  - _Requirements: 5.5, 8.1–8.5_
+
+- [ ] 8. Workflow runtime
+  - [ ] 8.1 `RlsCheckpointSaver` implementing LangGraph's checkpoint-saver interface on our tables via `withWorkspace()`
+  - [ ] 8.2 `WorkflowRunner.start` (reservation transaction + pg-boss enqueue + idempotency), `resume`, `cancel`
+  - [ ] 8.3 Fan-out concurrency limiter; degraded node outputs
+  - [ ] 8.4 Sample graph fixture: two parallel agents → grounding validator → human interrupt → finish
+  - Verify: integration tests: resume after a forced failure skips completed nodes; interrupt → approve; cancel stops before the next call; same idempotency key → same run; budget exceeded → not started; concurrent starts respect `max_concurrent_runs`; checkpoint rows invisible to another workspace
+  - _Requirements: 2.3, 2.5, 7.1–7.8_
+
+- [ ] 9. RAG
+  - [ ] 9.1 Chunker (heading/paragraph aware, overlap, source locations)
+  - [ ] 9.2 Ingestion job (extract → chunk → embed with cache → store)
+  - [ ] 9.3 Hybrid retrieval (vector + full-text, RRF, filters)
+  - Verify: unit tests (chunker, RRF); integration tests (ingest + retrieve with the fake embedder; cross-workspace isolation; document deletion removes chunks)
+  - _Requirements: 9.1–9.6_
+
+- [ ] 10. Observability
+  - [ ] 10.1 OpenTelemetry tracing helpers; Langfuse exporter enabled only by env; no-op otherwise
+  - [ ] 10.2 Aggregate usage queries for the AI Ops data API (cost by day/tier/agent/workflow/workspace)
+  - Verify: a test asserts that spans carry no content attributes; aggregate queries tested on seeded ledger rows
+  - _Requirements: 3.5, 10.1–10.4_
+
+- [ ] 11. Evaluation harness
+  - [ ] 11.1 `evals/` dataset format, runner, deterministic metrics, optional judge, baseline comparison report
+  - [ ] 11.2 A CI step running evals on recorded fixtures only
+  - Verify: `pnpm eval --fixtures` produces a report; a deliberately broken fixture lowers the score and fails the threshold
+  - _Requirements: 11.1–11.4_
+
+- [ ] 12. Exit gate
+  - [ ] 12.1 Run the sample workflow end to end on the fake provider in CI
+  - [ ] 12.2 **⚠ paid call: ask first.** Manual live run on OpenAI with a $0.10 budget; compare ledger cost with the provider's usage
+  - Verify: report the commands, results, ledger totals and known gaps

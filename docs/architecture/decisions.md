@@ -1,0 +1,153 @@
+# Architecture Decision Records
+
+Status key: **Accepted** · **Deferred** (good idea, not now) · **Rejected**.
+Date of all entries: 9 November 2026 unless noted. Licences and repo health were checked on GitHub the same day.
+
+---
+
+## ADR-001 — TypeScript everywhere · Accepted
+
+**Decision:** web app, API, realtime service, worker, AI engine and desktop app are all TypeScript (Node.js 24).
+**Why:** one language and one set of Zod schemas from database to desktop UI; the foundation (database, RLS, tests) already exists in TypeScript; LangGraph.js, the OpenAI SDK and Electron are first-class in TypeScript.
+**Rejected alternative:** a Python/FastAPI AI service. It adds a second runtime, cross-language contracts and duplicated validation. Its only real benefit (the more mature Python LangGraph) doesn't outweigh that.
+
+## ADR-002 — Self-hosted on a Windows server with Docker · Accepted
+
+**Decision:** production runs on a dedicated Windows PC using **Docker Desktop with the WSL2 backend**. Every service is a container. Public access goes through **Cloudflare Tunnel** (`cloudflared`, Apache-2.0): HTTPS, no open inbound ports, no exposed home IP.
+**Operations:** BitLocker on all disks; nightly `pg_dump` + storage backup to an off-site location (with a restore test); Windows Update active hours outside interview times; containers set to `restart: unless-stopped`; the host firewall allows only the tunnel.
+**Why:** containers give the same environment in development, on the server and in any future cloud. Moving later is a redeploy, not a rewrite.
+**Note:** check that Docker Desktop's licence terms (free for small businesses) apply to you. For paying customers' candidate data, plan a move to managed cloud infrastructure; nothing in the design ties us to this PC.
+
+## ADR-003 — PostgreSQL 17 + pgvector, with RLS · Accepted
+
+**Decision:** one PostgreSQL database for relational data, vectors (pgvector), job queue (ADR-004) and LangGraph checkpoints. Tenant isolation: API checks + workspace-scoped repositories + row-level security (already built in Phase 0).
+**Why:** fewer moving parts. RLS covers embeddings and agent state as well, so tenant isolation never depends on a second datastore.
+**Deferred:** a dedicated vector database (Qdrant). Revisit only if measured retrieval load requires it.
+
+## ADR-004 — Background jobs: pg-boss · Accepted
+
+**Decision:** `pg-boss` (MIT, ~4.1k stars, active) for queues, retries with backoff, scheduling, dead-letter queues and concurrency limits.
+**Why:** jobs live in PostgreSQL, so a job can be enqueued **in the same transaction** as the data it acts on (no lost or phantom jobs), and no Redis is needed.
+**Rejected:** Celery (Python, and no official Windows support); BullMQ (needs Redis just for queues); Temporal (powerful but heavy; LangGraph checkpoints already give us resumable workflows).
+
+## ADR-005 — Authentication: Better Auth · Accepted
+
+**Decision:** `better-auth` (MIT, ~30.7k stars, active), running in our own PostgreSQL.
+**Why:** no third-party identity store for candidate-adjacent data. Email/password, OAuth, 2FA, passkeys and session management are built in, so we don't write our own crypto. It sits behind our `AuthService` interface. The desktop app signs in through a browser-based flow.
+
+## ADR-006 — LLM provider: OpenAI, behind our own AI gateway · Accepted
+
+**Decision:** OpenAI (official `openai` SDK, Apache-2.0) for chat models, embeddings and speech-to-text. Every model call goes through **our AI gateway** (`packages/ai`). The gateway:
+
+- **routes by task tier** to the model configured in env: `fast` (live copilot), `balanced` (extraction, planning), `advanced` (assessment, critic), `small` (classification, tagging), `embedding`;
+- **enforces token and cost budgets** per agent, workflow run and workspace _before_ calling;
+- **records every call** in an `llm_usage` ledger (workspace, workflow run, agent, prompt version, model, tokens, cost, latency);
+- **retries** only errors that can recover, with backoff, and supports a fallback model or provider;
+- **validates structured output** with Zod, with one constrained repair attempt.
+  **Why:** budgets and cost attribution are product features (per-tenant limits, the AI Ops dashboard), so they belong in our database, not only in an external tool.
+  **Deferred:** LiteLLM proxy. With one provider our gateway is enough. LiteLLM speaks the OpenAI API format, so it can slot in later as a provider without code changes.
+
+## ADR-007 — Orchestration: LangGraph.js, configuration-driven agents · Accepted
+
+**Decision:** `@langchain/langgraph` (MIT) for workflows, with the PostgreSQL checkpointer for durable, resumable runs and human-approval interrupts. LangChain.js only where it adds value (e.g. text splitters); no LangChain abstractions in business logic.
+**Rules:**
+
+- **Agent registry:** every agent is versioned config (prompt ID + version, model tier, allowed tools, input/output schemas, max iterations, token budget, timeout, retries, permissions).
+- **Routing in code:** our workflows are known, so code decides the path. LLM agents do only the judgement steps. No LLM "supervisor" choosing workflows.
+- **Plain code wherever possible:** permission checks, quote/segment validation, scoring arithmetic and JSON formatting are code, not LLM calls.
+- **Structured messages between agents:** typed state, never free-form paragraphs.
+- **Least privilege:** agents get only the tools and data they need. Tools enforce tenant scope themselves; an agent is never trusted to enforce permissions.
+- **Framework independence:** domain logic lives in plain modules; LangGraph only wires them together, so it could be swapped.
+
+## ADR-008 — RAG: pgvector + hybrid search · Accepted
+
+**Decision:** chunks and embeddings in PostgreSQL (`workspace_id` + RLS). Retrieval = vector similarity + PostgreSQL full-text search, merged with reciprocal-rank fusion; metadata filters (role, client, document type); every chunk keeps a source reference for citation.
+**Used for:** workspace question bank, rubric library, client knowledge (job descriptions, tech stacks, interview guidelines), later cross-candidate search.
+**Not used for:** a single CV or a single transcript. They fit in context, and chunking would weaken exact-quote evidence.
+**Deferred:** a separate re-ranking model; Unstructured/OCR for scanned documents.
+
+## ADR-009 — Speech-to-text: OpenAI realtime transcription, direct from the desktop app · Accepted
+
+**Decision:**
+
+- The desktop app streams audio **directly to OpenAI realtime transcription** using a **short-lived client token** minted by our API. The API mints one only for an authenticated interviewer, on an assigned interview, after the consent gate.
+- Video calls open **two sessions** (mic = interviewer, system audio = candidate), so speaker labels come for free.
+- The app sends transcript segments to `apps/realtime` over WSS, where the copilot graph runs.
+- After the interview, the worker **re-transcribes the uploaded recording** with a speaker-labelling batch model. That transcript is the source of truth for the report.
+  **Why:** no audio passes through our server (important for a self-hosted PC's upload bandwidth), one fewer hop of latency, and no long-lived provider key on the client.
+  **Risk:** speaker labels while streaming in person aren't confirmed for OpenAI. Mitigation: the one-click "this is the candidate" confirmation; the `StreamingSttProvider` adapter allows Deepgram/AssemblyAI if the spike shows it's needed.
+
+## ADR-010 — Observability: Langfuse (self-hosted) + OpenTelemetry · Accepted
+
+**Decision:**
+
+- **Langfuse** self-hosted in Docker for LLM traces, prompt and version tracking, evaluation scores, and token/cost views. Only the MIT-licensed core; we don't enable `ee/` features.
+- **OpenTelemetry** (Apache-2.0) for distributed traces across web, realtime and worker.
+- **pino** (MIT) for structured logs with redaction.
+- **Sentry SDK** (MIT) for errors, optional via env.
+  **Why self-hosted:** traces contain candidate content, so they stay on our infrastructure.
+  **Note:** budget _enforcement_ uses our own `llm_usage` ledger (ADR-006), never the observability tool.
+
+## ADR-011 — Object storage: SeaweedFS (S3 API) · Accepted
+
+**Decision:** SeaweedFS (Apache-2.0, ~36k stars, active), accessed only through our `packages/storage` S3 client with short-lived signed URLs. In the cloud, the same code points at S3 or R2.
+**Rejected:** MinIO. Its GitHub repository is archived (checked 9 Nov 2026), and it's AGPL-3.0.
+
+## ADR-012 — Desktop app: Electron · Accepted
+
+**Decision:** Electron (MIT) + React + TypeScript, Windows first. Reuses `packages/ui`, `packages/validation`, `packages/shared`.
+
+## ADR-013 — Prompt caching instead of semantic answer caching · Accepted
+
+**Decision:** rely on OpenAI's automatic prompt caching (stable prefix first: system → agent instructions → rubric → CV → plan → growing transcript), plus caches keyed on content (CV parse by file checksum, embeddings by chunk hash).
+**Rejected:** semantic caching of LLM answers. Requests are about one specific candidate, so hits would be rare, and a cache shared across requests risks cross-tenant leakage.
+
+## ADR-014 — Licensing policy · Accepted
+
+- **Allowed dependency licences:** MIT, Apache-2.0, BSD-2/3-Clause, ISC, PostgreSQL, 0BSD, CC0, Unlicense.
+- **Not allowed as dependencies:** AGPL, GPL (for linked code), SSPL, BUSL, Elastic License, "personal use"/commercial-restricted source licences, and any `ee/`-licensed directories.
+- **Reference repositories** are read for ideas only; **never copy code**.
+- **CI runs a licence check** over all production dependencies and fails on disallowed licences.
+- Desktop builds ship a third-party notices file.
+
+## ADR-015 — Deferred SaaS capabilities · Deferred
+
+Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent marketplace, A/B testing of prompts and models, LLM-generated agent configurations. **Built now:** per-workspace spend limits and usage metering, because they protect costs from day one.
+
+## ADR-016 — Email: Resend (HTTP API) in production, file outbox in development · Accepted
+
+**Date:** 10 November 2026.
+**Decision:** transactional email (verification, password reset, invitations) goes through our `Mailer` interface (`apps/web/src/server/email`). Production uses **Resend's HTTP API** (`EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` on a verified domain). Development uses a **file outbox** (`.outbox/`, viewable at `/dev/outbox`), which env validation forbids in production.
+**Why:** the server is a self-hosted Windows PC (ADR-002). Home and small-office connections often block or blacklist outbound SMTP, so an HTTPS API is the reliable path. Resend needs no SDK (one `fetch`), has a free tier for early access, and handles SPF/DKIM. The outbox lets anyone run the full sign-up and invitation flow locally with no account.
+**Security rules:** email content and links are never logged (template name and status only); provider error bodies aren't logged; sending is fire-and-forget so response timing doesn't reveal whether an account exists; invitation emails go out only after the transaction commits.
+**Verification policy:** soft verification. People can sign in straight away, but **accepting an invitation requires a verified email**, because the invitation check relies on email ownership.
+**Later:** move sending to a durable pg-boss job with retries when `apps/worker` exists (task 9.2). An SMTP adapter can be added behind the same interface if a customer needs their own mail server.
+
+## ADR-017 — Licence exceptions: GSAP and the Geist font · Accepted
+
+**Date:** 10 November 2026.
+**GSAP** (`gsap`, ScrollTrigger) is used on the public site at the product owner's explicit request, for Lenis-driven smooth scrolling and scroll-scrubbed effects. Its licence is GSAP's "Standard no-charge licence": free for commercial use, but **not** an OSI open-source licence, and it forbids use in tools that compete with Webflow's visual animation builder. Kivra is not such a tool, so the restriction doesn't apply. Recorded as a deliberate exception to ADR-014; the CI licence check must allow-list `gsap` by name. Keep GSAP to the public site; the product UI uses Motion (MIT).
+**Geist** (`geist`, SIL Open Font License 1.1) is the typeface. OFL-1.1 is permitted for **fonts only** (it's the standard licence for open fonts).
+
+## ADR-018 — Design system and motion policy · Accepted
+
+**Date:** 10 November 2026.
+**Design system:** `designs/` is the reference (landing video + stills). One set of tokens in `apps/web/src/app/globals.css`: warm off-white canvas, ink pill buttons, white secondary pills, flat cards (**no shadows**), Geist type with a measured scale (`text-display`, `text-title`), the aurora palette for colour accents. The public site is full-bleed (no frame). Shared building blocks: `SectionHeading`, `PageHero`, `FeatureGrid`, `FinalCta`, the icon set, and the motion primitives (`RevealWords`, `RevealLines`, `FadeIn`, `Stagger`, `CountUp`, `Ribbon`, `DiagonalGlow`).
+**Motion policy (product owner's decision):** animations are **always on**, regardless of the operating system's "reduce motion" setting, and there is no on-site toggle. Components must not use `useReducedMotion()` or `motion-safe:`/`motion-reduce:` variants; Motion is configured with `reducedMotion="never"`. Smooth scrolling is Lenis driven by GSAP's ticker with ScrollTrigger synced.
+**Accessibility trade-off (accepted by the product owner):** WCAG 2.2.2 expects a pause control for motion that loops for more than 5 seconds. Looping effects (aurora drift, ribbon breathing, marquee) are kept slow and subtle to limit the impact.
+**Smooth scrolling gotcha:** Lenis 1.3+ defaults to `respectReducedMotion: true`, which silently disables smoothing when Windows "Animation effects" (or any OS reduce-motion setting) is off. We set it to `false` (`components/motion/smooth-scroll.tsx`), in the root layout, so it applies on every page. `tests/e2e/check-smooth.mjs` verifies it with reduce-motion emulated.
+**Site structure (10 Nov 2026):** mega-menu navigation (Product, Solutions, Resources, Pricing) driven by `lib/nav.ts`; the header hides on scroll down and returns on scroll up. Every product module (`/product/[slug]`) and audience (`/solutions/[slug]`) has its own page, built from `lib/content/*`; hub pages (`/product`, `/solutions`, `/security`, `/pricing`, `/about`, `/contact`, `/faq`, legal) each use a distinct layout from the shared blocks in `components/marketing/page-blocks.tsx`.
+
+## ADR-019 — Assessment agents and an explainable 0–100 candidate score · Accepted
+
+**Date:** 10 November 2026.
+**Decision:** post-interview assessment is split into specialised agents (answer evaluator, CV consistency checker, competency assessors, communication & language assessor, company policy agent, report writer, critic, fairness guard, comparison agent; catalogue in `docs/product/agents.md`). Each candidate gets a **0–100 score** computed by deterministic code from **human-confirmed** ratings and the company's competency weights, shown with its breakdown and coverage ("Insufficient evidence" below the threshold). Company hiring policy (weights, must-haves, knock-outs, languages, custom rules) is configurable and versioned.
+**Why:** customers want a fast, comparable summary; a calculated, explainable score gives them one without a black-box number. Keeping the formula in code makes it auditable (bias audits such as NYC Local Law 144) and reproducible (formula, weights and policy versions stored with each score).
+**Boundaries:** the interviewer and hiring team decide; nothing is auto-rejected, auto-shortlisted or highlighted as "top"; communication is assessed from content only (never accent, tone, pace or emotion); language only when the role requires it; the comparison agent cannot recommend a candidate.
+**Supersedes:** the earlier rule "no single candidate score" (spec v2 §7), replaced by this explainable, human-confirmed score.
+
+## ADR-020 — Candidate notice and consent · Accepted
+
+**Date:** 10 November 2026.
+**Decision:** candidates are always told, before capture, that the interview is recorded, transcribed and AI-assisted, and that people make the decisions. The product supplies an invitation notice line, a start-of-interview script, and a one-click confirmation in the desktop app that is logged (who, when, notice version, consent mode). Each workspace chooses **notice only** or **explicit agreement** for its jurisdictions.
+**Why:** a human making the final decision does not remove the duty to inform: recording laws (all-party consent in several US states, in person too), GDPR transparency, and the EU AI Act's duty to inform people subject to AI that assists decisions about them all still apply. Human decision-making does keep the product outside GDPR Article 22 (solely automated decisions). Legal review of default wording before launch.

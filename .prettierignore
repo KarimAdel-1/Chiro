@@ -1,0 +1,10 @@
+node_modules
+dist
+.next
+coverage
+.turbo
+pnpm-lock.yaml
+.pgdata
+packages/database/drizzle/meta
+*.docx
+.outbox

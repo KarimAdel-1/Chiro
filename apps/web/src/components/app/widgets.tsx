@@ -1,0 +1,355 @@
+"use client";
+
+import { motion } from "motion/react";
+import Link from "next/link";
+import { useState } from "react";
+import { Icon } from "../icons";
+import { CountUp } from "../motion/count-up";
+import { EASE_OUT } from "../motion/reveal";
+import { cx } from "../ui";
+import { PanelHeader, RoundButton } from "./kit";
+
+/* ------------------------------------------------------------------ Gauge */
+
+/** Semicircle gauge (designs: "Hiring ratio", "Hiring insights"). */
+export function Gauge({
+  value,
+  max = 100,
+  label,
+  display,
+  decimals = 0,
+}: {
+  value: number;
+  max?: number;
+  label: string;
+  display?: number;
+  decimals?: number;
+}) {
+  const pct = Math.max(0, Math.min(1, value / max));
+  const d = "M 16 104 A 88 88 0 0 1 192 104";
+  return (
+    <div className="relative mx-auto w-full max-w-[260px]">
+      <svg viewBox="0 0 208 112" className="w-full overflow-visible">
+        <path d={d} fill="none" stroke="#e4e4df" strokeWidth="5" strokeLinecap="round" />
+        <motion.path
+          d={d}
+          fill="none"
+          stroke="#0d0d10"
+          strokeWidth="13"
+          strokeLinecap="round"
+          initial={{ pathLength: 0, opacity: 0 }}
+          whileInView={{ pathLength: pct, opacity: 1 }}
+          viewport={{ once: true }}
+          transition={{ duration: 1.6, ease: EASE_OUT, delay: 0.2 }}
+        />
+      </svg>
+      <div className="absolute inset-x-0 bottom-0 text-center">
+        <p className="text-[40px] leading-none font-light tracking-[-0.04em]">
+          {decimals ? (
+            (display ?? value).toFixed(decimals)
+          ) : (
+            <CountUp to={display ?? value} duration={1.6} delay={0.2} />
+          )}
+        </p>
+        <p className="mt-1.5 text-[12px] text-subtle">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+export function GaugeCard({
+  title,
+  subtitle,
+  value,
+  max,
+  display,
+  decimals,
+  label,
+  legend,
+  href,
+}: {
+  title: string;
+  subtitle?: string;
+  value: number;
+  max?: number;
+  display?: number;
+  decimals?: number;
+  label: string;
+  legend?: { label: string; value: string; tone: string }[];
+  href?: string;
+}) {
+  return (
+    <section className="rounded-[24px] border border-white/90 bg-white/70 p-5 backdrop-blur-xl">
+      <PanelHeader
+        title={title}
+        subtitle={subtitle}
+        action={<RoundButton icon="more" label={`${title} options`} href={href} />}
+      />
+      <div className="mt-6">
+        <Gauge value={value} max={max} display={display} decimals={decimals} label={label} />
+      </div>
+      {legend ? (
+        <ul className="mt-6 space-y-2.5">
+          {legend.map((l) => (
+            <li key={l.label} className="flex items-center gap-2.5 text-[12.5px]">
+              <span className={cx("h-2 w-6 rounded-full", l.tone)} />
+              <span className="flex-1 text-muted">{l.label}</span>
+              <span className="font-medium tabular-nums">{l.value}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ Pipeline mix */
+
+/** Coloured segment bar with a legend (designs: "Acquisitions"). */
+export function PipelineMix({
+  title,
+  items,
+}: {
+  title: string;
+  items: { label: string; value: number; tone: string }[];
+}) {
+  const total = items.reduce((a, i) => a + i.value, 0);
+  return (
+    <section className="rounded-[24px] border border-white/90 bg-white/70 p-5 backdrop-blur-xl">
+      <PanelHeader title={title} action={<RoundButton icon="more" label={`${title} options`} />} />
+      <div className="mt-6 flex gap-1.5">
+        {items.map((i, idx) => (
+          <motion.span
+            key={i.label}
+            className={cx("block h-3 origin-left rounded-full", i.tone)}
+            style={{ flexGrow: i.value }}
+            initial={{ scaleX: 0 }}
+            whileInView={{ scaleX: 1 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.9, ease: EASE_OUT, delay: 0.15 + idx * 0.12 }}
+          />
+        ))}
+      </div>
+      <ul className="mt-6 space-y-3">
+        {items.map((i) => (
+          <li key={i.label} className="flex items-center gap-2.5 text-[13px]">
+            <span className={cx("h-2.5 w-6 rounded-full", i.tone)} />
+            <span className="flex-1 text-ink">{i.label}</span>
+            <span className="text-muted tabular-nums">{Math.round((i.value / total) * 100)}%</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ Schedule */
+
+export type ScheduleItem = {
+  dayOffset: number;
+  time: string;
+  title: string;
+  kind: string;
+  href?: string;
+};
+
+/** Week strip + kind tabs + time list (designs: "Schedule"). Dates come from the server. */
+export function ScheduleWidget({
+  days,
+  items,
+  kinds,
+  href,
+}: {
+  days: { offset: number; weekday: string; date: number }[];
+  items: ScheduleItem[];
+  kinds: string[];
+  href?: string;
+}) {
+  const [day, setDay] = useState(0);
+  const [kind, setKind] = useState<string | null>(null);
+  const list = items
+    .filter((i) => i.dayOffset === day && (!kind || i.kind === kind))
+    .sort((a, b) => a.time.localeCompare(b.time));
+
+  return (
+    <section className="rounded-[24px] border border-white/90 bg-white/70 p-5 backdrop-blur-xl">
+      <PanelHeader
+        title="Schedule"
+        action={<RoundButton icon="arrowUpRight" label="Open interviews" href={href} />}
+      />
+      <div className="mt-5 grid grid-cols-6 gap-1 text-center">
+        {days.map((d) => {
+          const active = d.offset === day;
+          const has = items.some((i) => i.dayOffset === d.offset);
+          return (
+            <button
+              key={d.offset}
+              type="button"
+              onClick={() => setDay(d.offset)}
+              aria-pressed={active}
+              className={cx(
+                "relative mx-auto flex w-full max-w-[56px] flex-col items-center gap-1.5 rounded-full py-2.5 text-[11px] transition-colors",
+                active ? "text-white" : "text-subtle hover:text-ink",
+              )}
+            >
+              {active ? (
+                <motion.span
+                  layoutId="schedule-day"
+                  className="absolute inset-0 rounded-full bg-ink"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                />
+              ) : null}
+              <span className="relative">{d.weekday}</span>
+              <span
+                className={cx(
+                  "relative text-[17px] leading-none tabular-nums",
+                  active ? "font-medium" : "text-ink",
+                )}
+              >
+                {d.date}
+              </span>
+              <span
+                className={cx(
+                  "relative h-1 w-1 rounded-full",
+                  has ? (active ? "bg-accent" : "bg-ink/30") : "bg-transparent",
+                )}
+              />
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-5 flex gap-4 border-b border-line text-[12.5px]">
+        {[null, ...kinds].map((k) => (
+          <button
+            key={k ?? "all"}
+            type="button"
+            onClick={() => setKind(k)}
+            className={cx(
+              "-mb-px border-b-2 pb-2 whitespace-nowrap transition-colors",
+              kind === k ? "border-ink text-ink" : "border-transparent text-subtle hover:text-ink",
+            )}
+          >
+            {k ?? "All"}
+          </button>
+        ))}
+      </div>
+
+      <ul className="mt-2 min-h-[132px]">
+        {list.length === 0 ? (
+          <li className="py-6 text-center text-[12.5px] text-subtle">Nothing scheduled.</li>
+        ) : (
+          list.map((i, idx) => (
+            <motion.li
+              key={`${day}-${kind}-${i.time}-${i.title}`}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, ease: EASE_OUT, delay: idx * 0.06 }}
+            >
+              <Link
+                href={i.href ?? "#"}
+                className="flex items-center gap-4 rounded-2xl px-2 py-3 text-[13px] hover:bg-white"
+              >
+                <span className="w-11 shrink-0 text-muted tabular-nums">{i.time}</span>
+                <span className="h-5 w-px bg-line" />
+                <span className="min-w-0 flex-1 truncate">{i.title}</span>
+              </Link>
+            </motion.li>
+          ))
+        )}
+      </ul>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ Ratio card */
+
+/** "+33% this week" with striped bars (designs: "Applying ratio"). */
+export function RatioCard({
+  title,
+  subtitle,
+  value,
+  current,
+  previous,
+  currentLabel = "This week",
+  previousLabel = "Last week",
+  href,
+}: {
+  title: string;
+  subtitle: string;
+  value: number;
+  current: number;
+  previous: number;
+  currentLabel?: string;
+  previousLabel?: string;
+  href?: string;
+}) {
+  const max = Math.max(current, previous);
+  return (
+    <section className="rounded-[24px] border border-white/90 bg-white/70 p-5 backdrop-blur-xl">
+      <PanelHeader
+        title={title}
+        subtitle={subtitle}
+        action={<RoundButton icon="arrowUpRight" label={title} href={href} />}
+      />
+      <p className="mt-8 text-[48px] leading-none font-light tracking-[-0.045em]">
+        <CountUp to={value} prefix={value >= 0 ? "+" : ""} duration={1.6} />
+        <span className="text-[24px]">%</span>
+      </p>
+      <div className="mt-6 grid grid-cols-2 gap-3 text-[11px] text-subtle">
+        {[
+          { label: currentLabel, v: current, on: true },
+          { label: previousLabel, v: previous, on: false },
+        ].map((b) => (
+          <div key={b.label}>
+            <p className="mb-2 flex justify-between">
+              <span>{b.label}</span>
+              <span className="text-ink tabular-nums">{b.v}</span>
+            </p>
+            <div className="h-11 overflow-hidden rounded-xl bg-ink/[0.04]">
+              <motion.div
+                className={cx(
+                  "h-full origin-left rounded-xl",
+                  b.on
+                    ? "bg-[repeating-linear-gradient(90deg,#0d0d10_0_3px,transparent_3px_6px)]"
+                    : "bg-ink/[0.06]",
+                )}
+                initial={{ scaleX: 0 }}
+                whileInView={{ scaleX: b.v / max }}
+                viewport={{ once: true }}
+                transition={{ duration: 1.2, ease: EASE_OUT, delay: 0.2 }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ Desktop app card */
+
+export function DesktopAppCard() {
+  return (
+    <section className="relative isolate overflow-hidden rounded-[24px] border border-white/90 bg-white/70 p-5 backdrop-blur-xl">
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white">
+        <Icon name="desktop" className="h-[18px] w-[18px]" />
+      </span>
+      <h2 className="mt-5 text-[17px] font-medium tracking-[-0.01em]">Desktop copilot</h2>
+      <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+        Runs beside any video call or in the room. Opens your briefing, records after the candidate
+        is told, and syncs the session here.
+      </p>
+      <div className="mt-4 flex items-center gap-2 text-[12px] text-success">
+        <span className="h-2 w-2 animate-pulse-soft rounded-full bg-success" />
+        Connected on this device
+      </div>
+      <button
+        type="button"
+        className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
+      >
+        <Icon name="arrowDown" className="h-4 w-4" /> Download for Windows
+      </button>
+    </section>
+  );
+}

@@ -1,0 +1,26 @@
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+out/
+coverage/
+.turbo/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.pgdata/
+playwright-report/
+test-results/
+.DS_Store
+Thumbs.db
+.outbox/
+
+# Third-party design references (local only; not ours to publish)
+designs/
+
+# Local editor/assistant config (not part of the project)
+.mcp.json
+CLAUDE.md
+.claude/

@@ -1,0 +1,12 @@
+{
+  "name": "@ii/tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "visual": "node e2e/visual-capture.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0"
+  }
+}

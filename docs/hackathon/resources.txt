@@ -1,0 +1,73 @@
+🎃 Kiroween 2026 Resources
+Read through the following:
+
+Kiro Guides
+Kiro Documentation
+Connect with the Kiro team and other participants in #kiroween-hackathon on the Kiro Discord.
+
+ 
+
+Kiro access
+
+Kiroween participants can request 4,000 free Kiro credits to use during the Submission Period. ID verification is required to receive credits and to protect against fraudulent requests. Note that you must have a Kiro account in order to request and qualify for credits. Create your account here.
+
+Why we verify IDs
+
+Free credits only work if they reach real builders. In past hackathons, bots and fake accounts aimed to claim credits meant for participants, and AI tools are making that kind of abuse easier.
+
+That’s why we ask everyone who requests credits to complete a quick ID check: a selfie and a photo of a government ID. It’s run by Didit on Devpost’s behalf, and it’s free for you. It helps make sure one real person gets one set of credits.
+
+We know sharing an ID isn’t something anyone enjoys, and we didn’t make this change lightly. If you have questions or concerns, reply to your verification email and we'll do our best to help.
+
+Before you start: make sure the name on your Devpost profile matches your ID exactly. It’s the most common reason checks fail.
+
+Request your Kiro credits here
+
+We review requests and send credits within 48 business hours.
+Request by Tuesday, December 1, 2026 at 12:00 PM PT.
+You need a Kiro account and your Kiro user ID. Here is how to find it.
+Using an AWS account? Here is how to find your AWS account ID.
+Redeem your credits by Friday, December 4, 2026.
+Redeemed credits expire on December 31, 2026 at 11:59 PM PT.
+Please note: This is a one-time grant. No additional credits will be provided. Review the Official Rules for full details.
+
+ 
+
+How do I redeem my Kiro credit code?
+
+DEMO VIDEO: How to Redeem Your Kiro Bonus Credits
+
+Log in to your Kiro account. Then open the Kiro credit code URL to redeem your credits.
+Look for a green message that says “Kiroupon successfully redeemed!”
+Do you see an error instead? The redemption often worked anyway. Log out, wait a few minutes, and log back in. Then check your usage dashboard (step 4) before you contact the hackathon manager.
+Within 1-2 minutes, the credits appear on your usage dashboard. Sign in at https://app.kiro.dev/signin to check. Look for a prefix that includes kiroween.
+Redeem your code by Friday, December 4, 2026. We will not replace expired codes.
+Redeemed credits stay on your account until you use them or until they expire on December 31, 2026 at 11:59 PM PT.
+ 
+
+Live events
+
+Devpost Build Session: Wednesday, November 11, 2026 at 10:00 AM PT. Learn how to get started with Kiro and build for Kiroween. Bring your questions. Sign up here.
+
+Kiro office hours on Kiro Discord: Every other Monday starting at 9:30 AM PT (event link). Get live help from the Kiro team in #kiroween-hackathon.
+
+ 
+
+Social Blitz Prize requirements
+
+Post on any social platform. Share your favorite thing about Kiro and how it changed the way you approached development.
+Use the hashtag #KiroweenHackathon26 at the beginning of your post.
+Post during the Submission Period.
+Add the link to your post on your submission form.
+ 
+
+Bonus Blog Post requirements
+
+Publish a public blog post about Kiro and your project on any third-party blog platform. Mention it is part of the Kiroween 2026 hackathon in the blog.
+Publish it during the Submission Period.
+Add the link to your published blog post on your submission form.
+ 
+
+Get inspired
+
+Kiroween 2025 project gallery: See what last year’s participants brought to life.

@@ -1,0 +1,61 @@
+/**
+ * Phone check: what a 390×844 screen actually shows (viewport, not full page), with the tab bar,
+ * pinned bars and sheets in place.
+ *   node e2e/capture-phone.mjs <outDir> [baseUrl]
+ */
+import { mkdir } from "node:fs/promises";
+import { chromium } from "@playwright/test";
+
+const [outDir = "./visual-out/phone", base = "http://localhost:3000"] = process.argv.slice(2);
+await mkdir(outDir, { recursive: true });
+
+const email = process.env.DEMO_EMAIL ?? "owner@northwind.example.com";
+const password = process.env.DEMO_PASSWORD ?? "demo-password-2026";
+const ws = "/app/northwind";
+
+const browser = await chromium.launch({ channel: "msedge" });
+const ctx = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+});
+const page = await ctx.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(`${page.url()}: ${e}`));
+page.on("console", (m) => m.type() === "error" && errors.push(`${page.url()}: ${m.text()}`));
+
+await page.goto(`${base}/sign-in`, { waitUntil: "networkidle" });
+await page.waitForTimeout(1500);
+await page.fill('input[name="email"]', email);
+await page.fill('input[name="password"]', password);
+await page.click('button[type="submit"]');
+await page.waitForURL(/\/app/, { timeout: 120000 });
+
+const shot = async (name, path, after) => {
+  await page.goto(base + path, { waitUntil: "load", timeout: 90000 });
+  await page.waitForTimeout(1800);
+  if (after) await after();
+  await page.screenshot({ path: `${outDir}/${name}.png` });
+};
+
+await shot("dashboard", ws);
+await shot("candidates", `${ws}/candidates`);
+await shot("candidate", `${ws}/candidates/maya-okafor`);
+await shot("interviews", `${ws}/interviews`);
+await shot("report", `${ws}/reports/r1`, async () => {
+  await page.mouse.wheel(0, 1400);
+  await page.waitForTimeout(900);
+});
+await shot("assistant", `${ws}/assistant`);
+await shot("assistant-history", `${ws}/assistant`, async () => {
+  await page.getByRole("button", { name: "History" }).click();
+  await page.waitForTimeout(700);
+});
+await shot("account-menu", ws, async () => {
+  await page.click('button[aria-haspopup="menu"]');
+  await page.waitForTimeout(500);
+});
+
+console.log(errors.length ? errors.join("\n") : "no console errors");
+await browser.close();

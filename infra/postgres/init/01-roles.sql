@@ -1,0 +1,20 @@
+-- Database roles (design.md "Row-level security"). Run as a superuser against the target database.
+--   app_migrator: owns the schema and runs migrations.
+--   app_user:     what the applications connect as; it does NOT own tables, so RLS applies.
+-- These passwords are for local development only. Production credentials come from the host's secret store.
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_migrator') THEN
+    CREATE ROLE app_migrator LOGIN PASSWORD 'app_migrator';
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_user') THEN
+    CREATE ROLE app_user LOGIN PASSWORD 'app_user';
+  END IF;
+  EXECUTE format('GRANT CONNECT, CREATE ON DATABASE %I TO app_migrator', current_database());
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO app_user', current_database());
+END
+$$;
+
+ALTER SCHEMA public OWNER TO app_migrator;
+GRANT USAGE ON SCHEMA public TO app_user;
