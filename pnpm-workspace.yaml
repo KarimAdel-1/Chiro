@@ -2,6 +2,11 @@ packages:
   - "apps/*"
   - "packages/*"
   - "tests"
+# Don't install sharp (Next.js's optional image optimizer). Its prebuilt binaries bundle
+# libvips under LGPL-3.0, outside our licence allow-list (ADR-014), and we don't need it:
+# next.config.ts sets images.unoptimized (ADR-021).
+overrides:
+  "sharp:optional": "-"
 allowBuilds:
   "@embedded-postgres/windows-x64": true
   esbuild: true
@@ -19,3 +24,20 @@ minimumReleaseAgeExclude:
   - framer-motion@14.11.1
   - motion-dom@14.11.1
   - motion@14.11.1
+  - "@aws-sdk/checksums@3.1002.5"
+  - "@aws-sdk/client-s3@3.1166.0"
+  - "@aws-sdk/core@3.981.0"
+  - "@aws-sdk/credential-provider-env@3.972.84"
+  - "@aws-sdk/credential-provider-http@3.972.86"
+  - "@aws-sdk/credential-provider-ini@3.973.29"
+  - "@aws-sdk/credential-provider-login@3.972.91"
+  - "@aws-sdk/credential-provider-node@3.972.96"
+  - "@aws-sdk/credential-provider-process@3.972.84"
+  - "@aws-sdk/credential-provider-sso@3.973.28"
+  - "@aws-sdk/credential-provider-web-identity@3.972.90"
+  - "@aws-sdk/middleware-sdk-s3@3.972.89"
+  - "@aws-sdk/nested-clients@3.998.3"
+  - "@aws-sdk/s3-request-presigner@3.1166.0"
+  - "@aws-sdk/token-providers@3.1166.0"
+  - "@smithy/core@3.40.0"
+  - pg-boss@12.38.2

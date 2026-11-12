@@ -18,7 +18,13 @@
     "db:migrate": "pnpm --filter @ii/database db:migrate",
     "db:seed": "pnpm --filter @ii/web db:seed",
     "db:local": "pnpm --filter @ii/database db:local",
-    "dev:web": "pnpm --filter @ii/web dev"
+    "dev:web": "pnpm --filter @ii/web dev",
+    "storage:init": "pnpm --filter @ii/storage storage:init",
+    "storage:local": "node infra/seaweedfs/run-local.mjs",
+    "test:e2e": "pnpm --filter @ii/tests test:e2e",
+    "licenses:check": "node infra/ci/check-licenses.mjs",
+    "db:bootstrap": "pnpm --filter @ii/database db:bootstrap",
+    "dev:e2e": "node infra/dev/dev-e2e.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

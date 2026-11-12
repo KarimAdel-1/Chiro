@@ -7,3 +7,66 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 ## Entries
 
 <!-- Add dated entries below, newest last. -->
+
+### 2026-11-11 · Spec 01 (foundation), tasks 8–9: private storage, worker and realtime skeletons
+
+- **Asked:** finish the open tasks in `.kiro/specs/01-foundation/tasks.md`, starting with storage, health endpoints and the worker/realtime skeletons.
+- **Kiro features:** spec-driven execution (task by task against `design.md`, boxes ticked with a status note); steering (`architecture.md`, `coding-standards.md`, `safety-and-privacy.md` shaped the choices: deny by default, no logged content, pinned Apache/MIT dependencies); property-based testing (fast-check) for storage key scoping; Kiro ran the IDE agent's terminal for every check.
+- **What came out:**
+  - `packages/storage`: `buildKey`, `assertKeyInScope`, `createStorage().signUpload/signDownload/ping/ensureBucket` (AWS SDK v3, TTL ≤ 900 s, upload size signed). 24 unit tests (including a fast-check property: a built key is always in scope for its workspace and never for another) and 6 integration tests against a **real SeaweedFS 4.53** started by the test harness (unsigned GET refused, signed round trip, oversize upload refused, cross-workspace key refused, nothing logged).
+  - `apps/worker`: pg-boss 12 in its own `pgboss` schema, `system.ping`, `/health` + `/ready` (database, queue). 3 integration tests.
+  - `apps/realtime`: `ws` on `/ws`, session check before the handshake (4401), Origin check (403), Zod-validated frames, ping → pong, `/health` + `/ready` on the same port. 6 unit + 7 integration tests.
+  - Web `/api/ready` now checks storage too. `@ii/shared/health-server` is shared by worker and realtime.
+- **What went wrong and how it was fixed:**
+  - Docker isn't installed on the dev machine, so Kiro downloaded the SeaweedFS Windows binary (MD5 checked against the release) into git-ignored `.tools/` and taught the test harness to start it on random ports. A first run failed because `weed` needs its `-dir` to exist.
+  - The dev SeaweedFS refused to create the bucket: the S3 identity lacked `Admin`. Port 9333 was taken by another program, so `pnpm storage:local` moves SeaweedFS's internal ports to 19333+.
+  - **Real bug caught by the manual end-to-end check, not by the first tests:** realtime completed the WebSocket handshake before the session lookup finished, so a `ping` sent on `open` reached a socket with no handler and was silently dropped. The fake verifier in the tests answered instantly and hid the race. Fixed by verifying first, then upgrading; added a regression test with a 300 ms verifier.
+  - In dev, the web app's first `/api/v1/me` compile takes ~13 s, longer than the verifier's 3 s timeout, so the first socket after a cold start is refused (fails closed). Dev-only; noted in the README.
+- **Verification (exact commands):** `pnpm lint` (8/8), `pnpm typecheck` (8/8), `pnpm test` (75 tests), `pnpm test:integration` (database 18, web 64, storage 6, worker 3, realtime 7 = 98), `pnpm format:check`. Manual: `pnpm db:local` + `pnpm storage:local` + `pnpm dev`, then all six `/health` and `/ready` endpoints return 200; web `/ready` returns 503 `{"storage":false}` with storage stopped; demo owner's session gets `pong`, no or forged cookie gets 4401.
+
+### 2026-11-11 · Spec 01, tasks 10–12: UI states, E2E smoke, CI, docs and the Phase 0 exit gate
+
+- **Asked:** same request: finish spec 01 (CI, docs, exit gate). 10.3/10.4 were also open and CI needs the smoke test, so they were done first.
+- **Kiro features:** spec-driven execution (each task ticked with a status note and exact results; task 2 deliberately left open because `docker compose` couldn't be run); steering (`ui.md`: reuse `Panel`, don't redesign; `architecture.md`/ADR-014 for the licence gate); Kiro's agent ran Playwright through the terminal against the live dev server.
+- **What came out:**
+  - In-shell `loading.tsx` and `error.tsx` for `/app/[workspace]`; `<main tabIndex={-1}>` so the skip link moves focus. A WCAG contrast test over the real design tokens (31 pairs, all ≥ 4.5:1).
+  - `tests/e2e/smoke.spec.ts` (sign up → workspace → invite → invitee confirms email via `/dev/outbox` → accepts → owner sees member and audit log; interviewer can't see the audit log) and `tests/e2e/keyboard.spec.ts`.
+  - `@ii/shared/testing/no-network`: a Vitest setup file in every package that throws on any non-loopback connection, with its own tests. Task 11.2 is now enforced by code, not by a review.
+  - `infra/ci/check-licenses.mjs` (`pnpm licenses:check`), `pnpm db:bootstrap`, and `.github/workflows/ci.yml` (checks, integration on pg17 + SeaweedFS, e2e).
+  - `docs/architecture/tenant-isolation.md`; README setup, commands and layout updated.
+- **What went wrong and how it was fixed:**
+  - The smoke test failed four times for one root cause: `next dev` compiles each route on first visit, up to ~100 s on this disk (Turbopack's slow-filesystem warning). A signed-out warm-up can't pre-compile signed-in pages (the proxy redirects first). Fixes: warm-up global setup, generous navigation/expect timeouts (waits end as soon as the UI is ready), and `workers: 1`, because two parallel specs made one dev server compile twice. A production build would avoid compiling but can't be used: production correctly refuses the dev email outbox the test depends on.
+  - The first keyboard test assumed focus starts at the top after a client-side navigation; it doesn't. The test now starts from a fresh page load. It also looked for "Settings" in the top nav, which lives in the account menu.
+  - **Licence finding:** the new gate found two production licences outside ADR-014, both via Next.js: `sharp`'s libvips binaries (LGPL-3.0) and `caniuse-lite` (CC-BY-4.0). They are listed as _proposed_ exceptions (warning) for the product owner to decide, not silently allowed.
+  - The design listed three SECURITY DEFINER functions; the code has four (`app.upsert_user` too). The new doc lists all four.
+- **Exit gate:** nothing is committed yet, so a "clean clone" was simulated by copying exactly what git would commit (328 files, no `.env`/`.pgdata`/`.tools`) into a temp folder and following only the README. `pnpm install --frozen-lockfile`, format, lint 8/8, typecheck 8/8, unit 110, integration 98, licences 133 packages, all `/ready` 200, `pnpm test:e2e` 2 passed, demo sign-in works. The temp folder was deleted.
+- **Not verified:** a real GitHub Actions run (needs a push; waiting for the owner) and `docker compose up -d` (no Docker on this machine).
+
+### 2026-11-12 · Spec 01, task 13: fixing every problem met during Phase 0
+
+- **Asked:** "any problem you faced, fix it before moving forward". Kiro listed them first (slow dev server, warm-up, realtime cold start, `storage:init` timing, an unexplained `CONFLICT` error in the web log, a design.md mismatch) and worked through them, recording each as task 13.x in the spec.
+- **Kiro features:** spec-driven execution (a new task group 13 in `.kiro/specs/01-foundation/tasks.md` with requirement references); Kiro read Next.js 16's bundled docs (`node_modules/next/dist/docs`) as `apps/web/AGENTS.md` requires, instead of guessing config options; regression tests written to fail before each fix.
+- **What came out:**
+  - **A real security-relevant bug, found by chasing a log line:** concurrent first sign-ins of a brand-new user collided on the `users.email` unique index inside `app.upsert_user`, and the user was told their email was "linked to a different account". Migration 0004 retries only when the same identity won the race and keeps refusing a different identity with the same email (accounts are never merged). A 20-way concurrency test reproduced it and now passes.
+  - Realtime session-check timeout is configurable (3 s production, 30 s dev, fails closed). Cold start now gets `pong` in 1.5 s instead of 4401.
+  - `storage:init` waits for storage; the storage test harness avoids port collisions and waits for a real write.
+  - E2E: signed-in warm-up, `pnpm dev:e2e` (dev cache off), sign-up rate-limit handling that keeps the limit, normal timeouts. 5 of 5 E2E runs passed.
+- **Measurements behind the dev-server decision (6 signed-in pages from a cleared `.next`):** cache on, cold: 147 s; cache off, cold: 115 s; cache on, warm restart: 124 s. On this machine the persistent cache didn't help, and its background writes and compaction ("Finished filesystem cache database compaction in 63 s") stalled requests to pages that were already compiled. Free RAM was 0.6–1.3 GB of 7.8 GB. Defender real-time scanning was on; the owner has since added the repo to its exclusions (not yet re-measured).
+- **What went wrong:**
+  - The E2E runs also hit the app's own sign-up rate limit (5/min per IP): warm-up plus four test users made a sixth sign-up get 429. Kiro kept the limit and changed the tests instead.
+  - One storage integration failure and two web unit-test timeouts appeared in a full run while the machine was under memory pressure. The web tests passed 47/47 on rerun with no change; the storage harness was hardened (13.4).
+  - Kiro edited files in the same batch as a running test command once, which made one result unreliable; it reran the check separately.
+  - At the end of the session the IDE's terminal stopped executing commands (even `node -v` returned nothing and a probe file was never written), so the final full run (13.8) is still open.
+- **Verification so far:** all unit and integration suites passed in runs during the session (unit 113, integration 100); E2E 5/5. The single full run after the last change is pending (13.8).
+
+### 2026-11-12 · Spec 01, tasks 13.8–13.9: licence findings resolved, final full run
+
+- **Asked:** "do we need these two licences?" (sharp's LGPL image binaries and caniuse-lite), then finish everything open before moving on. The owner excluded the repo from Windows Defender and restarted Kiro, which fixed the stuck terminal.
+- **Kiro features:** spec-driven execution (tasks 13.8 and 13.9 ticked with results); an ADR (ADR-021) for the decision; Kiro checked Next.js 16's bundled docs (`images.unoptimized`, sharp's role) and pnpm's current settings docs (`overrides` with `"sharp:optional": "-"`, which replaces the deprecated `ignoredOptionalDependencies`) instead of guessing; steering updated (`ui.md` now points at the pre-sized logo and says to pre-size new images).
+- **What came out:**
+  - **sharp removed.** Next.js only needed it to resize the logo. `pnpm-workspace.yaml` skips it, `next.config.ts` serves images as-is, and the logo uses a new 128 px copy (27 KB instead of the 166 KB master; checked visually against the master). The lockfile has no sharp package and Next.js can't resolve it.
+  - **caniuse-lite accepted** by name in ADR-021 (build-time data Next.js can't do without; CC-BY-4.0 needs only credit), credited in the new `THIRD_PARTY_NOTICES.md` (with Geist and GSAP).
+  - The licence check now passes 128 packages with no "proposed" warnings; a returning sharp would fail CI.
+- **Measured:** with Defender excluding the repo, a cold dev-server start (6 signed-in pages, `.next` cleared, dev cache on) took 81 s instead of 147 s.
+- **What went wrong:** the IDE terminal stopped running commands at the end of the previous session (a probe file was never written); a Kiro restart fixed it. One inline `node -e` check was refused by Kiro's command parser; Kiro used a simpler check instead (grep the script and run the gate).
+- **Final full run (task 13.8):** format ✓, lint 9/9, typecheck 9/9, unit 113, integration 100, licences 128 packages, E2E 2/2 in each of two runs (1.2 and 1.6 min). All dev processes stopped afterwards.

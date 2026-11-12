@@ -97,7 +97,12 @@ export const workerEnv = baseEnv
   .extend(observabilityEnv.shape);
 
 export const realtimeEnv = baseEnv
-  .extend({ REALTIME_PORT: port.default(4200), APP_URL: url })
+  .extend({
+    REALTIME_PORT: port.default(4200),
+    APP_URL: url,
+    /** How long a socket upgrade waits for the web app's session check. Fails closed on timeout. */
+    REALTIME_SESSION_CHECK_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).optional(),
+  })
   .extend(databaseEnv.shape)
   .extend(authEnv.shape)
   .extend(observabilityEnv.shape);

@@ -1,2 +1,11 @@
-// Private object storage helpers are added in task 8.
-export {};
+export { assertKeyInScope, buildKey, StorageError, workspacePrefix } from "./keys";
+export {
+  createStorage,
+  DEFAULT_TTL_SECONDS,
+  MAX_TTL_SECONDS,
+  type SignedRequest,
+  type SignUploadInput,
+  type Storage,
+  type StorageConfig,
+  type StorageContext,
+} from "./storage";

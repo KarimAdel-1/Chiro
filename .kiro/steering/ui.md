@@ -32,7 +32,7 @@ Shared building blocks live in `components/app/kit.tsx` (`Panel`, `PanelHeader`,
 
 ## Visual rules (product owner's standing decisions)
 
-- Brand: **Kivra**. Mark = `components/logo.tsx` (`@/assets/kivra-mark.png`, transparent). The wordmark is live text for now; don't use the raster wordmark.
+- Brand: **Kivra**. Mark = `components/logo.tsx` (`@/assets/kivra-mark-128.png`, a 128 px copy of the transparent master `kivra-mark.png`; images aren't optimized at runtime, so pre-size any new image, ADR-021). The wordmark is live text for now; don't use the raster wordmark.
 - Frosted white panels (`rounded-[24px] border-white/90 bg-white/70 backdrop-blur-xl`) on the flat `canvas`; **no shadows**, no page frame, no background glow behind the app or its top bar.
 - One palette with the public site: ink primary buttons, `accent` (violet) for highlights. No orange accent.
 - Gradients are rare: the aurora (`bg-aurora`, yellow → pink → violet) is only for the Copilot mark/surfaces (Ask Copilot, assistant) and the soft section backgrounds behind marketing mockups. Progress bars, gauges, score bars, step and timeline lines are **solid ink**. No gradient borders, glows or gradient fills inside cards.

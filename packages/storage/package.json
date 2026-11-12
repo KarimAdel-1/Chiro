@@ -9,9 +9,19 @@
   "scripts": {
     "lint": "eslint src",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "test:integration": "vitest run -c vitest.integration.config.ts",
+    "storage:init": "tsx --env-file-if-exists=../../.env src/scripts/ensure-bucket.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6"
+    "@ii/shared": "workspace:*",
+    "@types/node": "^26.6.6",
+    "fast-check": "4.10.2",
+    "tsx": "^4.23.15"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1166.0",
+    "@aws-sdk/s3-request-presigner": "3.1166.0",
+    "@ii/validation": "workspace:*"
   }
 }

@@ -32,7 +32,10 @@ async function shot(page, path, file, after) {
 }
 
 // Desktop
-const desk = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+const desk = await browser.newContext({
+  viewport: { width: 1440, height: 900 },
+  deviceScaleFactor: 1,
+});
 const d = await desk.newPage();
 await d.goto(`${base}/`, { waitUntil: "load", timeout: 90000 });
 await d.addStyleTag({ content: hideDev });

@@ -1,0 +1,146 @@
+# Continuous integration (spec 01, task 11 / Requirement 13).
+# Jobs: static checks + unit tests + licence gate; integration tests on real PostgreSQL and
+# SeaweedFS; Playwright smoke test against the web app. Tests never reach the network beyond
+# these containers (enforced by @ii/shared/testing/no-network in every Vitest config).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+  TURBO_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  checks:
+    name: Lint, typecheck, unit tests, licences
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version comes from package.json "packageManager"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Licence check (ADR-014)
+        run: pnpm licenses:check
+
+  integration:
+    name: Integration tests (PostgreSQL + SeaweedFS)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres # CI-only throwaway container
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 3s --health-retries 20
+    env:
+      # The harness creates and migrates a throwaway database on this server.
+      TEST_SUPERUSER_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      TEST_STORAGE_ENDPOINT: http://localhost:8333
+      TEST_STORAGE_ACCESS_KEY_ID: local-dev-access-key
+      TEST_STORAGE_SECRET_ACCESS_KEY: local-dev-secret-key-change-me
+      REQUIRE_STORAGE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start SeaweedFS (S3 API)
+        # A step, not a service: service containers can't override the image command.
+        run: |
+          docker run -d --name seaweedfs -p 8333:8333 \
+            -v "$PWD/infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro" \
+            chrislusf/seaweedfs:4.53 server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+          for i in $(seq 1 60); do curl -fsS http://localhost:8333/status >/dev/null 2>&1 && exit 0; sleep 2; done
+          docker logs seaweedfs; exit 1
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:integration
+
+  e2e:
+    name: Playwright smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres # CI-only throwaway container
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 3s --health-retries 20
+    env:
+      APP_URL: http://localhost:3000
+      BETTER_AUTH_URL: http://localhost:3000
+      DATABASE_SUPERUSER_URL: postgres://postgres:postgres@localhost:5432/postgres
+      DATABASE_MIGRATION_URL: postgres://app_migrator:app_migrator@localhost:5432/interview_intelligence
+      DATABASE_URL: postgres://app_user:app_user@localhost:5432/interview_intelligence
+      # Required by env validation; the smoke flow doesn't touch storage.
+      OBJECT_STORAGE_ENDPOINT: http://localhost:8333
+      OBJECT_STORAGE_REGION: us-east-1
+      OBJECT_STORAGE_BUCKET: interview-intelligence
+      OBJECT_STORAGE_ACCESS_KEY_ID: unused-in-e2e
+      OBJECT_STORAGE_SECRET_ACCESS_KEY: unused-in-e2e
+      # Verification emails land in the dev outbox (/dev/outbox); production refuses this.
+      EMAIL_PROVIDER: outbox
+      LOG_LEVEL: warn
+      # No persistent Turbopack dev cache: a fresh runner never reuses it, and its background
+      # writes only compete with the test run (same as `pnpm dev:e2e` locally).
+      NEXT_DEV_FS_CACHE: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generate a per-run auth secret (never committed)
+        run: echo "BETTER_AUTH_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
+      - name: Create database, roles and schema
+        run: pnpm db:bootstrap
+      - name: Install Playwright Chromium
+        run: pnpm --filter @ii/tests exec playwright install --with-deps chromium
+      - name: Start the web app
+        run: |
+          pnpm --filter @ii/web dev > web.log 2>&1 &
+          for i in $(seq 1 90); do curl -fsS http://localhost:3000/api/health >/dev/null 2>&1 && exit 0; sleep 2; done
+          cat web.log; exit 1
+      - run: pnpm test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            tests/playwright-report
+            tests/test-results
+            web.log
+          retention-days: 7

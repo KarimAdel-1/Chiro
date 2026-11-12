@@ -29,4 +29,11 @@ export default tseslint.config(
       "no-console": ["error", { allow: ["warn", "error"] }],
     },
   },
+  {
+    // Playwright tests and capture scripts: `page.evaluate` callbacks run in the browser, and
+    // the capture scripts are CLI tools that report progress on stdout.
+    files: ["tests/**/*.{ts,mjs}"],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+    rules: { "no-console": "off" },
+  },
 );

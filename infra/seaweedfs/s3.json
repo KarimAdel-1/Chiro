@@ -8,7 +8,7 @@
           "secretKey": "local-dev-secret-key-change-me"
         }
       ],
-      "actions": ["Read", "Write", "List", "Tagging"]
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
     }
   ]
 }

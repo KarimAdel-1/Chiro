@@ -29,6 +29,13 @@
       "when": 1794263135317,
       "tag": "0003_auth_grants_and_user_fast_path",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794441222337,
+      "tag": "0004_upsert_user_concurrent_first_sign_in",
+      "breakpoints": true
     }
   ]
 }

@@ -24,3 +24,6 @@ designs/
 .mcp.json
 CLAUDE.md
 .claude/
+
+# Local helper binaries (SeaweedFS for no-Docker storage tests)
+.tools/

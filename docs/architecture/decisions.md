@@ -151,3 +151,18 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 **Date:** 10 November 2026.
 **Decision:** candidates are always told, before capture, that the interview is recorded, transcribed and AI-assisted, and that people make the decisions. The product supplies an invitation notice line, a start-of-interview script, and a one-click confirmation in the desktop app that is logged (who, when, notice version, consent mode). Each workspace chooses **notice only** or **explicit agreement** for its jurisdictions.
 **Why:** a human making the final decision does not remove the duty to inform: recording laws (all-party consent in several US states, in person too), GDPR transparency, and the EU AI Act's duty to inform people subject to AI that assists decisions about them all still apply. Human decision-making does keep the product outside GDPR Article 22 (solely automated decisions). Legal review of default wording before launch.
+
+## ADR-021 — Licence findings from the CI check: drop sharp, accept caniuse-lite · Accepted
+
+**Date:** 12 November 2026.
+**Context:** the licence gate (`pnpm licenses:check`, ADR-014) found two production dependencies outside the allow-list, both pulled in by Next.js rather than chosen by us:
+
+- `sharp`'s prebuilt binaries (`@img/sharp-*`) bundle **libvips** under **LGPL-3.0** (`Apache-2.0 AND LGPL-3.0-or-later`). Next.js uses sharp only for image optimization, and our only `next/image` is the logo.
+- `caniuse-lite` (browser-support data, **CC-BY-4.0**), used by Next.js's build tools (browserslist) to decide how to compile CSS and JavaScript.
+
+**Decision:**
+
+- **sharp: removed.** `pnpm-workspace.yaml` overrides `"sharp:optional": "-"` (pnpm's current way to skip an optional dependency), and `next.config.ts` sets `images: { unoptimized: true }`, so images are served as-is. Revisit if we ever need resized photos (e.g. candidate avatars); prefer a permissively licensed option or record a new exception.
+- **caniuse-lite: accepted as a named exception.** It is data, not code, used only at build time, and Next.js can't run without it. CC-BY-4.0 requires attribution only, given in `THIRD_PARTY_NOTICES.md`. The licence check allow-lists it by name.
+
+**Why not allow LGPL or CC-BY in general:** ADR-014's list stays strict; exceptions are by package name, each with a reason, so a new dependency with these licences still fails CI.

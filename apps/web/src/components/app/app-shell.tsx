@@ -101,7 +101,8 @@ export function AppShell({
 
       <main
         id="main"
-        className="mx-auto max-w-[1560px] px-4 pt-3 pb-[calc(104px+env(safe-area-inset-bottom))] sm:px-6 md:pt-4 md:pb-10"
+        tabIndex={-1}
+        className="mx-auto max-w-[1560px] outline-none px-4 pt-3 pb-[calc(104px+env(safe-area-inset-bottom))] sm:px-6 md:pt-4 md:pb-10"
       >
         {children}
       </main>

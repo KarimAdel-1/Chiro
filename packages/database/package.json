@@ -16,7 +16,8 @@
     "test:integration": "vitest run -c vitest.integration.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=../../.env src/scripts/migrate.ts",
-    "db:local": "tsx src/scripts/local.ts"
+    "db:local": "tsx src/scripts/local.ts",
+    "db:bootstrap": "tsx --env-file-if-exists=../../.env src/scripts/bootstrap.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
@@ -29,6 +30,7 @@
     "@ii/shared": "workspace:*",
     "@ii/validation": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   }
 }

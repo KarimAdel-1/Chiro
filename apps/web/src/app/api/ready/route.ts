@@ -1,11 +1,13 @@
 import { pingDb } from "@/server/db";
+import { pingStorage } from "@/server/storage";
 
 // Readiness: dependencies reachable. Reports check names and pass/fail only, never errors,
-// hostnames or connection strings. Storage joins this check with packages/storage (task 8).
+// hostnames or connection strings.
 export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<Response> {
-  const checks = { database: await pingDb() };
+  const [database, storage] = await Promise.all([pingDb(), pingStorage()]);
+  const checks = { database, storage };
   const ready = Object.values(checks).every(Boolean);
   return Response.json(
     { status: ready ? "ready" : "not_ready", checks },

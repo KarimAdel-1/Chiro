@@ -16,5 +16,8 @@ BEGIN
 END
 $$;
 
+-- pg-boss (job queue) manages its own schema, owned by app_user so it can create queue partitions.
+-- It holds job IDs only, never candidate content; handlers load data through withWorkspace.
+CREATE SCHEMA IF NOT EXISTS pgboss AUTHORIZATION app_user;
 ALTER SCHEMA public OWNER TO app_migrator;
 GRANT USAGE ON SCHEMA public TO app_user;

@@ -10,6 +10,8 @@ export default defineConfig({
     },
   },
   test: {
+    // Loopback only: no test may reach the network (spec 01, task 11.2).
+    setupFiles: ["@ii/shared/testing/no-network"],
     include: ["src/**/*.test.ts", "test/**/*.test.ts"],
     exclude: ["**/*.int.test.ts", "**/node_modules/**"],
     // Some tests import heavy server modules on first use; allow for a busy machine.

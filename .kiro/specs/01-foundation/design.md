@@ -103,8 +103,9 @@ Auth-library tables (`auth.user`, `auth.session`, `auth.account`, `auth.verifica
   - `app.list_my_workspaces(user_id)`
   - `app.find_invitation_by_token_hash(hash)`
   - `app.get_membership(user_id, workspace_id)`
+  - `app.upsert_user(auth_provider_id, email, display_name)`: creates/updates our `users` row on sign-in (there is no `INSERT` grant on `users`). Added with task 4.3; made safe for concurrent first sign-ins in migration 0004.
 
-  These are the only bypasses, and each one has its own test.
+  These are the only bypasses, and each one has its own test. See `docs/architecture/tenant-isolation.md`.
 
 ## Components and interfaces
 

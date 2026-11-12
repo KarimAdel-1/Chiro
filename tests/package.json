@@ -4,9 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "visual": "node e2e/visual-capture.mjs"
+    "visual": "node e2e/visual-capture.mjs",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint e2e playwright.config.ts"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.0"
+    "@playwright/test": "1.65.0",
+    "@types/node": "^26.6.6"
   }
 }

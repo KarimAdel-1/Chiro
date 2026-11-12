@@ -109,7 +109,9 @@ Kivra is developed spec-first with [Kiro](https://kiro.dev). Everything Kiro wor
 
 - **Node.js 24** (see `.nvmrc`)
 - **pnpm 12** (`corepack enable` picks the version from `package.json`)
-- **PostgreSQL:** either Docker, or nothing at all (`pnpm db:local` runs an embedded PostgreSQL)
+- **PostgreSQL and object storage:** either Docker, or no Docker at all:
+  - PostgreSQL: `pnpm db:local` runs an embedded server (binaries come with `pnpm install`).
+  - Storage: download the SeaweedFS release for your OS from [github.com/seaweedfs/seaweedfs/releases](https://github.com/seaweedfs/seaweedfs/releases) (we use 4.53) and put `weed`/`weed.exe` in `.tools/seaweedfs/` (git-ignored). The storage integration tests use it too, and skip with a warning if it's missing.
 
 ### Run it locally
 
@@ -117,16 +119,23 @@ Kivra is developed spec-first with [Kiro](https://kiro.dev). Everything Kiro wor
 pnpm install
 cp .env.example .env          # then set BETTER_AUTH_SECRET (instructions in the file)
 
-# Database: pick one
-docker compose up -d          # PostgreSQL + pgvector on 5433, SeaweedFS (S3 API) on 8333
-pnpm db:local                 # or: embedded PostgreSQL on 5433 (keeps running; Ctrl+C to stop)
+# Services: pick one
+docker compose up -d          # PostgreSQL + pgvector on 5433, SeaweedFS (S3 API) on 8333, private bucket
+# or, without Docker, in two terminals:
+pnpm db:local                 # embedded PostgreSQL on 5433, migrated (keeps running; Ctrl+C to stop)
+pnpm storage:local            # SeaweedFS S3 API on 8333 (keeps running)
+pnpm storage:init             # once: create the private bucket
 
-pnpm db:migrate               # apply migrations
+pnpm db:migrate               # apply migrations (db:local already does this)
 pnpm db:seed                  # demo workspaces and accounts
-pnpm dev:web                  # http://localhost:3000
+pnpm dev                      # web :3000, worker health :4100, realtime :4200
 ```
 
 Open http://localhost:3000 for the website, then sign in and go to `/app`. PostgreSQL runs on port **5433** so it doesn't clash with a local installation on 5432.
+
+Health checks: `GET /api/health` and `/api/ready` on the web app, `/health` and `/ready` on the worker (`:4100`) and realtime (`:4200`). Readiness reports only check names and pass/fail. In development the first request to each page compiles it, which can take a minute on slow disks; the realtime service waits up to 30 s for the web app's session check in development (3 s in production, `REALTIME_SESSION_CHECK_TIMEOUT_MS` to override) and refuses the socket on timeout.
+
+**Slow dev server?** `next dev` needs plenty of free memory and a fast disk. On a machine with little free RAM, or with the repo on a hard disk, close memory-heavy apps or move the repo to an SSD. Excluding the repo folder from antivirus scanning, or using a Windows Dev Drive, also helps ([Next.js guide](https://nextjs.org/docs/app/guides/local-development)).
 
 ### Demo accounts (local only)
 
@@ -143,40 +152,53 @@ With `EMAIL_PROVIDER=outbox` (the default), verification, password-reset and inv
 
 ### Commands
 
-| Command                 | What it does                                                                 |
-| ----------------------- | ---------------------------------------------------------------------------- |
-| `pnpm dev:web`          | Web app in development mode                                                  |
-| `pnpm lint`             | ESLint across all packages                                                   |
-| `pnpm typecheck`        | TypeScript (strict) across all packages                                      |
-| `pnpm test`             | Unit tests                                                                   |
-| `pnpm test:integration` | Integration tests against a throwaway embedded PostgreSQL (no Docker needed) |
-| `pnpm build`            | Production build                                                             |
-| `pnpm format`           | Prettier                                                                     |
+| Command                 | What it does                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| `pnpm dev`              | Web app, worker and realtime server in development mode                         |
+| `pnpm dev:web`          | Web app only                                                                    |
+| `pnpm lint`             | ESLint across all packages                                                      |
+| `pnpm typecheck`        | TypeScript (strict) across all packages                                         |
+| `pnpm test`             | Unit tests (including fast-check property tests)                                |
+| `pnpm test:integration` | Integration tests against throwaway PostgreSQL and SeaweedFS (no Docker)        |
+| `pnpm dev:e2e`          | `pnpm dev` tuned for E2E runs (Turbopack's persistent dev cache off)            |
+| `pnpm test:e2e`         | Playwright smoke + keyboard tests against a running `pnpm dev:e2e`              |
+| `pnpm licenses:check`   | Fails on production dependencies outside the licence allow-list (ADR-014)       |
+| `pnpm db:bootstrap`     | Create database, roles and schema on an empty server (`DATABASE_SUPERUSER_URL`) |
+| `pnpm build`            | Production build                                                                |
+| `pnpm format`           | Prettier                                                                        |
+
+Tests can only reach loopback: a Vitest setup file blocks every other connection, so no test can call a paid provider by accident. For `pnpm test:e2e` on Windows, `PW_CHANNEL=msedge` uses the installed Edge.
 
 Visual checks (Playwright, Microsoft Edge) live in [`tests/e2e/`](tests/e2e/). For example, `node e2e/capture-app.mjs <outDir>` captures every product screen, and `node e2e/capture-phone.mjs <outDir>` captures them at phone size.
+
+CI (`.github/workflows/ci.yml`) runs the static checks, unit tests and licence check; the integration tests on PostgreSQL and SeaweedFS containers; and the Playwright smoke test.
 
 ## Repository layout
 
 ```
 apps/
   web/            Next.js app: public website + product under /app/<workspace>
+  worker/         Background jobs (pg-boss on PostgreSQL) + health server
+  realtime/       WebSocket server (session-checked) + health
 packages/
   database/       Drizzle schema, migrations, row-level security, repositories, test harness
-  shared/         Roles, permissions, domain errors
+  shared/         Roles, permissions, domain errors, health server, test network guard
   validation/     Zod schemas (environment, API)
-  storage/        Private object storage helpers
+  storage/        Private object storage: workspace-scoped keys, short-lived signed URLs
   ui/             Shared React components
-infra/            Database and object-storage bootstrap
+infra/            Database and object-storage bootstrap, CI licence check
 docs/             Product spec, architecture decisions, Kiro dev log, hackathon rules
-tests/e2e/        Playwright visual and end-to-end checks
+tests/e2e/        Playwright smoke, keyboard and visual checks
+.github/          CI workflow
 .kiro/            Kiro specs and steering
 ```
 
-The worker, realtime server and Electron desktop app are added under `apps/` as their phases start.
+The Electron desktop app is added under `apps/` in phase 3.
 
 ## Security and privacy
 
-- **Tenant isolation in three layers:** every handler checks membership and permission; repositories only accept a workspace-bound scope; PostgreSQL row-level security enforces it in the database (the app connects as a role that owns no tables). Details in the [foundation design](.kiro/specs/01-foundation/design.md).
+- **Tenant isolation in three layers:** every handler checks membership and permission; repositories only accept a workspace-bound scope; PostgreSQL row-level security enforces it in the database (the app connects as a role that owns no tables). Details in [tenant isolation](docs/architecture/tenant-isolation.md).
+- **Private files:** objects live under `workspaces/<id>/…` and are reached only through signed URLs that expire within 15 minutes; a workspace can't sign another workspace's key.
 - **Consent first:** nothing is recorded or transcribed until the interviewer confirms the candidate was informed and agreed.
 - **Job-related only:** suggestions about protected topics (age, health, family, religion…) are blocked, and blocked whenever the safety check fails.
 - **No hidden scoring:** no emotion, personality or voice analysis. Every rating cites what the candidate said.
@@ -184,16 +206,16 @@ The worker, realtime server and Electron desktop app are added under `apps/` as 
 
 ## Roadmap
 
-| Phase                          | Status       |
-| ------------------------------ | ------------ |
-| 0 · Foundation                 | 🔧 Finishing |
-| 1a · AI engine                 | 🔧 Next      |
-| 1 · Roles & candidates         | 🎨 UI ready  |
-| 2 · Interview preparation      | 🎨 UI ready  |
-| 3 · Desktop app & live copilot | Planned      |
-| 4 · Ratings & reports          | 🎨 UI ready  |
-| 5 · Comparison & selection     | Planned      |
-| 6 · Hardening & demo           | Planned      |
+| Phase                          | Status      |
+| ------------------------------ | ----------- |
+| 0 · Foundation                 | ✅ Done     |
+| 1a · AI engine                 | 🔧 Next     |
+| 1 · Roles & candidates         | 🎨 UI ready |
+| 2 · Interview preparation      | 🎨 UI ready |
+| 3 · Desktop app & live copilot | Planned     |
+| 4 · Ratings & reports          | 🎨 UI ready |
+| 5 · Comparison & selection     | Planned     |
+| 6 · Hardening & demo           | Planned     |
 
 Full plan and exit gates: [product spec §12](docs/product/spec.md).
 

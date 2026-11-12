@@ -24,7 +24,7 @@ services:
 
   # S3-compatible object storage (ADR-011). Apache-2.0. MinIO was rejected (archived, AGPL).
   seaweedfs:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:4.53
     restart: unless-stopped
     command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
     ports:
@@ -37,6 +37,21 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  # One-shot: creates the PRIVATE bucket (no public policy is ever set) and exits.
+  storage-init:
+    image: amazon/aws-cli:2.40.1
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: local-dev-access-key
+      AWS_SECRET_ACCESS_KEY: local-dev-secret-key-change-me
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - aws --endpoint-url http://seaweedfs:8333 s3api head-bucket --bucket interview-intelligence 2>/dev/null || aws --endpoint-url http://seaweedfs:8333 s3 mb s3://interview-intelligence
+    restart: "no"
 
 volumes:
   pgdata:

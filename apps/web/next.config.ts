@@ -28,8 +28,17 @@ const config: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: fileURLToPath(new URL("../../", import.meta.url)),
   // Workspace packages ship TypeScript source.
-  transpilePackages: ["@ii/database", "@ii/shared", "@ii/validation", "geist"],
+  transpilePackages: ["@ii/database", "@ii/shared", "@ii/storage", "@ii/validation", "geist"],
   serverExternalPackages: ["pg", "pino"],
+  // Serve images as-is. The only next/image use is the small logo PNG, and image optimization
+  // needs sharp, which we don't install (LGPL libvips binaries; ADR-021, pnpm-workspace.yaml).
+  images: { unoptimized: true },
+  experimental: {
+    // NEXT_DEV_FS_CACHE=0 turns off Turbopack's persistent dev cache. Used for E2E runs: on a
+    // slow or memory-starved machine its background writes and compaction stall requests to
+    // pages that are already compiled. Day-to-day dev keeps it on (faster restarts).
+    turbopackFileSystemCacheForDev: process.env.NEXT_DEV_FS_CACHE !== "0",
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
