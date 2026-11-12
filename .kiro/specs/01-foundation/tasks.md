@@ -94,14 +94,14 @@ Each task ends with its verification step. Run the listed commands and report th
   - Verify: `pnpm test:e2e`
   - _Requirements: 14.1–14.3, 5.4_
 
-- [ ] 11. Continuous integration
+- [x] 11. Continuous integration
   - [x] 11.1 `.github/workflows/ci.yml`: pnpm install (cached), lint, typecheck, unit tests, then migrations + integration tests with the embedded PostgreSQL harness and a SeaweedFS service container, then the Playwright smoke test
     - Three jobs: `checks` (format, lint, typecheck, unit, licences), `integration` (pgvector/pg17 service + SeaweedFS 4.53 started with `docker run`, since service containers can't take a command; `REQUIRE_STORAGE=1` so storage tests can't silently skip), `e2e` (`pnpm db:bootstrap`, per-run `BETTER_AUTH_SECRET` from `openssl`, `next dev`, Playwright Chromium, report uploaded on failure). Images pinned. The CI-only harness branches (`TEST_SUPERUSER_DATABASE_URL`, `TEST_STORAGE_*`) were run locally: 98/98 pass.
   - [x] 11.2 Confirm no test reaches the network beyond the service containers
     - Enforced, not just checked: `@ii/shared/testing/no-network` is a setup file in every Vitest config and throws on any non-loopback socket (fetch included). It has its own tests. The full suite passes with it on.
   - [x] 11.3 Licence check: fail CI if any production dependency has a licence outside the ADR-014 allow-list
     - `pnpm licenses:check` (`infra/ci/check-licenses.mjs`, SPDX AND/OR aware): 133 production packages pass; ADR-017 exceptions by name. Removing the `gsap` exception makes it exit 1 (checked). The two findings (`sharp`'s LGPL libvips binaries, `caniuse-lite` CC-BY-4.0) were resolved in ADR-021: sharp removed, caniuse-lite accepted by name (task 13.9).
-  - Not yet verified: a real GitHub Actions run (no remote is configured, and Docker/`act` aren't available locally). Pending the owner's go-ahead to push a branch.
+  - Verified on GitHub Actions (12 Nov 2026), read through the GitHub MCP server. Run 1 (`7a9cc2c`) failed in all three jobs at `pnpm install` (`ERR_PNPM_IGNORED_BUILDS` for `@embedded-postgres/linux-x64`; only the Windows variant was allowed). Run 2 (`3962bf8`, [run 43191027297](https://github.com/KarimAdel-1/Kivra/actions/runs/43191027297)): all three jobs succeeded: checks 1m14s, integration 1m24s, Playwright smoke 2m13s.
   - Verify: the workflow passes on a pushed branch (or locally with `act` if no remote exists yet)
   - _Requirements: 13.1–13.4_
 
