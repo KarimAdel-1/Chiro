@@ -11,11 +11,11 @@ Each task ends with its verification step. Run the listed commands and report th
   - Verify: `pnpm install && pnpm lint && pnpm typecheck && pnpm test` all succeed
   - _Requirements: 1.1, 1.2, 1.3_
 
-- [ ] 2. Local infrastructure and configuration
+- [x] 2. Local infrastructure and configuration
   - [x] 2.1 `docker-compose.yml` with postgres (with the `app_migrator` and `app_user` roles created by an init script), SeaweedFS (S3 API), and a one-shot job that creates a **private** bucket
   - [x] 2.2 Zod env schemas in `packages/validation/env` (one per app) and a `loadEnv()` that prints only missing/invalid variable names
   - [x] 2.3 `.env.example` with placeholders for the Phase 0 variables in design.md
-  - Status: 2.1–2.3 done. `docker compose up -d` not yet verified (Docker isn't installed on the dev machine); `pnpm db:local` + `pnpm storage:local` used instead. 11 Nov 2026: the bucket one-shot (`storage-init`) was missing from compose and has been added; images pinned (`seaweedfs:4.53`, `aws-cli:2.40.1`). Kept open until compose runs once on a machine with Docker.
+  - Status: 2.1–2.3 done. `docker compose up -d` not yet verified (Docker isn't installed on the dev machine); `pnpm db:local` + `pnpm storage:local` used instead. 11 Nov 2026: the bucket one-shot (`storage-init`) was missing from compose and has been added; images pinned (`seaweedfs:4.53`, `aws-cli:2.40.1`). Verified 12 Nov 2026 on Docker Desktop 4.99 (Docker 29.9.3, WSL 2, VM capped at 3 GB): `docker compose up -d` → postgres healthy, seaweedfs healthy, `storage-init` exits 0 ("make_bucket: interview-intelligence") and is idempotent on a second run; unsigned requests to the bucket get 403; migrations and seed apply; all three apps report `/ready` 200 on these services; demo sign-in 200; `pnpm test:integration` in CI mode against these containers 100/100. Fix found on the way: the SeaweedFS health check used `localhost`, which resolves to `::1` in that image while SeaweedFS listens on IPv4 only, so the container was never "healthy" and `storage-init` never ran. Now `127.0.0.1`.
   - Verify: `docker compose up -d` is healthy; a unit test proves `loadEnv()` rejects a missing variable without printing values
   - _Requirements: 1.4, 2.1, 2.2, 2.3, 2.4_
 

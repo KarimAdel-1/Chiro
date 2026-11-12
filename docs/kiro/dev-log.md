@@ -70,3 +70,28 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **Measured:** with Defender excluding the repo, a cold dev-server start (6 signed-in pages, `.next` cleared, dev cache on) took 81 s instead of 147 s.
 - **What went wrong:** the IDE terminal stopped running commands at the end of the previous session (a probe file was never written); a Kiro restart fixed it. One inline `node -e` check was refused by Kiro's command parser; Kiro used a simpler check instead (grep the script and run the gate).
 - **Final full run (task 13.8):** format ✓, lint 9/9, typecheck 9/9, unit 113, integration 100, licences 128 packages, E2E 2/2 in each of two runs (1.2 and 1.6 min). All dev processes stopped afterwards.
+
+### 2026-11-12 · Push and Docker setup
+
+- **Asked:** push the Phase 0 work, and install Docker so `docker compose up -d` (task 2) can be verified.
+- **Done:** before committing, Kiro scanned the 92 files for API-key and private-key patterns and for the real `BETTER_AUTH_SECRET` from `.env` (0 hits), then committed `7a9cc2c` "Phase 0 foundation complete (spec 01, built with Kiro)" on `main` and pushed it (`3cd6a9f..7a9cc2c`). An earlier note said no remote was configured; that was wrong (`origin` → `github.com/KarimAdel-1/Kivra`).
+- **Not yet verified:** the CI run. The repository is private and the `gh` CLI isn't installed, so GitHub's API returns 404 without credentials.
+- **Docker:** Windows 11 Pro has the hypervisor running, but WSL isn't installed. Kiro's attempt to run `wsl --install` elevated as administrator was blocked by Kiro's safety policy (system-level Windows feature change), so the install was handed to the owner with exact steps.
+
+### 2026-11-12 · MCP: GitHub server for reading CI
+
+- **Asked:** set up a GitHub MCP server so Kiro can check the CI run (the repo is private and the `gh` CLI isn't installed).
+- **Kiro features:** MCP (`.kiro/settings/mcp.json`, workspace level, committed); Kiro's `introspect` agent checked the current kiro.dev docs for remote-server syntax and secret handling before anything was written.
+- **Designed:** GitHub's hosted MCP server (`https://api.githubcopilot.com/mcp/`), limited to the `actions`, `repos` and `pull_requests` toolsets, in **read-only** mode (`X-MCP-Readonly`), so Kiro can read workflow runs and job logs but can't re-run or change anything. Only `actions_list`, `actions_get` and `get_job_logs` would be auto-approved. The token comes from a `GITHUB_MCP_TOKEN` user environment variable via `${GITHUB_MCP_TOKEN}`, so the committed file holds no secret. The token is a fine-grained PAT scoped to this one repository with read-only permissions.
+- **What went wrong:** Kiro's own permission rules block the agent from writing under `.kiro/settings/` (MCP configs can grant new tools, so a person must create them). Kiro didn't work around the block; the owner creates the file from the provided content. An earlier version of this entry said the file had been written; it hadn't, and this entry was corrected.
+- **Learned:** per the Kiro docs, GitHub doesn't support dynamic OAuth client registration and the IDE only supports public OAuth clients, so a PAT in a header is the documented working path. Kiro asks once to approve the environment variable before expanding it.
+- **Helper for the owner:** `infra/dev/setup-github-mcp.ps1`, which the owner runs: it reads the token with hidden input, checks it against the GitHub API, stores it in `GITHUB_MCP_TOKEN` (user scope, never printed or written to a file), and creates `.kiro/settings/mcp.json` if it doesn't exist. Kiro syntax-checked the script and its embedded JSON without running it.
+- **Status:** waiting for the owner to run the script and restart; the first CI check follows.
+
+### 2026-11-12 · First CI run read through MCP; Docker verified (task 2 closed)
+
+- **Asked:** after the restart, check CI, verify `docker compose`, then commit, push and shut everything down.
+- **Kiro features:** MCP (the read-only GitHub server; Kiro loaded `actions_list` and `get_job_logs` on demand and read the failed run without the `gh` CLI); spec-driven execution (task 2 ticked with results).
+- **CI run 1 (commit `7a9cc2c`) failed, all three jobs at `pnpm install`:** `ERR_PNPM_IGNORED_BUILDS: @embedded-postgres/linux-x64`. `pnpm-workspace.yaml` only allowed the Windows variant's build script, so it passed locally and failed on Linux runners. Fix: allow `@embedded-postgres/linux-x64` too. Learned: a Windows-only machine can't catch platform-specific install policy; CI is the first Linux run.
+- **Docker:** WSL 2 + Docker Desktop 4.99 installed by the owner (admin steps), VM capped at 3 GB via `~/.wslconfig` (Kiro wrote it). `docker compose up -d` first failed: SeaweedFS never became healthy, so the bucket one-shot never ran. Kiro listed the container's sockets and found SeaweedFS listens on IPv4 only while `localhost` resolves to `::1` in that image. The health check now uses `127.0.0.1`. After that: all services healthy, private bucket created (unsigned access 403), idempotent re-run, migrations and seed applied, all `/ready` endpoints 200, integration suite 100/100 against the containers.
+- **Secrets:** the GitHub token lives only in the `GITHUB_MCP_TOKEN` user environment variable; `.kiro/settings/mcp.json` references it and was checked to contain no token before committing.

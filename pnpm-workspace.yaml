@@ -9,6 +9,8 @@ overrides:
   "sharp:optional": "-"
 allowBuilds:
   "@embedded-postgres/windows-x64": true
+  # Linux variant: CI runners (ubuntu) and the Docker images install it too.
+  "@embedded-postgres/linux-x64": true
   esbuild: true
 minimumReleaseAgeExclude:
   - "@next/env@16.4.6"
