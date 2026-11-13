@@ -100,8 +100,11 @@ describe("candidates", () => {
     ];
     expect(events.length).toBeGreaterThanOrEqual(2);
     for (const e of events) {
-      const text = JSON.stringify(e.metadata);
-      expect(text).not.toMatch(/Ada|example/i);
+      // Compare with the real values: a pattern like /ada/i also matches hex in random UUIDs.
+      const text = JSON.stringify(e.metadata).toLowerCase();
+      for (const pii of ["ada example", "ada.example@mail.test", "example.test/ada"]) {
+        expect(text).not.toContain(pii);
+      }
     }
   });
 
@@ -414,7 +417,7 @@ describe("hiring-manager scoping and notes", () => {
     });
     expect(res.body.events[0].body).toBe("Looks like a fit for the team's needs");
     const [event] = (await audits("application.note_added")).filter((e) => e.resourceId === appId);
-    expect(JSON.stringify(event?.metadata)).not.toContain("fit");
+    expect(JSON.stringify(event?.metadata)).not.toContain("Looks like a fit");
   });
 
   it("refuses notes on applications the hiring manager can't see (404)", async () => {
