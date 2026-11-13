@@ -188,3 +188,10 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - Duplicate requirement IDs in one save are refused; two simultaneous first rubric versions give 409 instead of 500.
 - **Not fixed yet (logged as follow-ups):** PDF parsing runs on the worker's main thread without a time limit (a crafted PDF could stall it; needs a worker thread); a stage being archived while someone moves an application into it; profile version numbering under concurrent writes (no concurrent writer exists until task 12).
 - **Verification:** `pnpm test:integration` 4 full runs, 2 in CI mode (pg17 + SeaweedFS containers, `REQUIRE_STORAGE=1`) and 2 local: web 192, database 41, worker 15, storage 9, realtime 7, no warnings; the upsert race test 10/10 on pg17; `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`, `pnpm licenses:check` → exit 0.
+
+### 2026-11-13 · First push with real CI integration: one flaky test
+
+- **Asked:** "push".
+- **What happened:** CI run 4 (`30fce18`) was the first to run the integration suites against PostgreSQL 17 and SeaweedFS (all storage tests ran, none skipped). Checks and Playwright passed; integration failed 1 of 192 web tests: the "audit events contain no PII" assertion used `/Ada|example/i`, and "ada" can appear in the hex of a random UUID in the metadata. It had passed locally by chance. Read through the GitHub MCP server's job logs.
+- **Fix:** the assertion compares against the real name, email and link. A note-content check was also tightened to the exact note text.
+- **Verification:** `candidates.int.test.ts` 5/5 runs; lint, typecheck, format clean.
