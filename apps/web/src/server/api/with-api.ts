@@ -161,14 +161,41 @@ async function readJsonBody(req: Request): Promise<unknown> {
   }
 }
 
+/**
+ * Read a body, stopping as soon as it passes `maxBytes`. The declared length can be missing
+ * (chunked encoding) or wrong, so the limit is enforced on the bytes actually received.
+ */
+async function readCapped(req: Request, maxBytes: number): Promise<Uint8Array> {
+  if (!req.body) return new Uint8Array(0);
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw errors.payloadTooLarge();
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
+}
+
 /** Read a raw body (file upload): declared type and size first, then the actual length. */
 export async function readRawBody(req: Request, opts: RawBodyOptions): Promise<RawBody> {
   const contentType = (req.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
   if (!opts.types.includes(contentType)) throw errors.unsupportedFile();
   const declared = Number(req.headers.get("content-length") ?? "0");
   if (declared > opts.maxBytes) throw errors.payloadTooLarge();
-  const bytes = new Uint8Array(await req.arrayBuffer());
-  if (bytes.byteLength > opts.maxBytes) throw errors.payloadTooLarge();
+  const bytes = await readCapped(req, opts.maxBytes);
   if (bytes.byteLength === 0) {
     throw errors.validation({ in: "body", issues: [{ path: "", message: "The file is empty" }] });
   }

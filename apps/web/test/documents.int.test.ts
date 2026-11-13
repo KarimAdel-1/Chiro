@@ -263,18 +263,21 @@ describe.skipIf(!storageConfig)("CV upload and viewing", () => {
     expect(mismatched.status).toBe(404);
   });
 
-  it("deletes the stored files after the candidate is deleted", async () => {
-    const doc = (
-      await upload(W.members.owner, makePdf(["x"]), CV_MIME.pdf, { candidate: hiddenCandidateId })
-    ).body.document;
-    const key = docKey(hiddenCandidateId, doc.id);
-    await storage.getObject({ workspaceId: W.id }, { key }); // exists
+  it("enqueues deletion of the candidate's files in the same transaction as the rows", async () => {
+    await upload(W.members.owner, makePdf(["x"]), CV_MIME.pdf, { candidate: hiddenCandidateId });
     const res = await call(candidateRoute.DELETE, {
       as: W.members.owner,
       method: "DELETE",
       params: { ...ws(), candidateId: hiddenCandidateId },
     });
     expect(res.status).toBe(204);
-    await expect(storage.getObject({ workspaceId: W.id }, { key })).rejects.toThrow();
+    // The worker deletes the whole folder (tested in apps/worker); here: the job exists.
+    const jobs = await app.pool.query(
+      `SELECT data FROM pgboss.job WHERE name = 'candidate.files.delete' AND data->>'candidateId' = $1`,
+      [hiddenCandidateId],
+    );
+    expect(jobs.rows.map((r) => r.data)).toEqual([
+      { workspaceId: W.id, candidateId: hiddenCandidateId },
+    ]);
   });
 });

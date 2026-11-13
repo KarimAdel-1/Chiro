@@ -19,6 +19,7 @@ import {
 import { errors, type Role } from "@ii/shared";
 import {
   CandidateProfileData,
+  JOBS,
   type CandidateListQuery,
   type CreateCandidateInput,
   type UpdateCandidateInput,
@@ -31,6 +32,7 @@ import type {
   DocumentView,
   ProfileView,
 } from "@/lib/views/candidates";
+import { enqueue } from "../jobs";
 import { startApplication } from "./applications";
 import { visibleRoleIds } from "./visibility";
 
@@ -214,23 +216,27 @@ export async function updateCandidateDetails(
 }
 
 /**
- * Delete a candidate (Req 6.4). Rows cascade through the composite FKs in this transaction;
- * the stored files are deleted after it commits (`afterCommit`), so a rollback keeps them.
+ * Delete a candidate (Req 6.4). Rows cascade through the composite FKs in this transaction, and
+ * the `candidate.files.delete` job is enqueued in the same transaction: the worker deletes the
+ * candidate's whole storage folder (so a CV uploaded moments before is included) and retries
+ * until storage answers. A rollback keeps both the rows and the files.
  */
 export async function removeCandidate(
   scope: Scope,
   role: Role,
   candidateId: string,
-  deleteFiles: (keys: string[]) => void,
 ): Promise<void> {
   await requireVisibleCandidate(scope, role, candidateId);
-  const keys = await documentKeysForCandidate(scope, candidateId);
+  const documents = (await documentKeysForCandidate(scope, candidateId)).length;
   if (!(await deleteCandidate(scope, candidateId))) throw errors.notFound("Candidate");
   await recordAudit(scope, {
     action: "candidate.deleted",
     resourceType: "candidate",
     resourceId: candidateId,
-    metadata: { documents: keys.length },
+    metadata: { documents },
   });
-  if (keys.length > 0) deleteFiles(keys);
+  await enqueue(scope, JOBS.candidateFilesDelete, {
+    workspaceId: scope.ctx.workspaceId,
+    candidateId,
+  });
 }

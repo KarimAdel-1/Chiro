@@ -35,6 +35,24 @@ describe("readRawBody (spec 04 task 4.2)", () => {
     ).rejects.toMatchObject({ code: "PAYLOAD_TOO_LARGE" });
   });
 
+  it("stops reading a body without a declared length once it passes the limit", async () => {
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++;
+        controller.enqueue(new Uint8Array(6)); // never ends on its own
+      },
+    });
+    const chunked = new Request("http://localhost/api/x", {
+      method: "POST",
+      headers: { "content-type": "application/pdf" },
+      body: stream,
+      duplex: "half",
+    } as RequestInit);
+    await expect(readRawBody(chunked, opts)).rejects.toMatchObject({ code: "PAYLOAD_TOO_LARGE" });
+    expect(pulled).toBeLessThan(5); // 10-byte limit, 6-byte chunks: stops after the 2nd chunk
+  });
+
   it("refuses an empty body", async () => {
     await expect(
       readRawBody(req("", { "content-type": "application/pdf" }), opts),

@@ -2,6 +2,7 @@ import "server-only";
 import {
   insertRubricVersion,
   isRubricLocked,
+  isUniqueViolation,
   listCompetencies,
   listRubricVersions,
   lockRubricVersions,
@@ -124,11 +125,20 @@ export async function createRubricVersion(
   if (latest && latest.status === "draft" && !latest.lockedAt) {
     throw errors.conflict("This role already has a draft rubric. Edit or publish it first.");
   }
-  const created = await insertRubricVersion(scope, {
-    roleId,
-    createdBy: userId,
-    origin: latest ? "copy" : "manual",
-  });
+  let created: RubricVersion;
+  try {
+    created = await insertRubricVersion(scope, {
+      roleId,
+      createdBy: userId,
+      origin: latest ? "copy" : "manual",
+    });
+  } catch (err) {
+    // Two first versions created at once: the row lock above had no rows to lock yet.
+    if (isUniqueViolation(err, "rubric_versions_role_version")) {
+      throw errors.conflict("Someone else just created a rubric version. Reload and try again.");
+    }
+    throw err;
+  }
   if (latest) {
     const source = await listCompetencies(scope, [latest.id]);
     await replaceCompetencies(

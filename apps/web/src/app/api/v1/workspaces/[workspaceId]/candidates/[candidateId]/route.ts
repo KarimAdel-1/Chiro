@@ -6,7 +6,6 @@ import {
   removeCandidate,
   updateCandidateDetails,
 } from "@/server/services/candidates";
-import { getStorage } from "@/server/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -29,17 +28,12 @@ export const PATCH = withApi({
   }),
 });
 
-/** Rows go in this transaction; stored files are deleted once it commits (Req 6.4). */
+/** Rows go in this transaction, with a worker job that deletes the stored files (Req 6.4). */
 export const DELETE = withApi({
   permission: "candidates.manage",
   params,
-  handler: async ({ scope, workspace, params, afterCommit }) => {
-    await removeCandidate(scope, workspace.role, params.candidateId, (keys) =>
-      afterCommit(async () => {
-        const storage = getStorage();
-        for (const key of keys) await storage.deleteObject({ workspaceId: workspace.id }, { key });
-      }),
-    );
+  handler: async ({ scope, workspace, params }) => {
+    await removeCandidate(scope, workspace.role, params.candidateId);
     return noContent();
   },
 });

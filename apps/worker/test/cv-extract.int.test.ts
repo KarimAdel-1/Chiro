@@ -8,6 +8,7 @@ import {
   insertDocument,
   insertMembership,
   insertWorkspace,
+  updateDocument,
   upsertUser,
   withWorkspace,
 } from "@ii/database";
@@ -20,7 +21,8 @@ import { sql } from "drizzle-orm";
 import pino from "pino";
 import { fromDrizzle } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import { processCvExtract } from "../src/jobs/cv-extract";
+import { processCandidateFilesDelete } from "../src/jobs/candidate-files-delete";
+import { processCvExtract, processCvExtractFailed } from "../src/jobs/cv-extract";
 import { startWorker, type RunningWorker } from "../src/worker";
 
 /**
@@ -165,6 +167,7 @@ describe.skipIf(!storageConfig)("cv.extract job", () => {
       id: jobId,
       data: { workspaceId, documentId },
       retryCount: 0,
+      retryLimit: 3,
     });
     expect(again).toEqual({ outcome: "skipped_done" });
     const after = await withWorkspace(app.db, { workspaceId, userId: null }, (s) =>
@@ -197,8 +200,10 @@ describe.skipIf(!storageConfig)("cv.extract job", () => {
     });
     const deps = { db: app.db, storage, boss: worker.boss, logger };
     const job = { id: randomUUID(), data: { workspaceId, documentId } };
-    await expect(processCvExtract(deps, { ...job, retryCount: 0 })).rejects.toThrow();
-    expect(await processCvExtract(deps, { ...job, retryCount: 3 })).toEqual({
+    await expect(
+      processCvExtract(deps, { ...job, retryCount: 0, retryLimit: 3 }),
+    ).rejects.toThrow();
+    expect(await processCvExtract(deps, { ...job, retryCount: 3, retryLimit: 3 })).toEqual({
       outcome: "failed",
       code: "storage_unavailable",
     });
@@ -211,7 +216,12 @@ describe.skipIf(!storageConfig)("cv.extract job", () => {
   it("ignores invalid payloads and documents of another workspace", async () => {
     const deps = { db: app.db, storage, boss: worker.boss, logger };
     expect(
-      await processCvExtract(deps, { id: "j1", data: { documentId: "x" }, retryCount: 0 }),
+      await processCvExtract(deps, {
+        id: "j1",
+        data: { documentId: "x" },
+        retryCount: 0,
+        retryLimit: 3,
+      }),
     ).toEqual({ outcome: "invalid_payload" });
     const { documentId } = await upload(makePdf(SAMPLE_CV_LINES), CV_MIME.pdf);
     await settled(documentId);
@@ -221,8 +231,125 @@ describe.skipIf(!storageConfig)("cv.extract job", () => {
         id: "j2",
         data: { workspaceId: randomUUID(), documentId },
         retryCount: 0,
+        retryLimit: 3,
       }),
     ).toEqual({ outcome: "skipped_missing" });
+  });
+
+  /** A document row without a stored file, in the given status. */
+  async function documentRow(status: "uploaded" | "extracting" | "extracted" = "uploaded") {
+    const documentId = randomUUID();
+    await withWorkspace(app.db, { workspaceId, userId: null }, async (s) => {
+      const owner = (
+        await s.tx.execute<{ user_id: string }>(
+          sql`SELECT user_id FROM workspace_memberships WHERE workspace_id = ${workspaceId} LIMIT 1`,
+        )
+      ).rows[0]!;
+      await insertDocument(s, {
+        id: documentId,
+        candidateId,
+        storageKey: buildKey(workspaceId, "candidates", candidateId, "documents", documentId),
+        mime: CV_MIME.pdf,
+        sizeBytes: 10,
+        sha256: "0".repeat(64),
+        originalName: "cv.pdf",
+        uploadedBy: owner.user_id,
+      });
+      if (status !== "uploaded") await updateDocument(s, documentId, { status });
+    });
+    return documentId;
+  }
+
+  it("marks the document failed on the last attempt whatever the error", async () => {
+    const documentId = await documentRow();
+    const broken = {
+      getObject: async () => {
+        throw new TypeError("unexpected");
+      },
+    } as unknown as Storage;
+    const deps = { db: app.db, storage: broken, boss: worker.boss, logger };
+    const job = { id: randomUUID(), data: { workspaceId, documentId }, retryLimit: 3 };
+    await expect(processCvExtract(deps, { ...job, retryCount: 1 })).rejects.toThrow("unexpected");
+    expect(await processCvExtract(deps, { ...job, retryCount: 3 })).toEqual({
+      outcome: "failed",
+      code: "extraction_error",
+    });
+    expect(await settled(documentId)).toMatchObject({ errorCode: "extraction_error" });
+  });
+
+  it("decides the last attempt from the job's own retry limit", async () => {
+    // A queue created by an older version had pg-boss's default limit; the job says so.
+    const documentId = await documentRow();
+    const deps = { db: app.db, storage, boss: worker.boss, logger };
+    expect(
+      await processCvExtract(deps, {
+        id: randomUUID(),
+        data: { workspaceId, documentId },
+        retryCount: 2,
+        retryLimit: 2,
+      }),
+    ).toEqual({ outcome: "failed", code: "storage_unavailable" });
+  });
+
+  it("dead-lettered extractions mark a stuck document failed and leave finished ones", async () => {
+    const stuck = await documentRow("extracting");
+    const done = await documentRow("extracted");
+    const deps = { db: app.db, logger };
+    expect(
+      await processCvExtractFailed(deps, { id: "d1", data: { workspaceId, documentId: stuck } }),
+    ).toEqual({ outcome: "failed" });
+    expect(
+      await processCvExtractFailed(deps, { id: "d2", data: { workspaceId, documentId: done } }),
+    ).toEqual({ outcome: "skipped" });
+    expect(await settled(stuck)).toMatchObject({
+      status: "extraction_failed",
+      errorCode: "extraction_timeout",
+    });
+  });
+
+  it("applies the current queue settings to queues an older version created", async () => {
+    await worker.boss.updateQueue(JOBS.cvExtract, { retryLimit: 2, deadLetter: null });
+    const second = await startWorker({
+      databaseUrl: urls.appUrl,
+      storage: storageConfig!,
+      healthPort: 0,
+      logger,
+    });
+    try {
+      const queue = await second.boss.getQueue(JOBS.cvExtract);
+      expect(queue).toMatchObject({ retryLimit: 3, deadLetter: JOBS.cvExtractFailed });
+    } finally {
+      await second.stop();
+    }
+  });
+
+  it("deletes a deleted candidate's whole folder, idempotently", async () => {
+    const gone = randomUUID();
+    const keys = ["documents/a", "documents/b"].map((p) =>
+      buildKey(workspaceId, "candidates", gone, ...p.split("/")),
+    );
+    for (const key of keys) {
+      await storage.putObject(
+        { workspaceId },
+        { key, body: makePdf(["x"]), contentType: CV_MIME.pdf },
+      );
+    }
+    const deps = { storage, logger };
+    const data = { workspaceId, candidateId: gone };
+    expect(await processCandidateFilesDelete(deps, { id: "c1", data })).toEqual({
+      outcome: "deleted",
+      files: 2,
+    });
+    for (const key of keys) {
+      await expect(storage.getObject({ workspaceId }, { key })).rejects.toThrow();
+    }
+    expect(await processCandidateFilesDelete(deps, { id: "c2", data })).toEqual({
+      outcome: "deleted",
+      files: 0,
+    });
+    expect(await processCandidateFilesDelete(deps, { id: "c3", data: { workspaceId } })).toEqual({
+      outcome: "invalid_payload",
+    });
   });
 
   it("never logs CV content", () => {

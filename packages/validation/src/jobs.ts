@@ -5,12 +5,17 @@ import { z } from "zod";
  * Payloads carry IDs only: no CV text, transcript or other candidate content goes into the queue.
  */
 export const JOBS = {
+  /** Dead letter queue of `cv.extract`: attempts that crashed or timed out on the last retry. */
+  cvExtractFailed: "cv.extract.failed",
   cvExtract: "cv.extract",
   cvParse: "cv.parse",
+  /** Delete a deleted candidate's stored files (Req 6.4), retried until storage answers. */
+  candidateFilesDelete: "candidate.files.delete",
 } as const;
 
 export type JobName = (typeof JOBS)[keyof typeof JOBS];
 
+/** Creation order matters: a dead letter queue must exist before the queue that uses it. */
 export const JOB_NAMES: readonly JobName[] = Object.values(JOBS);
 
 export const DocumentJobPayload = z.strictObject({
@@ -19,22 +24,67 @@ export const DocumentJobPayload = z.strictObject({
 });
 export type DocumentJobPayload = z.infer<typeof DocumentJobPayload>;
 
+export const CandidateJobPayload = z.strictObject({
+  workspaceId: z.uuid(),
+  candidateId: z.uuid(),
+});
+export type CandidateJobPayload = z.infer<typeof CandidateJobPayload>;
+
 export const JOB_PAYLOADS = {
+  "cv.extract.failed": DocumentJobPayload,
   "cv.extract": DocumentJobPayload,
   "cv.parse": DocumentJobPayload,
+  "candidate.files.delete": CandidateJobPayload,
 } as const satisfies Record<JobName, z.ZodType>;
 
 export type JobPayload<N extends JobName> = z.infer<(typeof JOB_PAYLOADS)[N]>;
 
+const DAY = 24 * 60 * 60;
+
+type QueueSettings = {
+  retryLimit: number;
+  retryDelay: number;
+  retryBackoff: boolean;
+  expireInSeconds: number;
+  /** How long a job may wait to be picked up before pg-boss deletes it. */
+  retentionSeconds: number;
+  deadLetter?: JobName;
+};
+
 /**
- * Queue settings (pg-boss `createQueue` options). pg-boss keeps whatever the FIRST
- * `createQueue` call set (`ON CONFLICT DO NOTHING`), and both the web app and the worker create
- * the queues, so both must pass exactly these values.
+ * Queue settings. pg-boss's `createQueue` keeps the FIRST caller's settings
+ * (`ON CONFLICT DO NOTHING`), so the worker also applies these with `updateQueue` at startup;
+ * that way a queue created by an older version gets the current values.
  */
 export const JOB_QUEUE_OPTIONS = {
-  "cv.extract": { retryLimit: 3, retryDelay: 30, retryBackoff: true, expireInSeconds: 300 },
-  "cv.parse": { retryLimit: 3, retryDelay: 60, retryBackoff: true, expireInSeconds: 600 },
-} as const satisfies Record<
-  JobName,
-  { retryLimit: number; retryDelay: number; retryBackoff: boolean; expireInSeconds: number }
->;
+  "cv.extract.failed": {
+    retryLimit: 5,
+    retryDelay: 60,
+    retryBackoff: true,
+    expireInSeconds: 60,
+    retentionSeconds: 14 * DAY,
+  },
+  "cv.extract": {
+    retryLimit: 3,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 300,
+    retentionSeconds: 14 * DAY,
+    deadLetter: "cv.extract.failed",
+  },
+  // No consumer until spec 04 task 12 (AI parsing): keep waiting jobs well past then.
+  "cv.parse": {
+    retryLimit: 3,
+    retryDelay: 60,
+    retryBackoff: true,
+    expireInSeconds: 600,
+    retentionSeconds: 90 * DAY,
+  },
+  "candidate.files.delete": {
+    retryLimit: 10,
+    retryDelay: 60,
+    retryBackoff: true,
+    expireInSeconds: 300,
+    retentionSeconds: 30 * DAY,
+  },
+} as const satisfies Record<JobName, QueueSettings>;

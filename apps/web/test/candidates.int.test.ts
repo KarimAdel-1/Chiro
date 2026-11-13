@@ -312,18 +312,32 @@ describe("stage moves (Req 10)", () => {
     for (const root of roots) await walk(root);
     expect(sources.length).toBeGreaterThan(50);
 
+    // Any import of the module, absolute or relative ("@/server/services/stage-moves",
+    // "./stage-moves", "../services/stage-moves.ts", dynamic import()).
     const importers = sources
-      .filter((s) => /services\/stage-moves["']/.test(s.text))
+      .filter((s) => /["'`][^"'`]*\bstage-moves(?:\.[cm]?[jt]sx?)?["'`]/.test(s.text))
       .map((s) => s.file);
     expect(importers).toEqual([
       "apps/web/src/app/api/v1/workspaces/[workspaceId]/applications/[applicationId]/stage/route.ts",
     ]);
 
-    const repoUsers = sources
+    const outsideDb = sources.filter((s) => !s.file.startsWith("packages/database/src/"));
+    const repoUsers = outsideDb
       .filter((s) => /\bmoveApplicationStage\b/.test(s.text))
-      .map((s) => s.file)
-      .filter((f) => !f.startsWith("packages/database/src/"));
+      .map((s) => s.file);
     expect(repoUsers).toEqual(["apps/web/src/server/services/stage-moves.ts"]);
+
+    // Nothing outside the repository layer writes the applications table or a stage column
+    // directly (Drizzle update or raw SQL), so the service above is the only way to move.
+    const directWriters = outsideDb
+      .filter(
+        (s) =>
+          /\.update\(\s*(?:schema\.)?applications\b/.test(s.text) ||
+          /\bUPDATE\s+(?:"?public"?\.)?"?applications"?\b/i.test(s.text) ||
+          /\bstage_id\s*=/i.test(s.text),
+      )
+      .map((s) => s.file);
+    expect(directWriters).toEqual([]);
   });
 });
 

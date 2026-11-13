@@ -4,7 +4,8 @@ import { createStorage, type StorageConfig } from "@ii/storage";
 import { JOB_NAMES, JOB_QUEUE_OPTIONS, JOBS } from "@ii/validation";
 import { PgBoss } from "pg-boss";
 import type { Logger } from "pino";
-import { processCvExtract } from "./jobs/cv-extract";
+import { processCandidateFilesDelete } from "./jobs/candidate-files-delete";
+import { processCvExtract, processCvExtractFailed } from "./jobs/cv-extract";
 import { handlePing, SYSTEM_PING } from "./jobs/ping";
 
 export type RunningWorker = {
@@ -38,19 +39,38 @@ export async function startWorker(options: {
 
   const database = createDatabase(options.databaseUrl, { max: 4 });
   const storage = createStorage(options.storage);
+  // Queue options may name a dead letter queue, which must exist first: JOB_NAMES lists
+  // dead letter queues before the queues that use them.
 
   await boss.createQueue(SYSTEM_PING);
-  // Same options as the web producer: pg-boss keeps the first caller's settings.
-  for (const name of JOB_NAMES) await boss.createQueue(name, JOB_QUEUE_OPTIONS[name]);
+  // createQueue keeps an existing queue's settings (first caller wins), so apply the current
+  // ones explicitly: a queue created by an older version gets the same retry limit the
+  // handlers reason about.
+  for (const name of JOB_NAMES) {
+    await boss.createQueue(name, JOB_QUEUE_OPTIONS[name]);
+    await boss.updateQueue(name, JOB_QUEUE_OPTIONS[name]);
+  }
 
   await boss.work(SYSTEM_PING, async () => handlePing());
-  await boss.work(JOBS.cvExtract, async (jobs) => {
-    const deps = { db: database.db, storage, boss, logger };
+  const deps = { db: database.db, storage, boss, logger };
+  // includeMetadata: the handler needs the job's real retryLimit to know its last attempt.
+  await boss.work(JOBS.cvExtract, { includeMetadata: true }, async (jobs) => {
     const results = [];
     for (const job of jobs) results.push(await processCvExtract(deps, job));
     return results;
   });
-  // `cv.parse` is registered by spec 02/04 task 12 (AI gateway). Until then its jobs wait.
+  await boss.work(JOBS.cvExtractFailed, async (jobs) => {
+    const results = [];
+    for (const job of jobs) results.push(await processCvExtractFailed(deps, job));
+    return results;
+  });
+  await boss.work(JOBS.candidateFilesDelete, async (jobs) => {
+    const results = [];
+    for (const job of jobs) results.push(await processCandidateFilesDelete(deps, job));
+    return results;
+  });
+  // `cv.parse` is registered by spec 04 task 12 (AI gateway). Until then its jobs wait
+  // (retained 90 days, see JOB_QUEUE_OPTIONS).
 
   const ping = async () => {
     await database.pool.query("select 1");

@@ -50,6 +50,13 @@
       "when": 1794575807847,
       "tag": "0006_roles_candidates_rls_and_locks",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794587256134,
+      "tag": "0007_upsert_user_serialise_by_email",
+      "breakpoints": true
     }
   ]
 }

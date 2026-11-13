@@ -13,7 +13,13 @@
     "typecheck": {},
     "test": {},
     "test:integration": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": [
+        "TEST_SUPERUSER_DATABASE_URL",
+        "TEST_STORAGE_*",
+        "REQUIRE_STORAGE",
+        "WEED_BIN"
+      ]
     }
   }
 }

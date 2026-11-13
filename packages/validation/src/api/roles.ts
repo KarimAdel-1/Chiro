@@ -65,7 +65,11 @@ export const ReplaceRequirementsInput = z.object({
         priority: RequirementPriority,
       }),
     )
-    .max(60),
+    .max(60)
+    .refine((list) => {
+      const ids = list.map((r) => r.id).filter(Boolean);
+      return new Set(ids).size === ids.length;
+    }, "Each requirement can appear only once"),
 });
 export type ReplaceRequirementsInput = z.infer<typeof ReplaceRequirementsInput>;
 

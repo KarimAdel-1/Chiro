@@ -9,7 +9,8 @@ import { requireVisibleApplication } from "./applications";
  *
  * Stage changes are human-only (spec.md non-negotiables, Req 10.3): this service is imported
  * ONLY by the HTTP route `applications/[applicationId]/stage`, and no job, workflow or agent may
- * call it or `moveApplicationStage`. `test/stage-moves.int.test.ts` enforces that.
+ * call it or `moveApplicationStage`, and nothing else may write `applications.stage_id`.
+ * `apps/web/test/candidates.int.test.ts` ("reachable only from its HTTP route") enforces that.
  *
  * The application row is locked, then the application, the stage-change row and the audit
  * event are written in the request's single transaction.

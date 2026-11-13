@@ -59,7 +59,10 @@ export async function startTestDatabase(): Promise<{
       user: "postgres",
       password: "postgres",
       port,
-      persistent: false,
+      // We delete the data folder ourselves: the library's own delete (persistent: false)
+      // throws EBUSY on Windows while the killed server still holds files, and then stop()
+      // rejects before anything else is cleaned up.
+      persistent: true,
       onLog: () => {},
       onError: () => {},
     });
@@ -71,11 +74,17 @@ export async function startTestDatabase(): Promise<{
     // runner from exiting ("close timed out"). Close them ourselves after stopping.
     const child = (server as unknown as { process?: ChildProcess }).process;
     stopServer = async () => {
-      await server.stop();
-      child?.stdout?.destroy();
-      child?.stderr?.destroy();
-      child?.unref();
-      await rm(dir, { recursive: true, force: true }).catch(() => {});
+      try {
+        await server.stop();
+      } finally {
+        child?.stdout?.destroy();
+        child?.stderr?.destroy();
+        child?.unref();
+        // Windows releases the files a moment after the process exits: retry on EBUSY.
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(
+          () => {},
+        );
+      }
     };
   }
 
