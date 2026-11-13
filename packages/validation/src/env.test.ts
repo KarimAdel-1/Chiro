@@ -2,13 +2,26 @@ import { describe, expect, it } from "vitest";
 import { EnvError, loadEnv, webEnv, workerEnv } from "./env";
 
 const SECRET_LOOKING = "postgres://user:SuperSecretPassw0rd@db.example.com:5432/app";
+const STORAGE = {
+  OBJECT_STORAGE_ENDPOINT: "http://localhost:8333",
+  OBJECT_STORAGE_REGION: "us-east-1",
+  OBJECT_STORAGE_BUCKET: "b",
+  OBJECT_STORAGE_ACCESS_KEY_ID: "k",
+  OBJECT_STORAGE_SECRET_ACCESS_KEY: "s",
+};
 
 describe("loadEnv", () => {
   it("parses a valid environment and applies defaults", () => {
-    const env = loadEnv(workerEnv, { NODE_ENV: "test", DATABASE_URL: SECRET_LOOKING });
+    const env = loadEnv(workerEnv, { NODE_ENV: "test", DATABASE_URL: SECRET_LOOKING, ...STORAGE });
     expect(env.WORKER_HEALTH_PORT).toBe(4100);
     expect(env.NODE_ENV).toBe("test");
     expect(env.LOG_LEVEL).toBe("info");
+  });
+
+  it("requires storage settings for the worker (CV extraction)", () => {
+    expect(() => loadEnv(workerEnv, { DATABASE_URL: SECRET_LOOKING })).toThrow(
+      /OBJECT_STORAGE_ENDPOINT: missing/,
+    );
   });
 
   it("reports missing variables by name only", () => {
@@ -38,6 +51,7 @@ describe("loadEnv", () => {
   it("treats empty values as unset", () => {
     const env = loadEnv(workerEnv, {
       DATABASE_URL: SECRET_LOOKING,
+      ...STORAGE,
       LANGFUSE_BASE_URL: "",
       SENTRY_DSN: "",
     });

@@ -15,6 +15,13 @@ try {
 const logger = createLogger({ level: env.LOG_LEVEL, nodeEnv: env.NODE_ENV });
 const worker = await startWorker({
   databaseUrl: env.DATABASE_URL,
+  storage: {
+    endpoint: env.OBJECT_STORAGE_ENDPOINT,
+    region: env.OBJECT_STORAGE_REGION,
+    bucket: env.OBJECT_STORAGE_BUCKET,
+    accessKeyId: env.OBJECT_STORAGE_ACCESS_KEY_ID,
+    secretAccessKey: env.OBJECT_STORAGE_SECRET_ACCESS_KEY,
+  },
   healthPort: env.WORKER_HEALTH_PORT,
   logger,
 });

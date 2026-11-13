@@ -25,3 +25,16 @@ export const JOB_PAYLOADS = {
 } as const satisfies Record<JobName, z.ZodType>;
 
 export type JobPayload<N extends JobName> = z.infer<(typeof JOB_PAYLOADS)[N]>;
+
+/**
+ * Queue settings (pg-boss `createQueue` options). pg-boss keeps whatever the FIRST
+ * `createQueue` call set (`ON CONFLICT DO NOTHING`), and both the web app and the worker create
+ * the queues, so both must pass exactly these values.
+ */
+export const JOB_QUEUE_OPTIONS = {
+  "cv.extract": { retryLimit: 3, retryDelay: 30, retryBackoff: true, expireInSeconds: 300 },
+  "cv.parse": { retryLimit: 3, retryDelay: 60, retryBackoff: true, expireInSeconds: 600 },
+} as const satisfies Record<
+  JobName,
+  { retryLimit: number; retryDelay: number; retryBackoff: boolean; expireInSeconds: number }
+>;

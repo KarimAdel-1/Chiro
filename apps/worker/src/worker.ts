@@ -1,7 +1,10 @@
 import { createDatabase } from "@ii/database";
 import { startHealthServer, type HealthServer } from "@ii/shared/health-server";
+import { createStorage, type StorageConfig } from "@ii/storage";
+import { JOB_NAMES, JOB_QUEUE_OPTIONS, JOBS } from "@ii/validation";
 import { PgBoss } from "pg-boss";
 import type { Logger } from "pino";
+import { processCvExtract } from "./jobs/cv-extract";
 import { handlePing, SYSTEM_PING } from "./jobs/ping";
 
 export type RunningWorker = {
@@ -17,6 +20,7 @@ export type RunningWorker = {
  */
 export async function startWorker(options: {
   databaseUrl: string;
+  storage: StorageConfig;
   healthPort: number;
   logger: Logger;
 }): Promise<RunningWorker> {
@@ -32,10 +36,22 @@ export async function startWorker(options: {
   );
   await boss.start();
 
-  await boss.createQueue(SYSTEM_PING);
-  await boss.work(SYSTEM_PING, async () => handlePing());
+  const database = createDatabase(options.databaseUrl, { max: 4 });
+  const storage = createStorage(options.storage);
 
-  const database = createDatabase(options.databaseUrl, { max: 2 });
+  await boss.createQueue(SYSTEM_PING);
+  // Same options as the web producer: pg-boss keeps the first caller's settings.
+  for (const name of JOB_NAMES) await boss.createQueue(name, JOB_QUEUE_OPTIONS[name]);
+
+  await boss.work(SYSTEM_PING, async () => handlePing());
+  await boss.work(JOBS.cvExtract, async (jobs) => {
+    const deps = { db: database.db, storage, boss, logger };
+    const results = [];
+    for (const job of jobs) results.push(await processCvExtract(deps, job));
+    return results;
+  });
+  // `cv.parse` is registered by spec 02/04 task 12 (AI gateway). Until then its jobs wait.
+
   const ping = async () => {
     await database.pool.query("select 1");
     return true;
@@ -56,6 +72,7 @@ export async function startWorker(options: {
     stop: async () => {
       await health.close();
       await boss.stop({ graceful: true, timeout: 10_000 });
+      storage.destroy();
       await database.close();
       logger.info("worker stopped");
     },

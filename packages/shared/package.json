@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./health-server": "./src/health-server.ts",
-    "./testing/no-network": "./src/testing/no-network.ts"
+    "./testing/no-network": "./src/testing/no-network.ts",
+    "./testing/cv-fixtures": "./src/testing/cv-fixtures.ts"
   },
   "scripts": {
     "lint": "eslint src",

@@ -1,6 +1,12 @@
 import "server-only";
 import type { Scope } from "@ii/database";
-import { JOB_NAMES, JOB_PAYLOADS, type JobName, type JobPayload } from "@ii/validation";
+import {
+  JOB_NAMES,
+  JOB_PAYLOADS,
+  JOB_QUEUE_OPTIONS,
+  type JobName,
+  type JobPayload,
+} from "@ii/validation";
 import { sql } from "drizzle-orm";
 import { fromDrizzle, PgBoss } from "pg-boss";
 import { getEnv } from "./env";
@@ -29,7 +35,7 @@ async function startBoss(): Promise<PgBoss> {
   );
   await boss.start();
   // Idempotent; the worker creates the same queues. `send` needs the queue to exist.
-  for (const name of JOB_NAMES) await boss.createQueue(name);
+  for (const name of JOB_NAMES) await boss.createQueue(name, JOB_QUEUE_OPTIONS[name]);
   return boss;
 }
 

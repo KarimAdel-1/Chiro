@@ -168,7 +168,7 @@ The CV handler then:
 | `cv.parse`   | `{ workspaceId, documentId }` | (spec 02 needed) cache by sha256 → `cv-parser` agent through the gateway → grounding → `candidate_profiles` (origin `ai`)                                                |
 
 - Payloads carry IDs only (no CV content in the queue). Jobs are idempotent (status checks) and retry with pg-boss's retry policy; attempt counts and safe error codes are stored.
-- Extraction libraries (licence-checked in the task): PDF via `unpdf` (pdf.js), DOCX via `mammoth`. Text is normalised (NFC, collapsed runs of blank lines) **before** spans are computed, and the normalised text is what's stored, so spans and quotes always refer to the stored text.
+- Extraction libraries (licence-checked in task 7.1): PDF via `unpdf` (pdf.js); DOCX via `fflate` (unzip) plus a small WordprocessingML paragraph reader. `mammoth` was dropped: its `jszip`/`pako` dependencies carry GPL/Zlib licence terms outside the allow-list (ADR-014). Text is normalised (NFC, collapsed runs of blank lines) **before** spans are computed, and the normalised text is what's stored, so spans and quotes always refer to the stored text.
 
 ## AI pieces (after spec 02 tasks 1–7)
 

@@ -41,8 +41,8 @@ export async function call(handler: RouteHandler, opts: CallOptions = {}) {
     body:
       opts.body === undefined
         ? undefined
-        : typeof opts.body === "string"
-          ? opts.body
+        : typeof opts.body === "string" || opts.body instanceof Uint8Array
+          ? (opts.body as BodyInit)
           : JSON.stringify(opts.body),
   });
   const res = await handler(req, { params: Promise.resolve(opts.params ?? {}) });

@@ -56,12 +56,13 @@ Each task ends with its verification step; report exact commands and results. Ta
   - Verify: `pnpm test:integration --filter @ii/web`
   - _Requirements: 6.1–6.4, 9.1–9.4, 10.2–10.4, 11.1–11.3_
 
-- [ ] 7. CV upload and text extraction
-  - [ ] 7.1 Licence-check and add the PDF and DOCX extraction libraries (pinned)
-  - [ ] 7.2 Upload route: magic bytes, size, checksum, `putObject`, document row + audit + `cv.extract` job in one transaction; cleanup on failure
-  - [ ] 7.3 Signed-URL route for viewing the original (≤ 15 min, audited)
-  - [ ] 7.4 Worker `cv.extract`: idempotent, normalised text stored, safe error codes, no content in logs
-  - [ ] 7.5 Fixtures: synthetic PDF and DOCX CVs, a renamed text file, a PDF with no text; integration test route → storage → job → extracted text
+- [x] 7. CV upload and text extraction
+  - [x] 7.1 Licence-check and add the PDF and DOCX extraction libraries (pinned)
+  - [x] 7.2 Upload route: magic bytes, size, checksum, `putObject`, document row + audit + `cv.extract` job in one transaction; cleanup on failure
+  - [x] 7.3 Signed-URL route for viewing the original (≤ 15 min, audited)
+  - [x] 7.4 Worker `cv.extract`: idempotent, normalised text stored, safe error codes, no content in logs
+  - [x] 7.5 Fixtures: synthetic PDF and DOCX CVs, a renamed text file, a PDF with no text; integration test route → storage → job → extracted text
+  - Status: done. **Library change from the design:** PDF via `unpdf` 2.1.0 (MIT, bundles pdf.js) as planned, but DOCX via `fflate` 0.8.3 (MIT, no dependencies) plus our own WordprocessingML paragraph reader instead of `mammoth`: mammoth pulls in `jszip` (MIT OR GPL-3.0) and `pako` (MIT AND Zlib, Zlib not on the allow-list) and does far more than plain-text extraction needs. `pnpm licenses:check` → passed (128 packages). Fixtures are **generated in code** (`@ii/shared/testing/cv-fixtures`: a hand-built PDF, a stored-ZIP DOCX, a text-free PDF), so no binaries live in git. Shared CV rules in `@ii/shared/files` (types, 10 MB, magic bytes, safe file names). Queue retry settings live in the job contract (`JOB_QUEUE_OPTIONS`) because pg-boss keeps the first `createQueue` caller's options (`ON CONFLICT DO NOTHING`) and both web and worker create the queues. The worker now requires the storage env vars. Signed view links last 5 minutes. Known gap: if the commit itself fails after the handler returned, the stored file stays (rows roll back); handler-level failures delete it (tested). Tests: worker unit 7 (extraction), worker integration 10 (PDF and DOCX extracted, `no_text`, `content_mismatch`, idempotent re-run, storage retry then `storage_unavailable` on the last attempt, other-workspace payload ignored by RLS, no CV text in logs); web integration 189 (8 new in `documents.int.test.ts`: private storage + checksum + job + audit, DOCX, 415/413 without storing, 403 for hiring managers, cleanup on failure, signed link fetches the original and is audited, cross-candidate 404, files removed after candidate delete; isolation suite now 30 handlers incl. the raw-body upload).
   - Verify: `pnpm test:integration --filter @ii/web --filter @ii/worker`
   - _Requirements: 7.1–7.5, 8.1–8.3_
 

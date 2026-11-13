@@ -1,10 +1,19 @@
 import type {} from "@ii/database/testing/global-setup";
+import type {} from "@ii/storage/testing/global-setup";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { createLogger } from "../src/logger";
 import { SYSTEM_PING } from "../src/jobs/ping";
 import { startWorker, type RunningWorker } from "../src/worker";
 
 const db = inject("db");
+// The skeleton tests don't touch storage; a placeholder config is enough when none is running.
+const storage = inject("storage") ?? {
+  endpoint: "http://127.0.0.1:9",
+  region: "us-east-1",
+  bucket: "unused",
+  accessKeyId: "unused",
+  secretAccessKey: "unused",
+};
 
 describe("worker skeleton", () => {
   let worker: RunningWorker;
@@ -13,6 +22,7 @@ describe("worker skeleton", () => {
   beforeAll(async () => {
     worker = await startWorker({
       databaseUrl: db.appUrl,
+      storage,
       healthPort: 0,
       logger: createLogger({ level: "silent" }),
     });

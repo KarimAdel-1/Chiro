@@ -14,9 +14,13 @@
   "dependencies": {
     "@ii/database": "workspace:*",
     "@ii/shared": "workspace:*",
+    "@ii/storage": "workspace:*",
     "@ii/validation": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "fflate": "0.8.3",
     "pg-boss": "12.38.2",
     "pino": "^10.4.0",
+    "unpdf": "2.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -5,8 +5,10 @@ import {
   createDatabase,
   getWorkspace,
   listAuditEvents,
+  insertDocument,
   listCandidateRows,
   listCompetencies,
+  listDocuments,
   listMembers,
   listNotes,
   listPendingInvitations,
@@ -17,7 +19,11 @@ import {
   listStages,
   withWorkspace,
 } from "@ii/database";
-import { can, type Permission } from "@ii/shared";
+import { can, CV_MIME, type Permission } from "@ii/shared";
+import { makePdf } from "@ii/shared/testing/cv-fixtures";
+import { buildKey } from "@ii/storage";
+import * as documentUrl from "@/app/api/v1/workspaces/[workspaceId]/candidates/[candidateId]/documents/[documentId]/url/route";
+import * as documents from "@/app/api/v1/workspaces/[workspaceId]/candidates/[candidateId]/documents/route";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import * as audit from "@/app/api/v1/workspaces/[workspaceId]/audit-events/route";
 import * as invitation from "@/app/api/v1/workspaces/[workspaceId]/invitations/[invitationId]/route";
@@ -63,6 +69,7 @@ let bVersionId: string;
 let bCandidateId: string;
 let bApplicationId: string;
 let bStageId: string;
+let bDocumentId: string;
 
 type Ids = {
   workspaceId: string;
@@ -73,6 +80,7 @@ type Ids = {
   candidateId: string;
   applicationId: string;
   stageId: string;
+  documentId: string;
 };
 
 const competency = (name: string) => ({
@@ -90,6 +98,8 @@ type Endpoint = {
   body?: (ids: Ids) => unknown;
   /** Uses resource IDs beyond the workspace (so "A's workspace + B's resource" applies). */
   hasResource?: boolean;
+  /** Extra request headers (raw-body uploads set their content type here). */
+  headers?: Record<string, string>;
 };
 
 const endpoints: Endpoint[] = [
@@ -335,6 +345,29 @@ const endpoints: Endpoint[] = [
     body: () => ({ body: "Intruder note" }),
     hasResource: true,
   },
+  // Spec 04 task 7: CV upload (raw body) and the signed view link.
+  {
+    route: "workspaces/[workspaceId]/candidates/[candidateId]/documents/route.ts",
+    method: "POST",
+    handler: documents.POST,
+    permission: "candidates.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, candidateId: i.candidateId }),
+    body: () => makePdf(["Intruder CV"]),
+    headers: { "content-type": CV_MIME.pdf },
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/candidates/[candidateId]/documents/[documentId]/url/route.ts",
+    method: "GET",
+    handler: documentUrl.GET,
+    permission: "candidates.read",
+    params: (i) => ({
+      workspaceId: i.workspaceId,
+      candidateId: i.candidateId,
+      documentId: i.documentId,
+    }),
+    hasResource: true,
+  },
 ];
 
 /** Everything about B that an attack could change. */
@@ -355,6 +388,7 @@ async function snapshotB() {
       .map((r) => `${r.candidateId}:${r.fullName}:${r.applicationId}:${r.stageId}`)
       .sort(),
     stageChanges: (await listStageChanges(s, [bApplicationId])).length,
+    documents: (await listDocuments(s, bCandidateId)).map((d) => `${d.id}:${d.status}`),
     notes: (await listNotes(s, [bApplicationId])).length,
   }));
 }
@@ -365,6 +399,7 @@ function run(ep: Endpoint, as: TestUser, ids: Ids) {
     method: ep.method,
     params: ep.params(ids),
     body: ep.body?.(ids),
+    headers: ep.headers,
   });
 }
 
@@ -415,6 +450,24 @@ beforeAll(async () => {
   bApplicationId = cand.body.candidate.applications[0].id;
   const bStages = await call(stages.GET, { as: B.members.owner, params: { workspaceId: B.id } });
   bStageId = bStages.body.stages.find((s: { key: string }) => s.key === "screening").id;
+
+  // A document row for B's candidate (no file needed: every attack must stop before storage).
+  bDocumentId = await withWorkspace(
+    app.db,
+    { workspaceId: B.id, userId: B.members.owner.userId },
+    async (s) =>
+      (
+        await insertDocument(s, {
+          candidateId: bCandidateId,
+          storageKey: buildKey(B.id, "candidates", bCandidateId, "documents", "fixture"),
+          mime: CV_MIME.pdf,
+          sizeBytes: 10,
+          sha256: "0".repeat(64),
+          originalName: "cv.pdf",
+          uploadedBy: B.members.owner.userId,
+        })
+      ).id,
+  );
 });
 
 afterAll(async () => {
@@ -430,6 +483,7 @@ const bIds = (): Ids => ({
   candidateId: bCandidateId,
   applicationId: bApplicationId,
   stageId: bStageId,
+  documentId: bDocumentId,
 });
 
 describe("tenant isolation", () => {

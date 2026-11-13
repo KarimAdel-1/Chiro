@@ -94,6 +94,8 @@ export const webEnv = baseEnv
 export const workerEnv = baseEnv
   .extend({ WORKER_HEALTH_PORT: port.default(4100) })
   .extend(databaseEnv.shape)
+  // CV extraction reads uploaded files (spec 04 task 7.4).
+  .extend(storageEnv.shape)
   .extend(observabilityEnv.shape);
 
 export const realtimeEnv = baseEnv
