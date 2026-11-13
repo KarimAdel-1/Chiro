@@ -46,6 +46,13 @@ export const UpdateRoleInput = z
   .refine((v) => Object.keys(v).length > 0, "Nothing to update");
 export type UpdateRoleInput = z.infer<typeof UpdateRoleInput>;
 
+/** Roles list filters (Roles screen tabs and search, Req 2.3). */
+export const RoleListQuery = z.object({
+  status: JobRoleStatus.optional(),
+  q: z.string().trim().max(120).optional(),
+});
+export type RoleListQuery = z.infer<typeof RoleListQuery>;
+
 export const RequirementPriority = z.enum(REQUIREMENT_PRIORITIES);
 
 /** The full ordered list. Items with an `id` keep it (citable later); new items get one. */

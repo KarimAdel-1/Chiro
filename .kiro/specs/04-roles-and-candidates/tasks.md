@@ -36,12 +36,13 @@ Each task ends with its verification step; report exact commands and results. Ta
   - Verify: `pnpm test:integration --filter @ii/storage --filter @ii/web`
   - _Requirements: 7.2, 7.3, 7.5_
 
-- [ ] 5. Roles, requirements, rubrics and stages: services and API
-  - [ ] 5.1 Pipeline stages: list; owner update (rename, reorder, add; `STAGE_IN_USE` on removal of a used stage); audited
-  - [ ] 5.2 Roles: list (with derived counts and hiring-manager scoping), create, get, update incl. hiring managers; audited
-  - [ ] 5.3 Requirements: replace ordered list keeping IDs; audited
-  - [ ] 5.4 Rubric: get latest + versions, save draft competencies, publish, new version from latest; `RUBRIC_LOCKED`
-  - [ ] 5.5 Add every route to the tenant-isolation suite; hiring-manager scoping tests
+- [x] 5. Roles, requirements, rubrics and stages: services and API
+  - [x] 5.1 Pipeline stages: list; owner update (rename, reorder, add; `STAGE_IN_USE` on removal of a used stage); audited
+  - [x] 5.2 Roles: list (with derived counts and hiring-manager scoping), create, get, update incl. hiring managers; audited
+  - [x] 5.3 Requirements: replace ordered list keeping IDs; audited
+  - [x] 5.4 Rubric: get latest + versions, save draft competencies, publish, new version from latest; `RUBRIC_LOCKED`
+  - [x] 5.5 Add every route to the tenant-isolation suite; hiring-manager scoping tests
+  - Status: done. Services `server/services/{visibility,pipeline,roles,rubrics}.ts`, view types `lib/views/roles.ts`, 8 route files (10 handlers) per design.md. Rules settled while building: stages left out of a PUT are archived (only if empty), existing stage keys never change and archived keys can't be reused; hiring managers must be members with the hiring-manager role (400 otherwise); only the latest unlocked **draft** rubric version can change, one open draft per role, publishing needs ≥ 1 competency; the KV001 trigger error maps to `RUBRIC_LOCKED`. Audit metadata carries field names and counts only (`role.created`, `role.updated`, `role.requirements_updated`, `rubric.version_created`, `rubric.draft_saved`, `rubric.published`, `pipeline.stages_updated`). Bug caught by the tests: the card counts leaked the repository's `roleId` into the view. Batched card queries (`listRequirementsForRoles`, `latestRubricVersions`). `pnpm --filter @ii/web test:integration` → 125 passed (16 new in `roles.int.test.ts`, isolation suite now covers 19 handlers); database integration 41 passed; lint, typecheck, unit and format clean.
   - Verify: `pnpm test:integration --filter @ii/web`
   - _Requirements: 1.3–1.4, 2.1–2.5, 3.1–3.3, 4.1–4.4, 10.6_
 

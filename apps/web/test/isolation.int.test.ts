@@ -5,8 +5,13 @@ import {
   createDatabase,
   getWorkspace,
   listAuditEvents,
+  listCompetencies,
   listMembers,
   listPendingInvitations,
+  listRequirements,
+  listRoles,
+  listRubricVersions,
+  listStages,
   withWorkspace,
 } from "@ii/database";
 import { can, type Permission } from "@ii/shared";
@@ -16,6 +21,14 @@ import * as invitation from "@/app/api/v1/workspaces/[workspaceId]/invitations/[
 import * as invitations from "@/app/api/v1/workspaces/[workspaceId]/invitations/route";
 import * as member from "@/app/api/v1/workspaces/[workspaceId]/members/[membershipId]/route";
 import * as members from "@/app/api/v1/workspaces/[workspaceId]/members/route";
+import * as stages from "@/app/api/v1/workspaces/[workspaceId]/pipeline-stages/route";
+import * as requirements from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/requirements/route";
+import * as role from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/route";
+import * as rubric from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/route";
+import * as publish from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/versions/[versionId]/publish/route";
+import * as rubricVersion from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/versions/[versionId]/route";
+import * as rubricVersions from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/versions/route";
+import * as roles from "@/app/api/v1/workspaces/[workspaceId]/roles/route";
 import * as workspace from "@/app/api/v1/workspaces/[workspaceId]/route";
 import type { RouteHandler } from "@/server/api/with-api";
 import { setMailerForTests } from "@/server/email";
@@ -36,13 +49,26 @@ const app = createDatabase(urls.appUrl, { max: 4 });
 let A: WorkspaceFixture;
 let B: WorkspaceFixture;
 let bInvitationId: string;
+let bRoleId: string;
+let bVersionId: string;
 
-type Ids = { workspaceId: string; membershipId: string; invitationId: string };
+type Ids = {
+  workspaceId: string;
+  membershipId: string;
+  invitationId: string;
+  roleId: string;
+  versionId: string;
+};
+
+const competency = (name: string) => ({
+  name,
+  anchors: { below: "b", partially_meets: "p", meets: "m", exceeds: "e" },
+});
 
 type Endpoint = {
   /** Route file (relative to app/api/v1) and method: used to prove the table is complete. */
   route: string;
-  method: "GET" | "POST" | "PATCH" | "DELETE";
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   handler: RouteHandler;
   permission: Permission;
   params: (ids: Ids) => Record<string, string>;
@@ -121,6 +147,101 @@ const endpoints: Endpoint[] = [
     permission: "audit.read",
     params: (i) => ({ workspaceId: i.workspaceId }),
   },
+  // Spec 04 task 5: stages, roles, requirements, rubrics.
+  {
+    route: "workspaces/[workspaceId]/pipeline-stages/route.ts",
+    method: "GET",
+    handler: stages.GET,
+    permission: "roles.read",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+  },
+  {
+    route: "workspaces/[workspaceId]/pipeline-stages/route.ts",
+    method: "PUT",
+    handler: stages.PUT,
+    permission: "workspace.update",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    body: () => ({
+      stages: [
+        { key: "intruder_a", label: "A", kind: "active" },
+        { key: "intruder_b", label: "B", kind: "closed" },
+      ],
+    }),
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/route.ts",
+    method: "GET",
+    handler: roles.GET,
+    permission: "roles.read",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/route.ts",
+    method: "POST",
+    handler: roles.POST,
+    permission: "roles.manage",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    body: () => ({ title: "Intruder role" }),
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/[roleId]/route.ts",
+    method: "GET",
+    handler: role.GET,
+    permission: "roles.read",
+    params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/[roleId]/route.ts",
+    method: "PATCH",
+    handler: role.PATCH,
+    permission: "roles.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId }),
+    body: () => ({ title: "Taken Over", status: "paused" }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/[roleId]/requirements/route.ts",
+    method: "PUT",
+    handler: requirements.PUT,
+    permission: "roles.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId }),
+    body: () => ({ requirements: [{ text: "Intruder", priority: "must" }] }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/[roleId]/rubric/route.ts",
+    method: "GET",
+    handler: rubric.GET,
+    permission: "roles.read",
+    params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/[roleId]/rubric/versions/route.ts",
+    method: "POST",
+    handler: rubricVersions.POST,
+    permission: "roles.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/[roleId]/rubric/versions/[versionId]/route.ts",
+    method: "PUT",
+    handler: rubricVersion.PUT,
+    permission: "roles.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId, versionId: i.versionId }),
+    body: () => ({ competencies: [competency("Intruder")] }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/[roleId]/rubric/versions/[versionId]/publish/route.ts",
+    method: "POST",
+    handler: publish.POST,
+    permission: "roles.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId, versionId: i.versionId }),
+    hasResource: true,
+  },
 ];
 
 /** Everything about B that an attack could change. */
@@ -130,6 +251,13 @@ async function snapshotB() {
     members: (await listMembers(s)).map((m) => `${m.membershipId}:${m.role}`).sort(),
     invitations: (await listPendingInvitations(s)).map((i) => i.id).sort(),
     audit: (await listAuditEvents(s, { limit: 200 })).events.length,
+    stages: (await listStages(s, { includeArchived: true }))
+      .map((x) => `${x.id}:${x.key}:${x.label}:${x.kind}:${x.position}:${x.archivedAt !== null}`)
+      .sort(),
+    roles: (await listRoles(s)).map((r) => `${r.id}:${r.title}:${r.status}`).sort(),
+    requirements: (await listRequirements(s, bRoleId)).map((r) => `${r.id}:${r.text}`),
+    versions: (await listRubricVersions(s, bRoleId)).map((v) => `${v.id}:${v.status}`),
+    competencies: (await listCompetencies(s, [bVersionId])).map((c) => c.name),
   }));
 }
 
@@ -153,6 +281,31 @@ beforeAll(async () => {
     body: { email: newUser("b-invitee").email, role: "interviewer" },
   });
   bInvitationId = inv.body.invitation.id;
+
+  // B's role with requirements and a draft rubric version (drafts are the editable case, so an
+  // attack that got through would show up as a change).
+  const asB = { as: B.members.owner, method: "POST" };
+  const created = await call(roles.POST, {
+    ...asB,
+    params: { workspaceId: B.id },
+    body: { title: "B's role", status: "open" },
+  });
+  bRoleId = created.body.role.id;
+  const roleParams = { workspaceId: B.id, roleId: bRoleId };
+  await call(requirements.PUT, {
+    ...asB,
+    method: "PUT",
+    params: roleParams,
+    body: { requirements: [{ text: "B requirement", priority: "must" }] },
+  });
+  const v = await call(rubricVersions.POST, { ...asB, params: roleParams });
+  bVersionId = v.body.rubric.latest.id;
+  await call(rubricVersion.PUT, {
+    ...asB,
+    method: "PUT",
+    params: { ...roleParams, versionId: bVersionId },
+    body: { competencies: [competency("B competency")] },
+  });
 });
 
 afterAll(async () => {
@@ -163,6 +316,8 @@ const bIds = (): Ids => ({
   workspaceId: B.id,
   membershipId: B.members.recruiter.membershipId,
   invitationId: bInvitationId,
+  roleId: bRoleId,
+  versionId: bVersionId,
 });
 
 describe("tenant isolation", () => {

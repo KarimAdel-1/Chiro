@@ -130,21 +130,30 @@ export async function updateRubricVersion(
   return row ?? null;
 }
 
+/** The latest version of each role's rubric (roles without a rubric are absent). */
+export async function latestRubricVersions(
+  scope: Scope,
+  roleIds: string[],
+): Promise<Map<string, RubricVersion>> {
+  if (roleIds.length === 0) return new Map();
+  const versions = await scope.tx
+    .select()
+    .from(rubricVersions)
+    .where(and(vw(scope), inArray(rubricVersions.jobRoleId, roleIds)));
+  const latest = new Map<string, RubricVersion>();
+  for (const r of versions) {
+    const cur = latest.get(r.jobRoleId);
+    if (!cur || r.version > cur.version) latest.set(r.jobRoleId, r);
+  }
+  return latest;
+}
+
 /** Competency counts of each role's latest version (Roles screen cards, Req 4.5). */
 export async function latestCompetencyCounts(
   scope: Scope,
   roleIds: string[],
 ): Promise<Map<string, number>> {
-  if (roleIds.length === 0) return new Map();
-  const versions = await scope.tx
-    .select({ id: rubricVersions.id, roleId: rubricVersions.jobRoleId, v: rubricVersions.version })
-    .from(rubricVersions)
-    .where(and(vw(scope), inArray(rubricVersions.jobRoleId, roleIds)));
-  const latest = new Map<string, { id: string; v: number }>();
-  for (const r of versions) {
-    const cur = latest.get(r.roleId);
-    if (!cur || r.v > cur.v) latest.set(r.roleId, { id: r.id, v: r.v });
-  }
+  const latest = await latestRubricVersions(scope, roleIds);
   const comps = await listCompetencies(
     scope,
     [...latest.values()].map((l) => l.id),

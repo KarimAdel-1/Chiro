@@ -205,6 +205,19 @@ export async function listRequirements(scope: Scope, roleId: string): Promise<Jo
     .orderBy(asc(jobRequirements.position));
 }
 
+/** Requirements of several roles at once, in order (Roles screen cards). */
+export async function listRequirementsForRoles(
+  scope: Scope,
+  roleIds: string[],
+): Promise<JobRequirement[]> {
+  if (roleIds.length === 0) return [];
+  return scope.tx
+    .select()
+    .from(jobRequirements)
+    .where(and(rw(scope), inArray(jobRequirements.jobRoleId, roleIds)))
+    .orderBy(asc(jobRequirements.jobRoleId), asc(jobRequirements.position));
+}
+
 /**
  * Replace the ordered list (Req 3.2). Items with an `id` that belongs to this role keep it, so
  * later phases can keep citing them; unknown IDs are treated as new items.
