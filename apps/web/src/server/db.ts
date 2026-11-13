@@ -14,6 +14,13 @@ export function getDb(): Database {
   return globalForDb.__iiDb.db;
 }
 
+/** Close the pool (graceful shutdown and test teardown). The next getDb() opens a new one. */
+export async function closeDb(): Promise<void> {
+  const handle = globalForDb.__iiDb;
+  globalForDb.__iiDb = undefined;
+  if (handle) await handle.close();
+}
+
 export async function pingDb(): Promise<boolean> {
   try {
     await getDb().execute(sql`select 1`);

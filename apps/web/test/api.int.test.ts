@@ -9,6 +9,8 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import * as me from "@/app/api/v1/me/route";
 import * as workspaceRoute from "@/app/api/v1/workspaces/[workspaceId]/route";
 import * as workspaces from "@/app/api/v1/workspaces/route";
+import { sql } from "drizzle-orm";
+import { withApi, workspaceParams } from "@/server/api/with-api";
 import { call, newUser, type TestUser } from "./helpers";
 
 /**
@@ -224,5 +226,50 @@ describe("request validation and CSRF defences", () => {
       headers: { origin: "http://localhost:3000", "sec-fetch-site": "same-origin" },
     });
     expect(res.status).toBe(201);
+  });
+});
+
+describe("afterCommit and onRollback", () => {
+  /** A throwaway workspace route that records which callbacks ran. */
+  function probe(mode: "commit" | "throw" | "commit-fails") {
+    const ran: string[] = [];
+    const handler = withApi({
+      permission: "workspace.read",
+      params: workspaceParams,
+      handler: async ({ scope, afterCommit, onRollback }) => {
+        afterCommit(() => void ran.push("afterCommit"));
+        onRollback(() => void ran.push("onRollback"));
+        if (mode === "throw") throw new Error("handler failed");
+        if (mode === "commit-fails") {
+          // A deferred unique constraint is only checked at COMMIT, so the handler finishes
+          // normally and the COMMIT itself fails.
+          await scope.tx.execute(
+            sql`CREATE TEMP TABLE commit_probe (x int UNIQUE DEFERRABLE INITIALLY DEFERRED) ON COMMIT DROP`,
+          );
+          await scope.tx.execute(sql`INSERT INTO commit_probe VALUES (1), (1)`);
+        }
+        ran.push("handler returned");
+        return { ok: true };
+      },
+    });
+    return { ran, run: () => call(handler, { as: owner, params: { workspaceId } }) };
+  }
+
+  it("runs afterCommit, not onRollback, when the transaction commits", async () => {
+    const p = probe("commit");
+    expect((await p.run()).status).toBe(200);
+    expect(p.ran).toEqual(["handler returned", "afterCommit"]);
+  });
+
+  it("runs onRollback, not afterCommit, when the handler throws", async () => {
+    const p = probe("throw");
+    expect((await p.run()).status).toBe(500);
+    expect(p.ran).toEqual(["onRollback"]);
+  });
+
+  it("runs onRollback, not afterCommit, when the COMMIT itself fails", async () => {
+    const p = probe("commit-fails");
+    expect((await p.run()).status).toBe(500);
+    expect(p.ran).toEqual(["handler returned", "onRollback"]);
   });
 });

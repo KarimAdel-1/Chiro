@@ -158,9 +158,18 @@ export default async function setup(project: TestProject) {
     secretAccessKey: SECRET_KEY,
   };
 
+  const exited = new Promise<void>((r) => child.once("exit", () => r()));
   const stop = async () => {
+    // Wait for the process to really exit (a fixed delay isn't enough on a loaded machine, and
+    // a live child keeps the test runner from exiting). Force-kill if it ignores the signal.
     child.kill();
-    await new Promise((r) => setTimeout(r, 500));
+    const timeout = (ms: number) =>
+      new Promise<"timeout">((r) => setTimeout(() => r("timeout"), ms));
+    if ((await Promise.race([exited, timeout(5_000)])) === "timeout") {
+      child.kill("SIGKILL");
+      await Promise.race([exited, timeout(5_000)]);
+    }
+    child.unref();
     await rm(dir, { recursive: true, force: true }).catch(() => {});
   };
 

@@ -1,6 +1,6 @@
 import type {} from "@ii/database/testing/global-setup";
 import type {} from "@ii/storage/testing/global-setup";
-import { inject } from "vitest";
+import { afterAll, inject } from "vitest";
 
 /**
  * Integration-test environment: real PostgreSQL (embedded, migrated by the global setup), a
@@ -22,4 +22,20 @@ Object.assign(process.env, {
   OBJECT_STORAGE_ACCESS_KEY_ID: storage?.accessKeyId ?? "test",
   OBJECT_STORAGE_SECRET_ACCESS_KEY: storage?.secretAccessKey ?? "test",
   LOG_LEVEL: process.env.TEST_LOG_LEVEL ?? "silent",
+});
+
+/**
+ * Route handlers use process-wide resources (database pool, job producer, storage client).
+ * Close them after each test file so the test process can exit cleanly. Imported lazily: the
+ * environment above must be set before these modules read it.
+ */
+afterAll(async () => {
+  const [{ closeDb }, { stopJobQueue }, { closeStorage }] = await Promise.all([
+    import("@/server/db"),
+    import("@/server/jobs"),
+    import("@/server/storage"),
+  ]);
+  await stopJobQueue();
+  closeStorage();
+  await closeDb();
 });

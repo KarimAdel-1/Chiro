@@ -65,6 +65,12 @@ export type WorkspaceArgs<P, Q, B> = AuthenticatedArgs<P, Q, B> & {
    * now really exists). Never runs if the handler throws. Errors are logged, not returned.
    */
   afterCommit: (fn: () => void | Promise<void>) => void;
+  /**
+   * Run `fn` if the workspace transaction does NOT commit: the handler threw, or the COMMIT
+   * itself failed. Use it to undo side effects outside the database (e.g. delete a file that
+   * was stored before its row was written). Errors are logged, not returned.
+   */
+  onRollback: (fn: () => void | Promise<void>) => void;
   /** The request body when the route declares `rawBody`; otherwise undefined. */
   raw: RawBody | undefined;
 };
@@ -301,30 +307,43 @@ export function withApi(options: AnyOptions): RouteHandler {
       membershipId: membership.membershipId,
     };
     const pending: (() => void | Promise<void>)[] = [];
+    const undo: (() => void | Promise<void>)[] = [];
     const afterCommit = (fn: () => void | Promise<void>) => void pending.push(fn);
-    const result = await withWorkspace(db, { workspaceId, userId: user.id }, (scope) =>
-      options.handler({
-        req,
-        requestId,
-        log,
-        params,
-        query,
-        body,
-        user,
-        db,
-        scope,
-        workspace,
-        afterCommit,
-        raw,
-      }),
-    );
-    for (const fn of pending) {
-      try {
-        await fn();
-      } catch (err) {
-        log.error({ err }, "afterCommit callback failed");
+    const onRollback = (fn: () => void | Promise<void>) => void undo.push(fn);
+    const runAll = async (fns: (() => void | Promise<void>)[], what: string) => {
+      for (const fn of fns) {
+        try {
+          await fn();
+        } catch (err) {
+          log.error({ err }, `${what} callback failed`);
+        }
       }
+    };
+    let result: unknown;
+    try {
+      // withWorkspace rejects both when the handler throws and when COMMIT fails.
+      result = await withWorkspace(db, { workspaceId, userId: user.id }, (scope) =>
+        options.handler({
+          req,
+          requestId,
+          log,
+          params,
+          query,
+          body,
+          user,
+          db,
+          scope,
+          workspace,
+          afterCommit,
+          onRollback,
+          raw,
+        }),
+      );
+    } catch (err) {
+      await runAll(undo, "onRollback");
+      throw err;
     }
+    await runAll(pending, "afterCommit");
     return result;
   }
 

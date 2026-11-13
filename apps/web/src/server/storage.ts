@@ -19,6 +19,13 @@ export function getStorage(): Storage {
   return globalForStorage.__iiStorage;
 }
 
+/** Release the storage client's sockets (graceful shutdown and test teardown). */
+export function closeStorage(): void {
+  const storage = globalForStorage.__iiStorage;
+  globalForStorage.__iiStorage = undefined;
+  storage?.destroy();
+}
+
 export async function pingStorage(): Promise<boolean> {
   try {
     return await getStorage().ping();

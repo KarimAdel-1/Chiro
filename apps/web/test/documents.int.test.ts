@@ -185,6 +185,7 @@ describe.skipIf(!storageConfig)("CV upload and viewing", () => {
   it("deletes the stored file when recording the upload fails", async () => {
     const puts: string[] = [];
     const deletes: string[] = [];
+    const undo: (() => Promise<void>)[] = [];
     await expect(
       withWorkspace(app.db, { workspaceId: W.id, userId: W.members.owner.userId }, async (s) => {
         const c = await insertCandidate(s, {
@@ -201,15 +202,26 @@ describe.skipIf(!storageConfig)("CV upload and viewing", () => {
             deletes.push(input.key);
           },
         } as unknown as Storage;
-        await uploadCv(s, "owner", fake, {
-          candidateId: c.id,
-          bytes: makePdf(["x"]),
-          contentType: CV_MIME.pdf,
-          fileName: "cv.pdf",
-        });
+        await uploadCv(
+          s,
+          "owner",
+          fake,
+          {
+            candidateId: c.id,
+            bytes: makePdf(["x"]),
+            contentType: CV_MIME.pdf,
+            fileName: "cv.pdf",
+          },
+          (fn) => void undo.push(fn),
+        );
       }),
     ).rejects.toThrow();
+    // The cleanup was registered before the write and nothing deleted yet...
     expect(puts).toHaveLength(1);
+    expect(deletes).toEqual([]);
+    // ...and it deletes exactly the stored object when the transaction rolls back
+    // (withApi runs it then; api.int.test.ts covers handler errors and a failed COMMIT).
+    for (const fn of undo) await fn();
     expect(deletes).toEqual(puts);
   });
 

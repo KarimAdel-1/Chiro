@@ -16,19 +16,25 @@ export const POST = withApi({
   permission: "candidates.manage",
   params,
   rawBody: { maxBytes: CV_MAX_BYTES, types: CV_MIME_TYPES },
-  handler: async ({ scope, workspace, params, raw, req }) => {
+  handler: async ({ scope, workspace, params, raw, req, onRollback }) => {
     let fileName: string | null;
     try {
       fileName = decodeURIComponent(req.headers.get("x-file-name") ?? "");
     } catch {
       fileName = null; // malformed encoding: fall back to the default name
     }
-    const document = await uploadCv(scope, workspace.role, getStorage(), {
-      candidateId: params.candidateId,
-      bytes: raw!.bytes,
-      contentType: raw!.contentType,
-      fileName,
-    });
+    const document = await uploadCv(
+      scope,
+      workspace.role,
+      getStorage(),
+      {
+        candidateId: params.candidateId,
+        bytes: raw!.bytes,
+        contentType: raw!.contentType,
+        fileName,
+      },
+      onRollback,
+    );
     return created({ document });
   },
 });

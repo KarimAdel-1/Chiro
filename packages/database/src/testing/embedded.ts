@@ -1,3 +1,4 @@
+import type { ChildProcess } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -65,8 +66,15 @@ export async function startTestDatabase(): Promise<{
     await server.initialise();
     await server.start();
     adminUrl = `postgres://postgres:postgres@127.0.0.1:${port}/postgres`;
+    // embedded-postgres keeps the server's child process privately and never closes its output
+    // pipes. On Windows they can stay open after `stop()` (taskkill), which keeps the test
+    // runner from exiting ("close timed out"). Close them ourselves after stopping.
+    const child = (server as unknown as { process?: ChildProcess }).process;
     stopServer = async () => {
       await server.stop();
+      child?.stdout?.destroy();
+      child?.stderr?.destroy();
+      child?.unref();
       await rm(dir, { recursive: true, force: true }).catch(() => {});
     };
   }
