@@ -14,6 +14,11 @@ export type ErrorCode =
   | "EMAIL_NOT_VERIFIED"
   | "PAYLOAD_TOO_LARGE"
   | "UNSUPPORTED_MEDIA_TYPE"
+  | "UNSUPPORTED_FILE"
+  | "RUBRIC_LOCKED"
+  | "STAGE_UNCHANGED"
+  | "STAGE_IN_USE"
+  | "DUPLICATE_APPLICATION"
   | "INTERNAL";
 
 export class DomainError extends Error {
@@ -46,6 +51,19 @@ export const errors = {
   payloadTooLarge: () => new DomainError("PAYLOAD_TOO_LARGE", "The request body is too large."),
   unsupportedMediaType: () =>
     new DomainError("UNSUPPORTED_MEDIA_TYPE", "Send the request body as application/json."),
+  unsupportedFile: (message = "Upload a PDF or Word (.docx) file.") =>
+    new DomainError("UNSUPPORTED_FILE", message),
+  rubricLocked: () =>
+    new DomainError(
+      "RUBRIC_LOCKED",
+      "This rubric version is in use and can't change. Create a new version instead.",
+    ),
+  stageUnchanged: () =>
+    new DomainError("STAGE_UNCHANGED", "The candidate is already in this stage."),
+  stageInUse: () =>
+    new DomainError("STAGE_IN_USE", "Move the candidates out of this stage before removing it."),
+  duplicateApplication: () =>
+    new DomainError("DUPLICATE_APPLICATION", "This candidate has already applied to this role."),
 };
 
 const HTTP_STATUS: Record<ErrorCode, number> = {
@@ -59,6 +77,11 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   EMAIL_NOT_VERIFIED: 403,
   PAYLOAD_TOO_LARGE: 413,
   UNSUPPORTED_MEDIA_TYPE: 415,
+  UNSUPPORTED_FILE: 415,
+  RUBRIC_LOCKED: 409,
+  STAGE_UNCHANGED: 409,
+  STAGE_IN_USE: 409,
+  DUPLICATE_APPLICATION: 409,
   INTERNAL: 500,
 };
 

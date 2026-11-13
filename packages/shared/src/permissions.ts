@@ -15,8 +15,22 @@ export const PERMISSIONS_LIST = [
   "members.remove",
   "invitations.revoke",
   "audit.read",
+  // Phase 1 (spec 04, Req 1)
+  "roles.read",
+  "roles.manage",
+  "candidates.read",
+  "candidates.manage",
+  "pipeline.move",
 ] as const;
 export type Permission = (typeof PERMISSIONS_LIST)[number];
+
+const PIPELINE: readonly Permission[] = [
+  "roles.read",
+  "roles.manage",
+  "candidates.read",
+  "candidates.manage",
+  "pipeline.move",
+];
 
 const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
   owner: [
@@ -28,11 +42,28 @@ const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     "members.remove",
     "invitations.revoke",
     "audit.read",
+    ...PIPELINE,
   ],
-  recruiter: ["workspace.read", "members.read"],
-  hiring_manager: ["workspace.read", "members.read"],
+  recruiter: ["workspace.read", "members.read", ...PIPELINE],
+  // Spec 04 D3: limited further to assigned roles by the services (visibleRoleIds).
+  hiring_manager: [
+    "workspace.read",
+    "members.read",
+    "roles.read",
+    "candidates.read",
+    "pipeline.move",
+  ],
+  // Spec 04 D2: no role/candidate access in Phase 1; Phase 2 adds assigned interviews.
   interviewer: ["workspace.read"],
 };
+
+/**
+ * Roles whose role/candidate access is limited to the job roles they're assigned to
+ * (spec 04 D3). Enforced in the services, on top of the permission check.
+ */
+export function isLimitedToAssignedRoles(role: Role): boolean {
+  return role === "hiring_manager";
+}
 
 export function can(role: Role, permission: Permission): boolean {
   return PERMISSIONS[role]?.includes(permission) ?? false;

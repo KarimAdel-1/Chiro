@@ -12,6 +12,11 @@ describe("domain errors", () => {
     expect(httpStatusFor(errors.emailNotVerified().code)).toBe(403);
     expect(httpStatusFor(errors.payloadTooLarge().code)).toBe(413);
     expect(httpStatusFor(errors.unsupportedMediaType().code)).toBe(415);
+    expect(httpStatusFor(errors.unsupportedFile().code)).toBe(415);
+    expect(httpStatusFor(errors.rubricLocked().code)).toBe(409);
+    expect(httpStatusFor(errors.stageUnchanged().code)).toBe(409);
+    expect(httpStatusFor(errors.stageInUse().code)).toBe(409);
+    expect(httpStatusFor(errors.duplicateApplication().code)).toBe(409);
   });
 
   it("identifies domain errors", () => {

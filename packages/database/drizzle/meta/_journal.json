@@ -36,6 +36,20 @@
       "when": 1794441222337,
       "tag": "0004_upsert_user_concurrent_first_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794575769187,
+      "tag": "0005_roles_candidates_pipeline",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794575807847,
+      "tag": "0006_roles_candidates_rls_and_locks",
+      "breakpoints": true
     }
   ]
 }

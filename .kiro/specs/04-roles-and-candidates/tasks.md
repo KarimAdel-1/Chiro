@@ -2,25 +2,29 @@
 
 Each task ends with its verification step; report exact commands and results. Tasks 1–10 don't need the AI engine; tasks 11–12 need spec 02 tasks 1–7. Tests never call a paid provider. Stop and ask before any task marked **⚠ decision**.
 
-- [ ] 0. **⚠ decision** Confirm D1 (default stages = the six the UI uses + Not selected, Withdrawn), D2 (no interviewer access in Phase 1) and D3 (hiring managers see assigned roles only)
+- [x] 0. **⚠ decision** Confirm D1 (default stages = the six the UI uses + Not selected, Withdrawn), D2 (no interviewer access in Phase 1) and D3 (hiring managers see assigned roles only)
+  - Status (12 Nov 2026): the owner was asked and replied "continue" without changes, so D1–D3 are implemented as proposed. Stages are workspace configuration, so D1 can still change without code changes.
   - _Requirements: 1.2, 1.3, 10.1_
 
-- [ ] 1. Permissions and validation schemas
-  - [ ] 1.1 Add `roles.read`, `roles.manage`, `candidates.read`, `candidates.manage`, `pipeline.move` to `packages/shared` with the role map from design.md; update the snapshot test; add the new error codes
-  - [ ] 1.2 Zod schemas in `packages/validation`: role, requirements, rubric version, candidate, application, stage move, note, pipeline stages, `CandidateProfileData`
+- [x] 1. Permissions and validation schemas
+  - [x] 1.1 Add `roles.read`, `roles.manage`, `candidates.read`, `candidates.manage`, `pipeline.move` to `packages/shared` with the role map from design.md; update the snapshot test; add the new error codes
+  - [x] 1.2 Zod schemas in `packages/validation`: role, requirements, rubric version, candidate, application, stage move, note, pipeline stages, `CandidateProfileData`
+  - Status: done. Also `packages/shared/src/pipeline.ts` (default stages, role statuses, priorities, anchor levels) and `isLimitedToAssignedRoles()`. `pnpm --filter @ii/shared --filter @ii/validation test` → 13 + 20 passed (new: interviewer has no pipeline access, hiring manager reads/moves but can't manage, no demographic fields survive parsing, only http(s) links, profile facts need a CV span or an author); typecheck and lint clean.
   - Verify: `pnpm test --filter @ii/shared --filter @ii/validation`
   - _Requirements: 1.1, 1.2, 2.5, 6.1, 6.3, 8.5_
 
-- [ ] 2. Database schema, RLS and integrity
-  - [ ] 2.1 Drizzle schema for the 11 tables in design.md (enums, composite FKs, unique constraints, indexes)
-  - [ ] 2.2 Migration: tables, RLS policies, grants (`stage_changes` append-only), rubric lock triggers, default-stage backfill for existing workspaces
-  - [ ] 2.3 Insert default stages in `createWorkspace` (same transaction)
-  - [ ] 2.4 RLS integration tests for every new table; composite-FK cross-workspace rejection; rubric lock trigger; cascade on candidate delete
-  - [ ] 2.5 Property-based test (fast-check): random workspaces/records, each workspace lists only its own rows
+- [x] 2. Database schema, RLS and integrity
+  - [x] 2.1 Drizzle schema for the 11 tables in design.md (enums, composite FKs, unique constraints, indexes)
+  - [x] 2.2 Migration: tables, RLS policies, grants (`stage_changes` append-only), rubric lock triggers, default-stage backfill for existing workspaces
+  - [x] 2.3 Insert default stages in `createWorkspace` (same transaction)
+  - [x] 2.4 RLS integration tests for every new table; composite-FK cross-workspace rejection; rubric lock trigger; cascade on candidate delete
+  - [x] 2.5 Property-based test (fast-check): random workspaces/records, each workspace lists only its own rows
+  - Status: done (12 Nov 2026). 12 tables (the design's 11 plus `job_role_hiring_managers` split out), migrations `0005` (generated) and `0006` (RLS loop over all 12, minimal grants, lock triggers with SQLSTATE `KV001`, stage backfill). Design changes found while building: stages are **archived, not deleted** (`archived_at`), so stage history stays valid; profiles and notes are append-only too (no UPDATE/DELETE grant); rubric versions have no DELETE grant; the lock trigger allows deletes cascading from a parent (`pg_trigger_depth() > 1`), so deleting a workspace with locked rubrics still works (tested). The seed script also inserts default stages. `pnpm --filter @ii/database test:integration` → 41 passed (21 new: RLS on all 12 tables, cross-workspace FK rejection, non-member hiring manager rejected, append-only grants, stage order = `DEFAULT_STAGES`, migration backfill = `DEFAULT_STAGES`, used stage can't be removed, atomic stage move + derived counts, duplicate application, rubric lock on 4 kinds of change, workspace delete with a locked rubric, candidate delete cascade, hiring-manager visibility, fast-check property over 12 random multi-workspace runs); web integration 64/64 still pass.
   - Verify: `pnpm db:migrate && pnpm test:integration --filter @ii/database` (the migration hook also runs the isolation suite)
   - _Requirements: 4.3, 6.4, 9.3, 10.1, 14.1–14.3_
 
-- [ ] 3. Repositories (Scope only) for stages, roles, hiring managers, requirements, rubrics, candidates, documents, profiles, applications, stage changes, notes
+- [x] 3. Repositories (Scope only) for stages, roles, hiring managers, requirements, rubrics, candidates, documents, profiles, applications, stage changes, notes
+  - Status: done. `repositories/{pipeline,roles,rubrics,candidates}.ts`; every query also filters on `workspace_id`; list functions take a `RoleVisibility` (`null` = all, IDs = hiring manager). Covered by the same suite (requirement IDs kept across reorder, latest-version competency counts, per-stage counts, document list without text or storage key, profile versions).
   - Verify: integration tests per repository (own workspace only)
   - _Requirements: 14.1_
 

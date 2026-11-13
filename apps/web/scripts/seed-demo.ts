@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import {
   authSchema,
   createDatabase,
+  insertDefaultStages,
   insertMembership,
   insertWorkspace,
   isMember,
@@ -98,6 +99,7 @@ try {
     await withWorkspace(app.db, { workspaceId, userId: ids.owner }, async (scope) => {
       if (!existing) {
         await insertWorkspace(scope, { name: ws.name, slug: ws.slug });
+        await insertDefaultStages(scope);
         await recordAudit(scope, {
           action: "workspace.created",
           resourceType: "workspace",
