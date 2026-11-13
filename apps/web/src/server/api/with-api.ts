@@ -65,6 +65,8 @@ export type WorkspaceArgs<P, Q, B> = AuthenticatedArgs<P, Q, B> & {
    * now really exists). Never runs if the handler throws. Errors are logged, not returned.
    */
   afterCommit: (fn: () => void | Promise<void>) => void;
+  /** The request body when the route declares `rawBody`; otherwise undefined. */
+  raw: RawBody | undefined;
 };
 
 type Schemas<P, Q, B> = { params?: P; query?: Q; body?: B };
@@ -80,12 +82,21 @@ export type AuthenticatedOptions<P, Q, B> = Schemas<P, Q, B> & {
 export type WorkspaceOptions<P, Q, B> = Schemas<P, Q, B> & {
   /** Workspace-scoped: `params` must include `workspaceId`. */
   permission: Permission;
+  /**
+   * Accept a raw (non-JSON) body such as an uploaded file, instead of `body`. Every other step
+   * (same-origin, auth, membership, permission) is unchanged. The handler gets `raw`.
+   */
+  rawBody?: RawBodyOptions;
   handler: (a: WorkspaceArgs<P, Q, B>) => Promise<unknown>;
 };
+
+export type RawBodyOptions = { maxBytes: number; types: readonly string[] };
+export type RawBody = { bytes: Uint8Array; contentType: string };
 
 type AnyOptions = Schemas<Schema, Schema, Schema> & {
   access?: "public" | "authenticated";
   permission?: Permission;
+  rawBody?: RawBodyOptions;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- typed by the overloads below
   handler: (a: any) => Promise<unknown>;
 };
@@ -144,6 +155,20 @@ async function readJsonBody(req: Request): Promise<unknown> {
   }
 }
 
+/** Read a raw body (file upload): declared type and size first, then the actual length. */
+export async function readRawBody(req: Request, opts: RawBodyOptions): Promise<RawBody> {
+  const contentType = (req.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+  if (!opts.types.includes(contentType)) throw errors.unsupportedFile();
+  const declared = Number(req.headers.get("content-length") ?? "0");
+  if (declared > opts.maxBytes) throw errors.payloadTooLarge();
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  if (bytes.byteLength > opts.maxBytes) throw errors.payloadTooLarge();
+  if (bytes.byteLength === 0) {
+    throw errors.validation({ in: "body", issues: [{ path: "", message: "The file is empty" }] });
+  }
+  return { bytes, contentType };
+}
+
 /**
  * CSRF defence for cookie-authenticated mutations: reject browser requests from other sites.
  * Non-browser clients send neither header and authenticate with tokens, not cookies.
@@ -178,6 +203,12 @@ export function withApi<
   B extends Schema | undefined = undefined,
 >(options: WorkspaceOptions<P, Q, B>): RouteHandler;
 export function withApi(options: AnyOptions): RouteHandler {
+  if (options.rawBody && options.body) {
+    throw new Error("withApi: use either `body` or `rawBody`, not both");
+  }
+  if (options.rawBody && !options.permission) {
+    throw new Error("withApi: `rawBody` is only for workspace-scoped routes");
+  }
   const handler = async (req: Request, ctx: RouteContext): Promise<Response> => {
     const started = performance.now();
     const requestId = requestIdFor(req);
@@ -258,9 +289,10 @@ export function withApi(options: AnyOptions): RouteHandler {
     // 4. Permission.
     if (!can(membership.role, permission)) throw errors.forbidden();
 
-    // 5. Query and body.
+    // 5. Query and body (JSON, or raw for uploads).
     const query = parseWith(options.query, searchParams(req), "query");
     const body = await readBody();
+    const raw = options.rawBody ? await readRawBody(req, options.rawBody) : undefined;
 
     // 6. Handler inside the workspace transaction (RLS context set).
     const workspace = {
@@ -283,6 +315,7 @@ export function withApi(options: AnyOptions): RouteHandler {
         scope,
         workspace,
         afterCommit,
+        raw,
       }),
     );
     for (const fn of pending) {

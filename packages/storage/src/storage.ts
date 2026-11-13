@@ -1,7 +1,10 @@
 import {
   CreateBucketCommand,
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -92,6 +95,92 @@ export function createStorage(config: StorageConfig, options: { maxUploadBytes?:
         { expiresIn: ttl },
       );
       return { url, method: "GET", expiresAt: new Date(Date.now() + ttl * 1000) };
+    },
+
+    /** Server-side upload of bytes the API has already validated (spec 04 Req 7.3). */
+    async putObject(
+      ctx: StorageContext,
+      input: { key: string; body: Uint8Array; contentType: string },
+    ): Promise<void> {
+      assertKeyInScope(ctx.workspaceId, input.key);
+      if (input.body.byteLength < 1 || input.body.byteLength > maxUploadBytes) {
+        throw new StorageError("INVALID_UPLOAD", "Invalid content type or size.");
+      }
+      try {
+        await client.send(
+          new PutObjectCommand({
+            Bucket: config.bucket,
+            Key: input.key,
+            Body: input.body,
+            ContentType: input.contentType,
+            ContentLength: input.body.byteLength,
+          }),
+        );
+      } catch {
+        throw new StorageError("IO", "Could not store the file.");
+      }
+    },
+
+    /** Read a whole object (worker jobs, e.g. CV text extraction). */
+    async getObject(ctx: StorageContext, input: { key: string }): Promise<Uint8Array> {
+      assertKeyInScope(ctx.workspaceId, input.key);
+      try {
+        const res = await client.send(
+          new GetObjectCommand({ Bucket: config.bucket, Key: input.key }),
+        );
+        if (!res.Body) throw new Error("empty body");
+        return await res.Body.transformToByteArray();
+      } catch {
+        throw new StorageError("IO", "Could not read the file.");
+      }
+    },
+
+    /** Delete one object. Deleting a missing key succeeds (idempotent). */
+    async deleteObject(ctx: StorageContext, input: { key: string }): Promise<void> {
+      assertKeyInScope(ctx.workspaceId, input.key);
+      try {
+        await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: input.key }));
+      } catch {
+        throw new StorageError("IO", "Could not delete the file.");
+      }
+    },
+
+    /**
+     * Delete every object under `prefix` (e.g. a candidate's folder when they're deleted,
+     * Req 6.4). The prefix must lie inside the caller's workspace and end with "/".
+     */
+    async deletePrefix(ctx: StorageContext, prefix: string): Promise<number> {
+      if (!prefix.endsWith("/")) {
+        throw new StorageError("INVALID_KEY", "A prefix must end with '/'.");
+      }
+      assertKeyInScope(ctx.workspaceId, `${prefix}x`);
+      let deleted = 0;
+      let token: string | undefined;
+      try {
+        do {
+          const page = await client.send(
+            new ListObjectsV2Command({
+              Bucket: config.bucket,
+              Prefix: prefix,
+              ContinuationToken: token,
+            }),
+          );
+          const keys = (page.Contents ?? []).map((o) => o.Key).filter((k): k is string => !!k);
+          if (keys.length > 0) {
+            await client.send(
+              new DeleteObjectsCommand({
+                Bucket: config.bucket,
+                Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+              }),
+            );
+            deleted += keys.length;
+          }
+          token = page.IsTruncated ? page.NextContinuationToken : undefined;
+        } while (token);
+      } catch {
+        throw new StorageError("IO", "Could not delete the files.");
+      }
+      return deleted;
     },
 
     /** Readiness probe: true if the bucket answers. Never exposes errors. */

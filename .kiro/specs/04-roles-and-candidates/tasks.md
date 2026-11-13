@@ -28,10 +28,11 @@ Each task ends with its verification step; report exact commands and results. Ta
   - Verify: integration tests per repository (own workspace only)
   - _Requirements: 14.1_
 
-- [ ] 4. Platform additions
-  - [ ] 4.1 `packages/storage`: `putObject`, `getObject`, `deleteObject`, `deletePrefix` with key-scope checks; integration tests on SeaweedFS
-  - [ ] 4.2 `withApi` `rawBody` option (type and size checks, CSRF/auth/permission unchanged); unit tests; route-coverage test still passes
-  - [ ] 4.3 Transactional pg-boss enqueue from the web app (send through the workspace transaction); integration test: rollback → no job
+- [x] 4. Platform additions
+  - [x] 4.1 `packages/storage`: `putObject`, `getObject`, `deleteObject`, `deletePrefix` with key-scope checks; integration tests on SeaweedFS
+  - [x] 4.2 `withApi` `rawBody` option (type and size checks, CSRF/auth/permission unchanged); unit tests; route-coverage test still passes
+  - [x] 4.3 Transactional pg-boss enqueue from the web app (send through the workspace transaction); integration test: rollback → no job
+  - Status: done. Storage integration 9 passed (incl. put/get/delete, prefix delete, out-of-scope keys refused). `withApi({ rawBody: { maxBytes, types } })` reads the body with a streaming size cap (413) and type check (415) after auth and CSRF; web unit 51 passed incl. route coverage. Job contract in `@ii/validation` (`JOBS`, strict ID-only `DocumentJobPayload`); `apps/web/src/server/jobs.ts` is a producer-only pg-boss (`supervise`/`schedule` off) and `enqueue(scope, …)` sends through `fromDrizzle(scope.tx, sql)` and refuses a payload for another workspace. Web integration 69 passed (5 new: commit → job, rollback → no job, cross-workspace payload refused, extra fields refused, restart idempotent). Lint, typecheck and format clean.
   - Verify: `pnpm test:integration --filter @ii/storage --filter @ii/web`
   - _Requirements: 7.2, 7.3, 7.5_
 

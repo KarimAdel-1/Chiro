@@ -73,6 +73,49 @@ describe.skipIf(!config)("private storage against a real S3 server", () => {
     });
   });
 
+  it("puts, gets and deletes objects server-side", async () => {
+    const key = buildKey(A.workspaceId, "candidates", "c1", "documents", "d1");
+    await storage.putObject(A, { key, body, contentType: "application/pdf" });
+    expect(Buffer.from(await storage.getObject(A, { key })).equals(body)).toBe(true);
+    await storage.deleteObject(A, { key });
+    await expect(storage.getObject(A, { key })).rejects.toMatchObject({ code: "IO" });
+    await storage.deleteObject(A, { key }); // idempotent
+  });
+
+  it("deletes everything under a prefix, and only that", async () => {
+    const keep = buildKey(A.workspaceId, "candidates", "keep", "documents", "k");
+    await storage.putObject(A, { key: keep, body, contentType: "text/plain" });
+    for (const id of ["x1", "x2", "x3"]) {
+      await storage.putObject(A, {
+        key: buildKey(A.workspaceId, "candidates", "gone", "documents", id),
+        body,
+        contentType: "text/plain",
+      });
+    }
+    const n = await storage.deletePrefix(A, `workspaces/${A.workspaceId}/candidates/gone/`);
+    expect(n).toBe(3);
+    expect(Buffer.from(await storage.getObject(A, { key: keep })).equals(body)).toBe(true);
+  });
+
+  it("refuses server-side access to another workspace's keys", async () => {
+    const key = buildKey(B.workspaceId, "candidates", "c", "documents", "d");
+    await expect(
+      storage.putObject(A, { key, body, contentType: "text/plain" }),
+    ).rejects.toMatchObject({
+      code: "KEY_OUT_OF_SCOPE",
+    });
+    await expect(storage.getObject(A, { key })).rejects.toMatchObject({ code: "KEY_OUT_OF_SCOPE" });
+    await expect(storage.deleteObject(A, { key })).rejects.toMatchObject({
+      code: "KEY_OUT_OF_SCOPE",
+    });
+    await expect(storage.deletePrefix(A, `workspaces/${B.workspaceId}/`)).rejects.toMatchObject({
+      code: "KEY_OUT_OF_SCOPE",
+    });
+    await expect(storage.deletePrefix(A, `workspaces/${A.workspaceId}`)).rejects.toMatchObject({
+      code: "INVALID_KEY",
+    });
+  });
+
   it("logs nothing while signing and transferring", async () => {
     const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) =>
       vi.spyOn(console, m).mockImplementation(() => {}),
