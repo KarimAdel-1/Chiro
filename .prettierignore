@@ -8,3 +8,5 @@ pnpm-lock.yaml
 packages/database/drizzle/meta
 *.docx
 .outbox
+# Written by infra/dev/setup-mcp.mjs (plain JSON.stringify); edited by people or that script only.
+.kiro/settings/mcp.json
