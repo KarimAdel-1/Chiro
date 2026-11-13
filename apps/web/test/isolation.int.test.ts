@@ -5,9 +5,12 @@ import {
   createDatabase,
   getWorkspace,
   listAuditEvents,
+  listCandidateRows,
   listCompetencies,
   listMembers,
+  listNotes,
   listPendingInvitations,
+  listStageChanges,
   listRequirements,
   listRoles,
   listRubricVersions,
@@ -18,6 +21,12 @@ import { can, type Permission } from "@ii/shared";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import * as audit from "@/app/api/v1/workspaces/[workspaceId]/audit-events/route";
 import * as invitation from "@/app/api/v1/workspaces/[workspaceId]/invitations/[invitationId]/route";
+import * as notes from "@/app/api/v1/workspaces/[workspaceId]/applications/[applicationId]/notes/route";
+import * as stageMove from "@/app/api/v1/workspaces/[workspaceId]/applications/[applicationId]/stage/route";
+import * as applications from "@/app/api/v1/workspaces/[workspaceId]/applications/route";
+import * as candidate from "@/app/api/v1/workspaces/[workspaceId]/candidates/[candidateId]/route";
+import * as timeline from "@/app/api/v1/workspaces/[workspaceId]/candidates/[candidateId]/timeline/route";
+import * as candidates from "@/app/api/v1/workspaces/[workspaceId]/candidates/route";
 import * as invitations from "@/app/api/v1/workspaces/[workspaceId]/invitations/route";
 import * as member from "@/app/api/v1/workspaces/[workspaceId]/members/[membershipId]/route";
 import * as members from "@/app/api/v1/workspaces/[workspaceId]/members/route";
@@ -51,6 +60,9 @@ let B: WorkspaceFixture;
 let bInvitationId: string;
 let bRoleId: string;
 let bVersionId: string;
+let bCandidateId: string;
+let bApplicationId: string;
+let bStageId: string;
 
 type Ids = {
   workspaceId: string;
@@ -58,6 +70,9 @@ type Ids = {
   invitationId: string;
   roleId: string;
   versionId: string;
+  candidateId: string;
+  applicationId: string;
+  stageId: string;
 };
 
 const competency = (name: string) => ({
@@ -72,7 +87,7 @@ type Endpoint = {
   handler: RouteHandler;
   permission: Permission;
   params: (ids: Ids) => Record<string, string>;
-  body?: () => unknown;
+  body?: (ids: Ids) => unknown;
   /** Uses resource IDs beyond the workspace (so "A's workspace + B's resource" applies). */
   hasResource?: boolean;
 };
@@ -242,6 +257,84 @@ const endpoints: Endpoint[] = [
     params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId, versionId: i.versionId }),
     hasResource: true,
   },
+  // Spec 04 task 6: candidates, applications, stage moves, notes, timeline.
+  {
+    route: "workspaces/[workspaceId]/candidates/route.ts",
+    method: "GET",
+    handler: candidates.GET,
+    permission: "candidates.read",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+  },
+  {
+    route: "workspaces/[workspaceId]/candidates/route.ts",
+    method: "POST",
+    handler: candidates.POST,
+    permission: "candidates.manage",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    // Applying to B's role from A's workspace must fail too.
+    body: (i) => ({ fullName: "Intruder Candidate", roleId: i.roleId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/candidates/[candidateId]/route.ts",
+    method: "GET",
+    handler: candidate.GET,
+    permission: "candidates.read",
+    params: (i) => ({ workspaceId: i.workspaceId, candidateId: i.candidateId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/candidates/[candidateId]/route.ts",
+    method: "PATCH",
+    handler: candidate.PATCH,
+    permission: "candidates.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, candidateId: i.candidateId }),
+    body: () => ({ fullName: "Taken Over" }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/candidates/[candidateId]/route.ts",
+    method: "DELETE",
+    handler: candidate.DELETE,
+    permission: "candidates.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, candidateId: i.candidateId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/candidates/[candidateId]/timeline/route.ts",
+    method: "GET",
+    handler: timeline.GET,
+    permission: "candidates.read",
+    params: (i) => ({ workspaceId: i.workspaceId, candidateId: i.candidateId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/applications/route.ts",
+    method: "POST",
+    handler: applications.POST,
+    permission: "candidates.manage",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    body: (i) => ({ candidateId: i.candidateId, roleId: i.roleId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/applications/[applicationId]/stage/route.ts",
+    method: "POST",
+    handler: stageMove.POST,
+    permission: "pipeline.move",
+    params: (i) => ({ workspaceId: i.workspaceId, applicationId: i.applicationId }),
+    body: (i) => ({ toStageId: i.stageId, note: "Intruder" }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/applications/[applicationId]/notes/route.ts",
+    method: "POST",
+    handler: notes.POST,
+    permission: "candidates.read",
+    params: (i) => ({ workspaceId: i.workspaceId, applicationId: i.applicationId }),
+    body: () => ({ body: "Intruder note" }),
+    hasResource: true,
+  },
 ];
 
 /** Everything about B that an attack could change. */
@@ -258,6 +351,11 @@ async function snapshotB() {
     requirements: (await listRequirements(s, bRoleId)).map((r) => `${r.id}:${r.text}`),
     versions: (await listRubricVersions(s, bRoleId)).map((v) => `${v.id}:${v.status}`),
     competencies: (await listCompetencies(s, [bVersionId])).map((c) => c.name),
+    candidates: (await listCandidateRows(s, { visibleIds: null, limit: 500, offset: 0 })).rows
+      .map((r) => `${r.candidateId}:${r.fullName}:${r.applicationId}:${r.stageId}`)
+      .sort(),
+    stageChanges: (await listStageChanges(s, [bApplicationId])).length,
+    notes: (await listNotes(s, [bApplicationId])).length,
   }));
 }
 
@@ -266,7 +364,7 @@ function run(ep: Endpoint, as: TestUser, ids: Ids) {
     as,
     method: ep.method,
     params: ep.params(ids),
-    body: ep.body?.(),
+    body: ep.body?.(ids),
   });
 }
 
@@ -306,6 +404,17 @@ beforeAll(async () => {
     params: { ...roleParams, versionId: bVersionId },
     body: { competencies: [competency("B competency")] },
   });
+
+  // B's candidate with an application on B's role.
+  const cand = await call(candidates.POST, {
+    ...asB,
+    params: { workspaceId: B.id },
+    body: { fullName: "B Candidate", roleId: bRoleId },
+  });
+  bCandidateId = cand.body.candidate.id;
+  bApplicationId = cand.body.candidate.applications[0].id;
+  const bStages = await call(stages.GET, { as: B.members.owner, params: { workspaceId: B.id } });
+  bStageId = bStages.body.stages.find((s: { key: string }) => s.key === "screening").id;
 });
 
 afterAll(async () => {
@@ -318,6 +427,9 @@ const bIds = (): Ids => ({
   invitationId: bInvitationId,
   roleId: bRoleId,
   versionId: bVersionId,
+  candidateId: bCandidateId,
+  applicationId: bApplicationId,
+  stageId: bStageId,
 });
 
 describe("tenant isolation", () => {

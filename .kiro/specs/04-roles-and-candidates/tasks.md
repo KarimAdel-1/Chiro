@@ -46,12 +46,13 @@ Each task ends with its verification step; report exact commands and results. Ta
   - Verify: `pnpm test:integration --filter @ii/web`
   - _Requirements: 1.3–1.4, 2.1–2.5, 3.1–3.3, 4.1–4.4, 10.6_
 
-- [ ] 6. Candidates, applications and pipeline: services and API
-  - [ ] 6.1 Candidates: list rows (filters, search, pagination, scoping), create (+ optional application), get detail, update, delete (rows cascade; files deleted after commit); audited with IDs only
-  - [ ] 6.2 Applications: create (first active stage; `DUPLICATE_APPLICATION`)
-  - [ ] 6.3 Stage move: application + stage change + audit in one transaction; `STAGE_UNCHANGED`; a test asserts the service is only imported by the HTTP route
-  - [ ] 6.4 Notes and timeline (candidate added, applications, stage changes, documents, profile reviews, notes)
-  - [ ] 6.5 Isolation suite + hiring-manager scoping tests for every route
+- [x] 6. Candidates, applications and pipeline: services and API
+  - [x] 6.1 Candidates: list rows (filters, search, pagination, scoping), create (+ optional application), get detail, update, delete (rows cascade; files deleted after commit); audited with IDs only
+  - [x] 6.2 Applications: create (first active stage; `DUPLICATE_APPLICATION`)
+  - [x] 6.3 Stage move: application + stage change + audit in one transaction; `STAGE_UNCHANGED`; a test asserts the service is only imported by the HTTP route
+  - [x] 6.4 Notes and timeline (candidate added, applications, stage changes, documents, profile reviews, notes)
+  - [x] 6.5 Isolation suite + hiring-manager scoping tests for every route
+  - Status: done. Services `server/services/{candidates,applications,stage-moves,timeline}.ts`, view types `lib/views/candidates.ts`, 6 route files (9 handlers) incl. a `candidates/:id/timeline` GET the drawer needs (not in the design table; added there). Rules: the stage-move service locks the application row, refuses archived/unknown stages (404) and the current stage (409); a static test walks `apps/`, `packages/` and `evals/` and fails if anything but the stage route imports `services/stage-moves` or anything but that service calls `moveApplicationStage` (Req 10.3). Hiring managers see only applications on their roles, never candidates without an application. Deleted candidates' files are removed in `afterCommit`. Profile JSON is re-validated on read. Found while testing: rows written in one transaction share `now()`, so timeline ties are ordered by event kind. `pnpm --filter @ii/web test:integration` → 173 passed (13 new in `candidates.int.test.ts`; isolation suite now 28 handlers, the body can carry B's IDs so "A's workspace + B's role/candidate in the body" is covered too); lint, typecheck, unit, format clean.
   - Verify: `pnpm test:integration --filter @ii/web`
   - _Requirements: 6.1–6.4, 9.1–9.4, 10.2–10.4, 11.1–11.3_
 

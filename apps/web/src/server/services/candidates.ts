@@ -1,0 +1,236 @@
+import "server-only";
+import {
+  applicationCountsByStage,
+  countCandidatesWithoutApplication,
+  deleteCandidate,
+  documentKeysForCandidate,
+  getCandidate,
+  getRole,
+  insertCandidate,
+  latestProfile,
+  listApplicationsForCandidate,
+  listCandidateRows,
+  listDocuments,
+  recordAudit,
+  updateCandidate,
+  type Candidate,
+  type Scope,
+} from "@ii/database";
+import { errors, type Role } from "@ii/shared";
+import {
+  CandidateProfileData,
+  type CandidateListQuery,
+  type CreateCandidateInput,
+  type UpdateCandidateInput,
+} from "@ii/validation";
+import type {
+  ApplicationView,
+  CandidateDetailView,
+  CandidateListView,
+  CandidateRowView,
+  DocumentView,
+  ProfileView,
+} from "@/lib/views/candidates";
+import { startApplication } from "./applications";
+import { visibleRoleIds } from "./visibility";
+
+export const CANDIDATE_PAGE_SIZE = 25;
+
+/** Candidates list (Req 9.4, 12.2): one row per application, filtered and paginated. */
+export async function listCandidates(
+  scope: Scope,
+  role: Role,
+  query: CandidateListQuery,
+): Promise<CandidateListView> {
+  const visibleIds = await visibleRoleIds(scope, role);
+  const { rows, total } = await listCandidateRows(scope, {
+    visibleIds,
+    q: query.q || undefined,
+    roleId: query.role,
+    stageKey: query.stage,
+    limit: CANDIDATE_PAGE_SIZE,
+    offset: (query.page - 1) * CANDIDATE_PAGE_SIZE,
+  });
+  const byStage = await applicationCountsByStage(scope, visibleIds);
+  // Candidates with no application are only listed for unrestricted users (they're on no role).
+  const withoutApplication =
+    visibleIds === null ? await countCandidatesWithoutApplication(scope) : 0;
+  return {
+    rows: rows.map((r): CandidateRowView => ({
+      candidateId: r.candidateId,
+      fullName: r.fullName,
+      email: r.email,
+      location: r.location,
+      source: r.source,
+      availability: r.availability,
+      candidateCreatedAt: r.candidateCreatedAt.toISOString(),
+      application:
+        r.applicationId && r.roleId && r.stageId
+          ? {
+              id: r.applicationId,
+              roleId: r.roleId,
+              roleTitle: r.roleTitle ?? "",
+              roleTeam: r.roleTeam,
+              stage: {
+                id: r.stageId,
+                key: r.stageKey ?? "",
+                label: r.stageLabel ?? "",
+                kind: r.stageKind ?? "active",
+                position: r.stagePosition ?? 0,
+              },
+              stageChangedAt: (r.stageChangedAt ?? r.candidateCreatedAt).toISOString(),
+              appliedAt: (r.appliedAt ?? r.candidateCreatedAt).toISOString(),
+            }
+          : null,
+    })),
+    total,
+    page: query.page,
+    pageSize: CANDIDATE_PAGE_SIZE,
+    counts: { byStage: Object.fromEntries(byStage), withoutApplication },
+  };
+}
+
+/** Load a candidate the caller may see, or throw NOT_FOUND (hiring managers: D3). */
+export async function requireVisibleCandidate(
+  scope: Scope,
+  role: Role,
+  candidateId: string,
+): Promise<Candidate> {
+  const visible = await visibleRoleIds(scope, role);
+  const row = await getCandidate(scope, candidateId, visible);
+  if (!row) throw errors.notFound("Candidate");
+  return row;
+}
+
+export async function getCandidateDetail(
+  scope: Scope,
+  role: Role,
+  candidateId: string,
+): Promise<CandidateDetailView> {
+  const visible = await visibleRoleIds(scope, role);
+  const row = await getCandidate(scope, candidateId, visible);
+  if (!row) throw errors.notFound("Candidate");
+
+  const applications = (await listApplicationsForCandidate(scope, candidateId, visible)).map(
+    (a): ApplicationView => ({
+      id: a.id,
+      roleId: a.roleId,
+      roleTitle: a.roleTitle,
+      roleTeam: a.roleTeam,
+      stage: { id: a.stageId, key: a.stageKey, label: a.stageLabel, kind: a.stageKind },
+      stageChangedAt: a.stageChangedAt.toISOString(),
+      createdAt: a.createdAt.toISOString(),
+    }),
+  );
+  const documents = (await listDocuments(scope, candidateId)).map((d): DocumentView => ({
+    id: d.id,
+    kind: d.kind,
+    mime: d.mime,
+    sizeBytes: d.sizeBytes,
+    originalName: d.originalName,
+    status: d.status,
+    errorCode: d.errorCode,
+    createdAt: d.createdAt.toISOString(),
+  }));
+
+  let profile: ProfileView | null = null;
+  const latest = await latestProfile(scope, candidateId);
+  if (latest) {
+    // Stored data is re-validated on read; a row that no longer fits the schema isn't shown.
+    const parsed = CandidateProfileData.safeParse(latest.data);
+    if (parsed.success) {
+      profile = {
+        id: latest.id,
+        version: latest.version,
+        origin: latest.origin,
+        reviewed:
+          latest.reviewedBy && latest.reviewedAt
+            ? { by: latest.reviewedBy, at: latest.reviewedAt.toISOString() }
+            : null,
+        data: parsed.data,
+        createdAt: latest.createdAt.toISOString(),
+      };
+    }
+  }
+
+  return {
+    id: row.id,
+    fullName: row.fullName,
+    email: row.email,
+    phone: row.phone,
+    location: row.location,
+    links: row.links,
+    source: row.source,
+    availability: row.availability,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    applications,
+    documents,
+    profile,
+  };
+}
+
+/** Add a candidate, optionally applying them to a role in the same transaction (Req 6.2). */
+export async function createCandidate(
+  scope: Scope,
+  role: Role,
+  input: CreateCandidateInput,
+): Promise<CandidateDetailView> {
+  const userId = scope.ctx.userId;
+  if (!userId) throw errors.unauthenticated();
+  const { roleId, ...fields } = input;
+  if (roleId) {
+    const visible = await visibleRoleIds(scope, role);
+    if (!(await getRole(scope, roleId, visible))) throw errors.notFound("Role");
+  }
+  const row = await insertCandidate(scope, { ...fields, createdBy: userId });
+  await recordAudit(scope, {
+    action: "candidate.created",
+    resourceType: "candidate",
+    resourceId: row.id,
+    metadata: { withApplication: Boolean(roleId) },
+  });
+  if (roleId) await startApplication(scope, { candidateId: row.id, roleId });
+  return getCandidateDetail(scope, role, row.id);
+}
+
+export async function updateCandidateDetails(
+  scope: Scope,
+  role: Role,
+  candidateId: string,
+  input: UpdateCandidateInput,
+): Promise<CandidateDetailView> {
+  await requireVisibleCandidate(scope, role, candidateId);
+  const row = await updateCandidate(scope, candidateId, input);
+  if (!row) throw errors.notFound("Candidate");
+  await recordAudit(scope, {
+    action: "candidate.updated",
+    resourceType: "candidate",
+    resourceId: candidateId,
+    // Field names only: never names, emails or other personal data (Req 6.2).
+    metadata: { fields: Object.keys(input).sort() },
+  });
+  return getCandidateDetail(scope, role, candidateId);
+}
+
+/**
+ * Delete a candidate (Req 6.4). Rows cascade through the composite FKs in this transaction;
+ * the stored files are deleted after it commits (`afterCommit`), so a rollback keeps them.
+ */
+export async function removeCandidate(
+  scope: Scope,
+  role: Role,
+  candidateId: string,
+  deleteFiles: (keys: string[]) => void,
+): Promise<void> {
+  await requireVisibleCandidate(scope, role, candidateId);
+  const keys = await documentKeysForCandidate(scope, candidateId);
+  if (!(await deleteCandidate(scope, candidateId))) throw errors.notFound("Candidate");
+  await recordAudit(scope, {
+    action: "candidate.deleted",
+    resourceType: "candidate",
+    resourceId: candidateId,
+    metadata: { documents: keys.length },
+  });
+  if (keys.length > 0) deleteFiles(keys);
+}

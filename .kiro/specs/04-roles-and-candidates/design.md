@@ -133,6 +133,7 @@ const CandidateProfileData = z.object({
 | `POST roles/:roleId/rubric/draft-with-ai`                | roles.manage                        | spec 02 needed (task 11)                                        |
 | `GET  candidates` · `POST candidates`                    | candidates.read · candidates.manage | list = rows; POST may include `roleId`                          |
 | `GET/PATCH/DELETE candidates/:candidateId`               | candidates.read / .manage / .manage |                                                                 |
+| `GET  candidates/:candidateId/timeline`                  | candidates.read                     | drawer Activity tab and profile (Req 11.1); added in task 6     |
 | `POST candidates/:candidateId/documents`                 | candidates.manage                   | **raw body** (PDF/DOCX ≤ 10 MB), see below                      |
 | `GET  candidates/:candidateId/documents/:documentId/url` | candidates.read                     | signed URL, audited                                             |
 | `PUT  candidates/:candidateId/profile`                   | candidates.manage                   | reviewed profile → new version                                  |
