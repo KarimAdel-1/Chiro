@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "UI screenshot check on app screen change",
+      "trigger": "PostFileSave",
+      "description": "After a product screen changes, capture desktop (1440 px) and phone screenshots and check them against ui.md.",
+      "matcher": "apps[\\\\/]web[\\\\/]src[\\\\/](app[\\\\/]app|components[\\\\/]app)[\\\\/].*\\.tsx$",
+      "action": {
+        "type": "agent",
+        "prompt": "A product screen under apps/web/src/app/app/** or components/app/** changed. Before reporting this change as done: if the web app is running on http://localhost:3000, run `node tests/e2e/capture-app.mjs .tools/shots/desktop http://localhost:3000 1440` and `node tests/e2e/capture-phone.mjs .tools/shots/phone`, open the screenshots of the screens you touched, and check them against .kiro/steering/ui.md (frosted panels, no shadows, no gradients inside cards, no overflow at 390 px, bottom tab bar on phones). Report any layout regression with the screen name. If the app isn't running, say that the visual check is still to do; don't claim it passed."
+      }
+    }
+  ]
+}

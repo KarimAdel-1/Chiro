@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run AI evals on prompt change",
+      "trigger": "PostFileSave",
+      "description": "When a prompt file changes, run the evaluation fixtures (recorded responses only, never a paid provider).",
+      "matcher": "packages[\\\\/]ai[\\\\/]prompts[\\\\/]",
+      "action": {
+        "type": "command",
+        "command": "node infra/hooks/run-evals.mjs",
+        "timeout": 600
+      }
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["packages/ai/**", "apps/realtime/**", "apps/worker/**", "evals/**"]
+---
+
+# AI SDK calls we use (OpenAI + LangGraph.js)
+
+Exact APIs for the pinned versions, checked against their type definitions on 12 Nov 2026. **Use only these calls.** If something here doesn't fit, check the installed `.d.ts` (or the Context7 docs MCP server) before writing code, and update this file. Never invent an API.
+
+| Package                           | Version | Licence    |
+| --------------------------------- | ------- | ---------- |
+| `openai`                          | 7.56.0  | Apache-2.0 |
+| `@langchain/langgraph`            | 1.7.4   | MIT        |
+| `@langchain/langgraph-checkpoint` | 1.2.2   | MIT        |
+| `@langchain/core`                 | 1.4.0   | MIT (peer) |
+| `zod`                             | 4.x     | MIT        |
+
+## Where the SDKs may be imported
+
+- `openai`: **only** in `packages/ai/src/providers/` (lint rule, spec 02 Req 1.1). Everything else calls `AiGateway` with a **tier**, never a model name.
+- `@langchain/langgraph`: in `packages/ai/src/runtime/` and the workflow graphs. Graphs wire plain domain functions together; permission checks, validation and arithmetic stay in code (architecture.md).
+
+## OpenAI: client
+
+```ts
+import OpenAI from "openai";
+
+// maxRetries 0: the gateway owns retries, backoff and fallback (spec 02 Req 1.4–1.5).
+const client = new OpenAI({ apiKey: env.OPENAI_API_KEY, maxRetries: 0, timeout: 60_000 });
+// Per call: pass the run's AbortSignal (cancellation, Req 7.5).
+await client.responses.create(body, { signal });
+```
+
+## OpenAI: structured output (Responses API)
+
+```ts
+import { zodTextFormat } from "openai/helpers/zod"; // accepts zod v3, v4 and v4-mini schemas
+
+const res = await client.responses.parse(
+  {
+    model, // resolved from the tier by the gateway
+    instructions: systemPrompt, // stable prefix first (prompt caching, ADR-013)
+    input: [{ role: "user", content: renderedPrompt }],
+    text: { format: zodTextFormat(OutputSchema, "agent_output") },
+    max_output_tokens: maxOutputTokens,
+  },
+  { signal },
+);
+const parsed = res.output_parsed; // null if no item parsed → gateway repair path (Req 1.3)
+```
+
+- Still validate `output_parsed` with our own Zod schema in the gateway; the SDK's parse is a convenience, not our boundary check.
+- `res.output_text` is the concatenated text output (used for the repair prompt and plain-text calls).
+
+## OpenAI: usage → ledger
+
+```ts
+res.usage?.input_tokens;
+res.usage?.input_tokens_details.cached_tokens; // cached input, priced separately
+res.usage?.output_tokens;
+```
+
+Cost = tokens × the price table in `packages/ai/src/config/prices.ts`. Never take cost from the observability tool (ADR-010).
+
+## OpenAI: tool calls (agent executor loop)
+
+```ts
+// Tool definition (function tool)
+{ type: "function", name: "lookup_requirement", description, parameters: jsonSchema, strict: true }
+
+// In res.output, a tool request is an item with:
+//   item.type === "function_call", item.name, item.arguments (JSON string), item.call_id
+// Send each result back as an input item on the next call:
+{ type: "function_call_output", call_id: item.call_id, output: JSON.stringify(result) }
+```
+
+`zodResponsesFunction({ name, parameters, … })` from `openai/helpers/zod` builds a function tool from a Zod schema. Validate `item.arguments` with the tool's own input schema anyway (Req 6.3).
+
+## OpenAI: streaming text (UI-facing calls)
+
+```ts
+const stream = client.responses.stream({ model, input, max_output_tokens }, { signal });
+for await (const event of stream) {
+  if (event.type === "response.output_text.delta") yield event.delta;
+  if (event.type === "response.completed") usage = event.response.usage;
+}
+```
+
+## OpenAI: embeddings
+
+```ts
+const res = await client.embeddings.create({ model, input: texts, dimensions: 1536 }, { signal });
+const vectors = res.data.map((d) => d.embedding); // column type is vector(1536) (spec 02 design)
+```
+
+## OpenAI: errors → gateway retry classification
+
+`import OpenAI from "openai"` exposes these as `OpenAI.<Name>`:
+
+| Retry (can recover)                                                                                    | Don't retry                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RateLimitError` (429), `InternalServerError` (5xx), `APIConnectionError`, `APIConnectionTimeoutError` | `BadRequestError`, `AuthenticationError`, `PermissionDeniedError`, `NotFoundError`, `ConflictError`, `UnprocessableEntityError`, `APIUserAbortError` (cancellation) |
+
+`APIError` has `.status`. Map 408 to retry as well. Never log `error.message` from the provider (it can echo input); log the class name and status.
+
+## OpenAI: realtime transcription token (Phase 3, desktop app)
+
+```ts
+// Short-lived client secret minted by our API for one consented session (ADR-009).
+await client.realtime.clientSecrets.create({ expires_after, session });
+```
+
+Check the session shape for transcription in the installed `client-secrets.d.ts` before Phase 3 code.
+
+## LangGraph.js: graph
+
+```ts
+import { Annotation, Command, END, START, Send, StateGraph, interrupt } from "@langchain/langgraph";
+
+const State = Annotation.Root({
+  items: Annotation<Item[]>({ reducer: (a, b) => a.concat(b), default: () => [] }),
+});
+
+const graph = new StateGraph(State)
+  .addNode("plan", planNode)
+  .addNode("assess", assessNode)
+  .addEdge(START, "plan")
+  .addConditionalEdges("plan", (s) => s.targets.map((t) => new Send("assess", { target: t }))) // fan-out
+  .addEdge("assess", END)
+  .compile({ checkpointer }); // our RlsCheckpointSaver, never the library's default Postgres saver
+
+await graph.invoke(input, { configurable: { thread_id: run.id }, signal });
+```
+
+## LangGraph.js: human approval
+
+```ts
+// Inside a node: pause the run (status awaiting_human) and wait for a person.
+const decision = interrupt({ kind: "approve_report", reportId });
+
+// Later, resume from the checkpoint with the person's answer:
+await graph.invoke(new Command({ resume: { approved: true } }), {
+  configurable: { thread_id: run.id },
+});
+```
+
+`isGraphInterrupt(err)` distinguishes an interrupt from a failure.
+
+## LangGraph.js: our RLS checkpointer
+
+`RlsCheckpointSaver extends BaseCheckpointSaver` (`@langchain/langgraph-checkpoint`) and implements exactly these, each inside `withWorkspace()` so RLS applies (ADR-003):
+
+```ts
+getTuple(config: RunnableConfig): Promise<CheckpointTuple | undefined>;
+list(config: RunnableConfig, options?: CheckpointListOptions): AsyncGenerator<CheckpointTuple>;
+put(config, checkpoint: Checkpoint, metadata: CheckpointMetadata, newVersions: ChannelVersions): Promise<RunnableConfig>;
+putWrites(config, writes: PendingWrite[], taskId: string, taskPath?: string): Promise<void>;
+deleteThread(threadId: string): Promise<void>;
+```
+
+- `CheckpointTuple` = `{ config, checkpoint, metadata?, parentConfig?, pendingWrites? }`.
+- Serialise with the inherited `this.serde`: `dumpsTyped(data) → [type, Uint8Array]`, `loadsTyped(type, bytes)`. Store `type` and bytes; never `JSON.stringify` checkpoints yourself.
+- Checkpoints contain candidate content: never log them; they're deleted with the workflow run (deletion cascade).
+
+## Testing
+
+- Unit and integration tests use `FakeLlmProvider` (scripted responses, tool calls, errors, invalid JSON). Tests never call OpenAI (`@ii/shared/testing/no-network` blocks it anyway).
+- `MemorySaver` from `@langchain/langgraph` is allowed in unit tests only; integration tests use `RlsCheckpointSaver` on the real database.

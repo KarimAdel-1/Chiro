@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run package tests on save",
+      "trigger": "PostFileSave",
+      "description": "After Kiro saves a TypeScript file in a workspace package (packages/ai, packages/database, …), run that package's unit tests.",
+      "matcher": "(apps|packages)[\\\\/][^\\\\/]+[\\\\/].*\\.(ts|tsx)$",
+      "action": {
+        "type": "command",
+        "command": "node infra/hooks/run-related-tests.mjs",
+        "timeout": 180
+      }
+    }
+  ]
+}

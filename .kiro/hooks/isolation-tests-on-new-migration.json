@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "RLS + tenant-isolation tests on new migration",
+      "trigger": "PostFileCreate",
+      "description": "When a new migration file is created, run the database RLS integration tests and the web tenant-isolation suite.",
+      "matcher": "packages[\\\\/]database[\\\\/]drizzle[\\\\/].*\\.(sql|json)$",
+      "action": {
+        "type": "command",
+        "command": "node infra/hooks/run-isolation-tests.mjs",
+        "timeout": 600
+      }
+    }
+  ]
+}

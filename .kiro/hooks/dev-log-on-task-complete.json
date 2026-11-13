@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Dev-log entry when a spec task completes",
+      "trigger": "PostTaskExec",
+      "description": "After a spec task completes, append a factual entry to docs/kiro/dev-log.md.",
+      "action": {
+        "type": "agent",
+        "prompt": "A spec task was just marked complete. Append a dated entry (### YYYY-MM-DD · Spec NN, task X.Y: title) to docs/kiro/dev-log.md with: what was asked, which Kiro features were used (spec, steering, hooks, MCP, property-based tests, sub-agents, …), what came out (files and behaviour), what went wrong and how it was fixed, and the exact verification commands with their results. Be factual: only record what actually happened and what was actually run. Never include secrets, tokens or candidate data."
+      }
+    }
+  ]
+}

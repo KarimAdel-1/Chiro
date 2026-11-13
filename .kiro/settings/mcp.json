@@ -8,8 +8,40 @@
         "X-MCP-Readonly": "true"
       },
       "disabled": false,
-      "autoApprove": ["actions_list", "actions_get", "get_job_logs"],
+      "autoApprove": [
+        "actions_list",
+        "actions_get",
+        "get_job_logs"
+      ],
       "disabledTools": []
+    },
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@0.0.85",
+        "--browser=msedge",
+        "--isolated"
+      ],
+      "disabled": false,
+      "autoApprove": []
+    },
+    "postgres": {
+      "command": "uvx",
+      "args": [
+        "postgres-mcp==0.3.0",
+        "--access-mode=restricted"
+      ],
+      "env": {
+        "DATABASE_URI": "postgresql://app_migrator:app_migrator@localhost:5433/interview_intelligence"
+      },
+      "disabled": false,
+      "autoApprove": []
+    },
+    "context7": {
+      "url": "https://mcp.context7.com/mcp",
+      "disabled": false,
+      "autoApprove": []
     }
   }
 }
