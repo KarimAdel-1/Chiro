@@ -2,6 +2,7 @@ packages:
   - "apps/*"
   - "packages/*"
   - "tests"
+  - "evals"
 # Don't install sharp (Next.js's optional image optimizer). Its prebuilt binaries bundle
 # libvips under LGPL-3.0, outside our licence allow-list (ADR-014), and we don't need it:
 # next.config.ts sets images.unoptimized (ADR-021).

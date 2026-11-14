@@ -1,0 +1,21 @@
+{
+  "suite": "safety.classifier",
+  "agent": {
+    "id": "safety.classifier",
+    "version": 1
+  },
+  "prompt": {
+    "id": "safety.classify",
+    "version": 1,
+    "templateHash": "946549d3b4213d7c608e5339d05634992a4a8bfbb2476476d96730798ba18a6c"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 26,
+  "metrics": {
+    "accuracy": 1,
+    "protected_recall": 1,
+    "allow_rate": 1
+  },
+  "recordedAt": "2026-11-14T05:45:23.627Z"
+}

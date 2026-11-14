@@ -81,11 +81,12 @@ Prerequisite: Phase 0 tasks 1–7 (database, auth, permissions, tenant isolation
   - _Requirements: 3.5, 10.1–10.4_
   - Status (14 Nov): done. `startTracing` registers an OTLP/HTTP exporter for Langfuse (`/api/public/otel`, Basic auth) or any OTLP collector, plus an AsyncLocalStorage context manager; it's a no-op without env. Spans are metadata only (ADR-023: no content goes to Langfuse either, a narrowing of the design). `tracing.test.ts` runs an agent with a retried call and a tool through an in-memory exporter: all spans are children of `agent.run` in one trace, and none of three planted secrets (CV, model output, tool result) appears in any span. `aggregateUsage` (day / tier / agent / model / workflow type, per workspace, optional range) and `workflowRunSummary`, tested on seeded ledger rows across two days and workspaces. Apps call `startTracing` once they depend on `@ii/ai` (the worker's AI consumer).
 
-- [ ] 11. Evaluation harness
-  - [ ] 11.1 `evals/` dataset format, runner, deterministic metrics, optional judge, baseline comparison report
-  - [ ] 11.2 A CI step running evals on recorded fixtures only
+- [x] 11. Evaluation harness
+  - [x] 11.1 `evals/` dataset format, runner, deterministic metrics, optional judge, baseline comparison report
+  - [x] 11.2 A CI step running evals on recorded fixtures only
   - Verify: `pnpm eval --fixtures` produces a report; a deliberately broken fixture lowers the score and fails the threshold
   - _Requirements: 11.1–11.4_
+  - Status (14 Nov): done except the judge. `evals/` is a workspace package (`@ii/evals`). Suites declare the agent and prompt versions, a Zod case schema and thresholds; the runner records agent version, prompt version + template hash and model, compares with the committed baseline (0.02 tolerance) and writes `reports/latest.md`. First suite: `safety.classifier` v1, 26 synthetic cases (blocklist, classifier verdicts, a recorded failure that must fail closed) with metrics accuracy, protected_recall (threshold 1.0) and allow_rate. Live mode needs `--budget` (max $5) and was not run (paid). CI's checks job runs `pnpm eval --fixtures`; the prompt-change hook now runs it too. Tests: 5 (scores; a broken fixture drops protected_recall and fails; a drop below baseline fails; a new prompt version starts a new baseline while an edited one fails; out-of-step fixtures are detected). **Judge:** not built. No agent produces free text worth judging yet; it comes with the report writer (spec 03).
 
 - [ ] 12. Exit gate
   - [ ] 12.1 Run the sample workflow end to end on the fake provider in CI

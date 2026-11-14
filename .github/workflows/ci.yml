@@ -40,6 +40,8 @@ jobs:
       - run: pnpm test
       - name: Licence check (ADR-014)
         run: pnpm licenses:check
+      - name: AI evals on recorded fixtures (no paid calls, spec 02 Req 11.4)
+        run: pnpm eval --fixtures
 
   integration:
     name: Integration tests (PostgreSQL + SeaweedFS)

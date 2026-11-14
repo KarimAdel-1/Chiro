@@ -2,6 +2,11 @@
  * @ii/ai: the AI engine every AI feature uses (spec 02). Callers use the gateway with a tier;
  * the OpenAI SDK is only imported by `providers/` (lint rule).
  */
+import { fileURLToPath } from "node:url";
+
+/** The versioned prompt files (`prompts/<id>/v<N>.md`), for `loadPromptRegistry`. */
+export const PROMPTS_DIR = fileURLToPath(new URL("../prompts", import.meta.url));
+
 export * from "./config/models";
 export * from "./config/prices";
 export * from "./errors";

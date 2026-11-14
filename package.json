@@ -25,7 +25,8 @@
     "licenses:check": "node infra/ci/check-licenses.mjs",
     "db:bootstrap": "pnpm --filter @ii/database db:bootstrap",
     "dev:e2e": "node infra/dev/dev-e2e.mjs",
-    "test:hooks": "node --test infra/hooks/secret-scan.test.mjs"
+    "test:hooks": "node --test infra/hooks/secret-scan.test.mjs",
+    "eval": "pnpm --filter @ii/evals eval"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
