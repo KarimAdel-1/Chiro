@@ -16,6 +16,8 @@ export const AI_ERROR_CODES = [
   "CONCURRENCY_LIMIT",
   "PROMPT_INVALID",
   "REGISTRY_INVALID",
+  "AGENT_INPUT_INVALID",
+  "AGENT_NOT_ALLOWED",
 ] as const;
 export type AiErrorCode = (typeof AI_ERROR_CODES)[number];
 

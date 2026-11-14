@@ -5,7 +5,8 @@
  * the content can't close its own block and continue as if it were the prompt.
  */
 
-export const UNTRUSTED_SOURCES = ["cv", "transcript", "document"] as const;
+/** `tool`: a tool's result, which can carry CV, transcript or document text back to the model. */
+export const UNTRUSTED_SOURCES = ["cv", "transcript", "document", "tool"] as const;
 export type UntrustedSource = (typeof UNTRUSTED_SOURCES)[number];
 
 /** Appended to the stable instructions of every prompt that has untrusted variables. */

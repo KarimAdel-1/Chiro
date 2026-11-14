@@ -242,3 +242,11 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **Decisions:** a prompt file can't use variables above its `<!-- input -->` line, which keeps the cacheable prefix identical on every call (Req 5.4) and turns that rule into a load-time error. Tool errors returned to the model never include the tool's own error text, which could contain candidate data.
 - **What went wrong:** typed lists of tools/agents with different input types didn't type-check (`never` as the input type rejects every concrete tool). Replaced with a documented `any` alias, as the coding standards ask. An unrequested check I'd added (output budget vs. 4× input) was removed. Two edits ran in the same batch as the test command; checks were re-run afterwards.
 - **Verification:** `pnpm --filter @ii/ai test` → 81 passed; typecheck and lint clean.
+
+### 2026-11-14 · Spec 02 task 6: the agent executor
+
+- **Asked:** continue spec 02.
+- **Kiro features:** spec-driven execution (task 6 ticked); the task's own "Verify" line listed the five cases to test, and each one has a test.
+- **What came out:** `AgentExecutor`: permission and input checks before any model call, prompt rendering, a child budget of the workflow's, the tool loop (parallel tool runs, results returned as `<data source="tool">` blocks, a new message list each turn) and the iteration cap. The run result records every requested tool call with its status, including the ones refused.
+- **Decision:** what the agent budget numbers mean, since the design left it open. `maxOutputTokens` is the per-call cap that Req 2.1 asks for, `maxInputTokens` caps the estimated input of any one call, and `maxCostUsd` caps the whole agent run across turns. A cumulative output-token budget would have used up the whole allowance on the first turn's reservation.
+- **Verification:** `pnpm --filter @ii/ai test` → 90 passed (9 new); typecheck and lint clean after one `import type` fix.

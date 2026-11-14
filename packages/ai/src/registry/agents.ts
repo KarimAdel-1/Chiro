@@ -2,7 +2,7 @@ import { PERMISSIONS_LIST, type Permission } from "@ii/shared";
 import { z, type ZodType } from "zod";
 import { TIERS, type Tier } from "../config/models";
 import { AiError } from "../errors";
-import type { PromptRegistry } from "./prompts";
+import type { PromptRegistry, PromptVariables } from "./prompts";
 import type { ToolRegistry } from "./tools";
 
 /**
@@ -28,7 +28,12 @@ export type AgentDefinition<I = unknown, O = unknown> = {
   retry: { maxAttempts: number };
   /** The acting user needs all of these to run the agent. */
   permissions: readonly Permission[];
+  /** Maps validated input to the prompt's variables. Default: the input object itself. */
+  promptVariables?: (input: I) => PromptVariables;
 };
+// Budget semantics: `maxOutputTokens` is the cap on each model call (Req 2.1) and `maxInputTokens`
+// the largest estimated input of any one call; `maxCostUsd` caps the whole agent run, across tool
+// iterations, and also draws on the workflow's budget.
 
 /** Any input/output types, for heterogeneous lists (same reason as `AnyToolDefinition`). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -52,6 +57,9 @@ const Definition = z.strictObject({
   timeoutMs: z.number().int().min(1_000).max(300_000),
   retry: z.strictObject({ maxAttempts: z.number().int().min(1).max(5) }),
   permissions: z.array(z.enum(PERMISSIONS_LIST)).readonly(),
+  promptVariables: z
+    .custom<(input: unknown) => PromptVariables>((v) => typeof v === "function", "a function")
+    .optional(),
 });
 
 export class AgentRegistry {

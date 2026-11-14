@@ -17,3 +17,4 @@ export * from "./registry/agents";
 export * from "./registry/prompts";
 export * from "./registry/tools";
 export * from "./safety/untrusted";
+export * from "./runtime/executor";

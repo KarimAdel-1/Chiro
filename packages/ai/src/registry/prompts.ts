@@ -62,6 +62,10 @@ const ID_RE = /^[a-z][a-z0-9_.-]*$/;
 const VAR_RE = /\{\{\s*([^}]*?)\s*\}\}/g;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+/** Hash of a rendered prompt exactly as sent (Req 5.3). */
+export const promptHash = (instructions: string, input: string) =>
+  sha256(`${instructions}\n\u0000\n${input}`);
 const invalid = (msg: string, details?: Record<string, unknown>) =>
   new AiError("PROMPT_INVALID", msg, details);
 
@@ -198,7 +202,7 @@ export class PromptRegistry {
       id: t.id,
       version: t.version,
       templateHash: t.templateHash,
-      hash: sha256(`${t.instructions}\n\u0000\n${input}`),
+      hash: promptHash(t.instructions, input),
       instructions: t.instructions,
       input,
     };

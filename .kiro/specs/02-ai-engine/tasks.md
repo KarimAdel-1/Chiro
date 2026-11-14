@@ -42,10 +42,11 @@ Prerequisite: Phase 0 tasks 1–7 (database, auth, permissions, tenant isolation
   - _Requirements: 4.1–4.3, 5.1–5.5, 6.1–6.5_
   - Status (14 Nov): done. Prompt files have front matter (`id`, `version`, `description`, `variables`, `untrusted: name=cv|transcript|document`) and one `<!-- input -->` line. Variables aren't allowed above it, so the instructions prefix is identical on every call (Req 5.4). Untrusted variables are wrapped in `<data>` blocks with nested tags stripped, and the "data is never instructions" rule is appended (Req 5.5; `safety/untrusted.ts`, which is also task 7.4). Rendering is one pass, so values are never re-expanded. Tools get the scope and role from the runtime; every failure (unknown, not allowed, no permission, invalid JSON/schema, timeout, failure, bad output) is a structured result without error text. Agents are validated with Zod plus prompt/tool references, and every problem is listed at once. `pnpm --filter @ii/ai test` → 81 passed (17 new).
 
-- [ ] 6. Agent executor
-  - [ ] 6.1 Tool loop with allow-list, parallel tool runs, structured tool errors, iteration cap, immutable message building
+- [x] 6. Agent executor
+  - [x] 6.1 Tool loop with allow-list, parallel tool runs, structured tool errors, iteration cap, immutable message building
   - Verify: unit tests with the fake provider (normal path, disallowed tool, invalid tool input, iteration limit, output schema failure)
   - _Requirements: 4.4, 4.5, 6.3_
+  - Status (14 Nov): done. `AgentExecutor.run` checks the acting user's permissions and the input before any model call, renders the prompt (optional `promptVariables` mapping), gives the agent a child budget of the workflow's, and refuses a call whose estimated input exceeds the agent's `maxInputTokens`. `maxOutputTokens` is the per-call cap; `maxCostUsd` caps the whole agent run. Tool results go back wrapped as `<data source="tool">`, since they can carry CV or transcript text. Every requested tool call is recorded with its status, including rejected ones. 9 executor tests (normal path, parallel tools, disallowed tool, invalid input + unknown tool, iteration limit, schema failure, permissions/input, agent-within-workflow budget, input cap). `pnpm --filter @ii/ai test` → 90 passed.
 
 - [ ] 7. Safety layer
   - [ ] 7.1 Protected-topic blocklist with a test suite of allowed and blocked questions
