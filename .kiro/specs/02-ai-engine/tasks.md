@@ -48,13 +48,14 @@ Prerequisite: Phase 0 tasks 1–7 (database, auth, permissions, tenant isolation
   - _Requirements: 4.4, 4.5, 6.3_
   - Status (14 Nov): done. `AgentExecutor.run` checks the acting user's permissions and the input before any model call, renders the prompt (optional `promptVariables` mapping), gives the agent a child budget of the workflow's, and refuses a call whose estimated input exceeds the agent's `maxInputTokens`. `maxOutputTokens` is the per-call cap; `maxCostUsd` caps the whole agent run. Tool results go back wrapped as `<data source="tool">`, since they can carry CV or transcript text. Every requested tool call is recorded with its status, including rejected ones. 9 executor tests (normal path, parallel tools, disallowed tool, invalid input + unknown tool, iteration limit, schema failure, permissions/input, agent-within-workflow budget, input cap). `pnpm --filter @ii/ai test` → 90 passed.
 
-- [ ] 7. Safety layer
-  - [ ] 7.1 Protected-topic blocklist with a test suite of allowed and blocked questions
-  - [ ] 7.2 `small`-tier classifier with the fail-closed wrapper
-  - [ ] 7.3 Grounding validators (segments/facts/chunks exist in workspace; quote matches source)
-  - [ ] 7.4 Untrusted-content wrapping
+- [x] 7. Safety layer
+  - [x] 7.1 Protected-topic blocklist with a test suite of allowed and blocked questions
+  - [x] 7.2 `small`-tier classifier with the fail-closed wrapper
+  - [x] 7.3 Grounding validators (segments/facts/chunks exist in workspace; quote matches source)
+  - [x] 7.4 Untrusted-content wrapping
   - Verify: unit + integration tests; classifier timeout → blocked
   - _Requirements: 5.5, 8.1–8.5_
+  - Status (14 Nov): done. Blocklist: 12 categories, normalised input (NFKC, zero-width characters, quotes, dashes, spacing), patterns aimed at the candidate so technical uses pass ("race condition", "React Native", "health checks", "child processes", "accessibility for users with disabilities"). Report context adds person descriptions (age words, accent, appearance, emotion/personality, "culture fit", hesitation). Tests: 37 blocked and 20 allowed questions, report cases, and two fast-check properties (protected questions stay blocked with any surrounding text and casing, 1,000 runs; allowed ones stay allowed, 300 runs). The classifier uses the `safety.classify` v1 prompt (items inside a `<data>` block) on the `small` tier, and fails closed on error, timeout, budget refusal or a verdict list that doesn't match one-to-one. Counts go on a `safety.check` span. Grounding: `quoteMatches` (normalised containment, min length), `checkGrounding` (unknown ID / quote mismatch / no source, by index), lookups for profile facts and KB chunks (RLS). Transcript segments get a lookup in the desktop/copilot phase, when their table exists. Results: unit 161 passed; integration 3 passed (chunk grounding across workspaces).
 
 - [ ] 8. Workflow runtime
   - [ ] 8.1 `RlsCheckpointSaver` implementing LangGraph's checkpoint-saver interface on our tables via `withWorkspace()`

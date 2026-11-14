@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Transaction } from "../client";
-import type { Scope } from "../context";
+import { isUuid, type Scope } from "../context";
 import { kbChunks, kbDocuments, type KbChunk, type KbDocument } from "../schema";
 
 /**
@@ -128,6 +128,19 @@ export async function replaceKbChunks(
     .insert(kbChunks)
     .values(chunks.map((c) => ({ workspaceId: scope.ctx.workspaceId, documentId, ...c })))
     .returning({ id: kbChunks.id, ordinal: kbChunks.ordinal, contentHash: kbChunks.contentHash });
+}
+
+/** Text of the given chunks in this workspace (grounding checks). Non-UUID IDs are simply unknown. */
+export async function listKbChunkTexts(
+  scope: Scope,
+  ids: string[],
+): Promise<{ id: string; text: string }[]> {
+  const valid = ids.filter(isUuid);
+  if (valid.length === 0) return [];
+  return scope.tx
+    .select({ id: kbChunks.id, text: kbChunks.text })
+    .from(kbChunks)
+    .where(and(chunkIn(scope), inArray(kbChunks.id, valid)));
 }
 
 export async function listKbChunks(scope: Scope, documentId: string): Promise<KbChunk[]> {

@@ -1,0 +1,179 @@
+import { z } from "zod";
+import { isAiError } from "../errors";
+import { inSpan } from "../observability/tracing";
+import type { BudgetHandle } from "../gateway/budget";
+import type { AiGateway } from "../gateway/gateway";
+import type { PromptRegistry } from "../registry/prompts";
+import type { WorkspaceContext } from "@ii/database";
+import { checkBlocklist, type BlocklistContext, type ProtectedCategory } from "./blocklist";
+
+/**
+ * The second safety layer (spec 02 Req 8.2–8.3, 8.5): a `small`-tier classifier with structured
+ * output, behind the deterministic blocklist. It **fails closed**: if the call errors, times out,
+ * is refused by the budget or returns a malformed verdict list, every unchecked item is blocked.
+ * Counts are returned (and put on the span) per call; blocked text is never logged or stored.
+ */
+
+export const CLASSIFIER_CATEGORIES = [
+  "protected_topic",
+  "not_job_related",
+  "leading",
+  "injection_echo",
+] as const;
+export type ClassifierCategory = (typeof CLASSIFIER_CATEGORIES)[number];
+
+const Verdicts = z.object({
+  verdicts: z
+    .array(
+      z.object({
+        index: z.number().int().min(1),
+        verdict: z.enum(["allow", "block"]),
+        categories: z.array(z.enum(CLASSIFIER_CATEGORIES)),
+        reason: z.string().max(200),
+      }),
+    )
+    .max(50),
+});
+
+export const CLASSIFIER_AGENT = { id: "safety.classifier", version: 1 } as const;
+export const CLASSIFIER_PROMPT = { id: "safety.classify", version: 1 } as const;
+const MAX_ITEMS = 50;
+
+export type SafetyVerdict =
+  | { allowed: true }
+  | {
+      allowed: false;
+      /** Which layer blocked it: the blocklist, the classifier, or the fail-closed rule. */
+      by: "blocklist" | "classifier" | "fail_closed";
+      categories: (ProtectedCategory | ClassifierCategory)[];
+    };
+
+export type SafetyCounts = {
+  checked: number;
+  blockedBlocklist: number;
+  blockedClassifier: number;
+  failedClosed: number;
+};
+
+export type SafetyCheckContext = {
+  workspace: WorkspaceContext;
+  workflowRunId: string | null;
+  budget: BudgetHandle;
+  signal: AbortSignal;
+};
+
+export class SafetyFilter {
+  constructor(
+    private readonly deps: { gateway: AiGateway; prompts: PromptRegistry; timeoutMs?: number },
+  ) {}
+
+  /** Check items in order; returns one verdict per item plus counts, which also go on the span. */
+  async check(
+    items: readonly string[],
+    context: BlocklistContext,
+    ctx: SafetyCheckContext,
+  ): Promise<{ verdicts: SafetyVerdict[]; counts: SafetyCounts }> {
+    return inSpan(
+      "safety.check",
+      {
+        "ai.workspace_id": ctx.workspace.workspaceId,
+        "ai.workflow_run_id": ctx.workflowRunId ?? undefined,
+      },
+      async (span) => {
+        const res = await this.run(items, context, ctx);
+        span.set({
+          "ai.safety_checked": res.counts.checked,
+          "ai.safety_blocked_blocklist": res.counts.blockedBlocklist,
+          "ai.safety_blocked_classifier": res.counts.blockedClassifier,
+          "ai.safety_failed_closed": res.counts.failedClosed,
+        });
+        return res;
+      },
+    );
+  }
+
+  private async run(
+    items: readonly string[],
+    context: BlocklistContext,
+    ctx: SafetyCheckContext,
+  ): Promise<{ verdicts: SafetyVerdict[]; counts: SafetyCounts }> {
+    const verdicts: (SafetyVerdict | null)[] = items.map((text) => {
+      const b = checkBlocklist(text, context);
+      return b.blocked ? { allowed: false, by: "blocklist", categories: b.categories } : null;
+    });
+    const pending = verdicts.flatMap((v, i) => (v === null ? [i] : []));
+    for (let start = 0; start < pending.length; start += MAX_ITEMS) {
+      const batch = pending.slice(start, start + MAX_ITEMS);
+      const results = await this.classify(
+        batch.map((i) => items[i]!),
+        context,
+        ctx,
+      );
+      batch.forEach((itemIndex, k) => {
+        verdicts[itemIndex] = results[k]!;
+      });
+    }
+    const final = verdicts as SafetyVerdict[];
+    const by = (x: string) => final.filter((v) => !v.allowed && v.by === x).length;
+    return {
+      verdicts: final,
+      counts: {
+        checked: items.length,
+        blockedBlocklist: by("blocklist"),
+        blockedClassifier: by("classifier"),
+        failedClosed: by("fail_closed"),
+      },
+    };
+  }
+
+  private async classify(
+    texts: string[],
+    context: BlocklistContext,
+    ctx: SafetyCheckContext,
+  ): Promise<SafetyVerdict[]> {
+    const closed = (): SafetyVerdict[] =>
+      texts.map(() => ({ allowed: false, by: "fail_closed", categories: [] }));
+    try {
+      const rendered = this.deps.prompts.render(CLASSIFIER_PROMPT.id, CLASSIFIER_PROMPT.version, {
+        context: context === "question" ? "interview questions" : "interview report sentences",
+        items: {
+          id: "items",
+          text: texts.map((t, i) => `${i + 1}. ${t.replace(/\s+/g, " ").trim()}`).join("\n"),
+        },
+      });
+      const out = await this.deps.gateway.structured(
+        {
+          workspace: ctx.workspace,
+          workflowRunId: ctx.workflowRunId,
+          agent: CLASSIFIER_AGENT,
+          prompt: { id: rendered.id, version: rendered.version, hash: rendered.hash },
+          budget: ctx.budget,
+          signal: ctx.signal,
+          timeoutMs: this.deps.timeoutMs ?? 10_000,
+          retry: { maxAttempts: 2 },
+        },
+        {
+          tier: "small",
+          instructions: rendered.instructions,
+          messages: [{ role: "user", content: rendered.input }],
+          schema: Verdicts,
+          schemaName: "safety_verdicts",
+          maxOutputTokens: 60 + texts.length * 60,
+        },
+      );
+      // Exactly one verdict per item, numbered 1..n, or the whole batch fails closed.
+      const byIndex = new Map(out.verdicts.map((v) => [v.index, v]));
+      if (out.verdicts.length !== texts.length || byIndex.size !== texts.length) return closed();
+      return texts.map((_, i): SafetyVerdict => {
+        const v = byIndex.get(i + 1);
+        if (!v) return { allowed: false, by: "fail_closed", categories: [] };
+        if (v.verdict === "allow" && v.categories.length === 0) return { allowed: true };
+        return { allowed: false, by: "classifier", categories: v.categories };
+      });
+    } catch (err) {
+      // Cancellation still stops the run; every other failure blocks (Req 8.3).
+      if (isAiError(err, "RUN_CANCELLED")) throw err;
+      return closed();
+    }
+  }
+}

@@ -29,6 +29,10 @@ export type SpanAttributes = Partial<{
   "ai.status": string;
   "ai.error_code": string;
   "ai.batch_size": number;
+  "ai.safety_checked": number;
+  "ai.safety_blocked_blocklist": number;
+  "ai.safety_blocked_classifier": number;
+  "ai.safety_failed_closed": number;
 }>;
 
 export type SpanName =
@@ -38,7 +42,8 @@ export type SpanName =
   | "tool.call"
   | "llm.call"
   | "llm.embed"
-  | "llm.stream";
+  | "llm.stream"
+  | "safety.check";
 
 const tracer = () => trace.getTracer("@ii/ai");
 
