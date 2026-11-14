@@ -296,3 +296,10 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **Decisions:** a baseline for another prompt _version_ isn't compared, since a new version starts its own baseline. Changing the text of an already-baselined prompt version fails the run, which enforces "a prompt version is never edited once used". The optional judge is deferred to the report writer (spec 03); nothing produces free text worth judging yet.
 - **What went wrong:** two edits missed after Prettier had reformatted the files, which left a reference to a variable that didn't exist yet; typecheck would have caught it. Re-read the files and redid the edits. `console.log` in the CLI tripped the lint rule; it writes to stdout directly now.
 - **Verification:** `pnpm eval --fixtures` → pass (accuracy 1, protected_recall 1, allow_rate 1), exit 0; `pnpm --filter @ii/evals test` → 5 passed; `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`, `pnpm licenses:check` → exit 0.
+
+### 2026-11-14 · Spec 02 exit gate (12.1); live check waiting for approval
+
+- **What passed:** the phase 1a gate in spec.md §12: "Sample multi-agent workflow runs checkpointed, resumable, within budget, traced and tenant-isolated". It's `runner.int.test.ts`, run by CI's integration job on the fake provider. The happy-path run wrote 2 ledger rows totalling $0.00092, equal to the run's `actual_cost_usd`.
+- **Full results (CI mode on the local pg17 + SeaweedFS containers):** lint and typecheck 11/11; unit tests (ai 170, evals 5, every package); format; licences (158 production packages); `pnpm eval --fixtures` pass; integration web 192, database 62 + 1 skipped, ai 15, worker 15, storage 9, realtime 7.
+- **Spec 02 in numbers:** tasks 1–11 and 12.1 done in 11 commits (`471b8fc` … `aa729e5`, not pushed); four fast-check properties (budget guard, blocklist ×2, chunker); two ADRs (022 pgvector, 023 metadata-only traces); one inherited bug found and fixed (the empty migration `0007`).
+- **Waiting on the owner:** 12.2 (a live OpenAI run capped at $0.10, to compare our ledger with OpenAI's usage page), the push, and Kiro Crew (not installed on this machine).
