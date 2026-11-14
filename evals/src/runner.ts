@@ -38,7 +38,8 @@ export async function runSuite(
 ): Promise<SuiteResult> {
   const sums: Record<string, { total: number; n: number }> = {};
   const failedCases: string[] = [];
-  for (const c of cases) {
+  const included = cases.filter((c) => !suite.skip?.(c, ctx));
+  for (const c of included) {
     const score = await suite.run(c, ctx);
     if (ctx.fixtures && ctx.fixtures.remaining > 0) {
       throw new Error(
@@ -60,7 +61,7 @@ export async function runSuite(
     prompt: { ...suite.prompt, templateHash: template.templateHash },
     model,
     mode: ctx.mode,
-    cases: cases.length,
+    cases: included.length,
     metrics: Object.fromEntries(Object.entries(sums).map(([m, s]) => [m, round(s.total / s.n)])),
     failedCases,
   };

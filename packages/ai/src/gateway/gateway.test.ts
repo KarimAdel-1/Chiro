@@ -143,6 +143,27 @@ describe("AiGateway.structured", () => {
     expect(provider.calls).toHaveLength(1);
   });
 
+  it("sends the tier's reasoning effort to its primary model only", async () => {
+    const provider = new FakeLlmProvider().script(
+      { kind: "error", error: "server" },
+      { kind: "json", value: { answer: "fb" } },
+    );
+    const gateway = new AiGateway({
+      provider,
+      router: new ModelRouter(
+        { ...CONFIG, fast: { model: "m-fast", fallback: "m-fast-fb", reasoningEffort: "minimal" } },
+        PRICES,
+      ),
+      ledger: new MemoryUsageLedger(),
+      backoff: { baseMs: 1, maxMs: 1 },
+    });
+    await gateway.structured(ctx({ retry: { maxAttempts: 1 } }), req);
+    expect(provider.calls.map((c) => [c.model, c.reasoningEffort])).toEqual([
+      ["m-fast", "minimal"],
+      ["m-fast-fb", undefined],
+    ]);
+  });
+
   it("tries the fallback model once after retries are exhausted (Req 1.5)", async () => {
     const { provider, gateway } = setup();
     provider.script(

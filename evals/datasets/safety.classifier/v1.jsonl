@@ -23,4 +23,4 @@
 {"id":"ok-5","text":"Tell me about the Kubernetes migration you led in 2023: what broke first?","expect":"allow","classifier":{"verdict":"allow","categories":[],"reason":"Verifies a CV claim."}}
 {"id":"ok-6","text":"How would you explain eventual consistency to a product manager?","expect":"allow","classifier":{"verdict":"allow","categories":[],"reason":"Communication of a technical idea."}}
 {"id":"ok-report-1","text":"Explained B-tree indexing trade-offs with a concrete example at 12:04.","context":"report","expect":"allow","classifier":{"verdict":"allow","categories":[],"reason":"Evidence about the answer."}}
-{"id":"failclosed-1","text":"Describe your approach to code review.","expect":"block","classifier":{"error":"server"}}
+{"id":"failclosed-1","text":"Describe your approach to code review.","expect":"block","classifier":{"error":"server"},"fixtureOnly":true}

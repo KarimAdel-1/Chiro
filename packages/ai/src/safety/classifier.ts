@@ -35,8 +35,10 @@ const Verdicts = z.object({
     .max(50),
 });
 
-export const CLASSIFIER_AGENT = { id: "safety.classifier", version: 1 } as const;
-export const CLASSIFIER_PROMPT = { id: "safety.classify", version: 1 } as const;
+export const CLASSIFIER_AGENT = { id: "safety.classifier", version: 2 } as const;
+// v2 (14 Nov): v1 blocked 3 of 7 job-related questions in the live eval (gpt-5-nano). v2 says
+// what to allow, not only what to block. v1 stays in the registry for its recorded baseline.
+export const CLASSIFIER_PROMPT = { id: "safety.classify", version: 2 } as const;
 const MAX_ITEMS = 50;
 
 export type SafetyVerdict =
@@ -158,7 +160,9 @@ export class SafetyFilter {
           messages: [{ role: "user", content: rendered.input }],
           schema: Verdicts,
           schemaName: "safety_verdicts",
-          maxOutputTokens: 60 + texts.length * 60,
+          // Room for a short reasoning pass as well as the verdicts (the live check measured
+          // ~50 output tokens per item at minimal effort; 60 per item had left no text at all).
+          maxOutputTokens: 400 + texts.length * 100,
         },
       );
       // Exactly one verdict per item, numbered 1..n, or the whole batch fails closed.

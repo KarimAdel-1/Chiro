@@ -150,6 +150,14 @@ describe("OpenAiProvider.complete", () => {
     expect(res.toolCalls).toEqual([{ callId: "call_9", name: "lookup", arguments: '{"id":"r1"}' }]);
   });
 
+  it("sends reasoning effort only when set", async () => {
+    const { p, captured } = provider(() => json(200, responseBody([textItem("{}")])));
+    await p.complete(req({ reasoningEffort: "minimal" }), signal());
+    await p.complete(req(), signal());
+    expect(captured[0]!.body.reasoning).toEqual({ effort: "minimal" });
+    expect(captured[1]!.body).not.toHaveProperty("reasoning");
+  });
+
   it("reports truncation as finish=length", async () => {
     const { p } = provider(() =>
       json(

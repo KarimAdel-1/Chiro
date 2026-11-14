@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "eval": "tsx src/cli.ts",
+    "eval": "tsx --env-file-if-exists=../.env src/cli.ts",
     "lint": "eslint src",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"

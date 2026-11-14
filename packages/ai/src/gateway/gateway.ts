@@ -11,6 +11,7 @@ import {
   type Message,
   type ProviderRequest,
   type ProviderResponse,
+  type ReasoningEffort,
   type ToolCall,
   type ToolSpec,
   type Usage,
@@ -74,7 +75,12 @@ type Deps = {
   now?: () => number;
 };
 
-type Target = { model: string; price: ModelPrice; fallback: boolean };
+type Target = {
+  model: string;
+  price: ModelPrice;
+  fallback: boolean;
+  reasoningEffort: ReasoningEffort | null;
+};
 type Counter = { n: number };
 
 const EMBED_BATCH = 128;
@@ -207,9 +213,15 @@ export class AiGateway {
       model: route.model,
       price: route.price,
       fallback: false,
+      reasoningEffort: route.reasoningEffort,
     }));
     if (route.fallback)
-      plan.push({ model: route.fallback.model, price: route.fallback.price, fallback: true });
+      plan.push({
+        model: route.fallback.model,
+        price: route.fallback.price,
+        fallback: true,
+        reasoningEffort: null,
+      });
     return plan;
   }
 
@@ -288,7 +300,7 @@ export class AiGateway {
       const t0 = this.now();
       let res: ProviderResponse;
       try {
-        res = await this.deps.provider.complete({ ...base, model: target.model }, signal);
+        res = await this.deps.provider.complete(withTarget(base, target), signal);
       } catch (err) {
         throw await this.fail(
           ctx,
@@ -333,7 +345,7 @@ export class AiGateway {
     const attrs = this.spanAttrs(ctx, tier, target, attempt, false);
     let state: "open" | "done" | "failed" = "open";
     try {
-      for await (const ev of this.deps.provider.stream({ ...base, model: target.model }, signal)) {
+      for await (const ev of this.deps.provider.stream(withTarget(base, target), signal)) {
         if (ev.type === "text") {
           started.yes = true;
           yield ev.delta;
@@ -587,6 +599,15 @@ export class AiGateway {
 
 function cancelled(): AiError {
   return new AiError("RUN_CANCELLED", "The run was cancelled.");
+}
+
+/** The provider request for one attempt: the target's model and, for its tier, reasoning effort. */
+function withTarget(base: Omit<ProviderRequest, "model">, target: Target): ProviderRequest {
+  return {
+    ...base,
+    model: target.model,
+    ...(target.reasoningEffort ? { reasoningEffort: target.reasoningEffort } : {}),
+  };
 }
 
 /** Provider errors become typed AI errors; anything else (e.g. a ledger write) passes through. */

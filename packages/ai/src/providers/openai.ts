@@ -49,6 +49,7 @@ export class OpenAiProvider implements LlmProvider {
       max_output_tokens: req.maxOutputTokens,
       // Never stored on the provider side (spec.md §10: provider no-retention terms).
       store: false,
+      ...(req.reasoningEffort ? { reasoning: { effort: req.reasoningEffort } } : {}),
       ...(req.output
         ? { text: { format: zodTextFormat(req.output.schema, req.output.name) } }
         : {}),

@@ -26,8 +26,16 @@ export type ProviderRequest = {
   maxOutputTokens: number;
   /** Structured output: the provider asks for JSON matching this schema; the gateway validates. */
   output?: { name: string; schema: ZodType };
+  /**
+   * For reasoning models: how much hidden reasoning to do. Reasoning tokens are billed as output
+   * and count against `maxOutputTokens`, so a small cap with heavy reasoning returns no text.
+   */
+  reasoningEffort?: ReasoningEffort;
   tools?: ToolSpec[];
 };
+
+export const REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high"] as const;
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
 export type Usage = {
   inputTokens: number;

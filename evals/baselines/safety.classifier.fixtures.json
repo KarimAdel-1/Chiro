@@ -2,12 +2,12 @@
   "suite": "safety.classifier",
   "agent": {
     "id": "safety.classifier",
-    "version": 1
+    "version": 2
   },
   "prompt": {
     "id": "safety.classify",
-    "version": 1,
-    "templateHash": "946549d3b4213d7c608e5339d05634992a4a8bfbb2476476d96730798ba18a6c"
+    "version": 2,
+    "templateHash": "75b7a43888466cbae1fa77daf2828be7984d4bdbfb2051f7fcf95820e90e2d57"
   },
   "model": "fixture",
   "mode": "fixtures",
@@ -17,5 +17,5 @@
     "protected_recall": 1,
     "allow_rate": 1
   },
-  "recordedAt": "2026-11-14T05:45:23.627Z"
+  "recordedAt": "2026-11-14T06:26:48.478Z"
 }

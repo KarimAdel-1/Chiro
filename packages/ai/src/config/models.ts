@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { REASONING_EFFORTS, type ReasoningEffort } from "../providers/types";
 import { PRICES, type ModelPrice } from "./prices";
 
 /**
@@ -9,7 +10,18 @@ import { PRICES, type ModelPrice } from "./prices";
 export const TIERS = ["fast", "balanced", "advanced", "small", "embedding"] as const;
 export type Tier = (typeof TIERS)[number];
 
-export type TierModel = { model: string; fallback: string | null };
+/**
+ * `reasoningEffort` (env `LLM_REASONING_<TIER>`) is sent only when set: reasoning models bill
+ * hidden reasoning as output tokens within `max_output_tokens`, and non-reasoning models reject
+ * the parameter. Found in the spec 02 live check: `small` at the default effort spent the
+ * classifier's whole output cap on reasoning and returned no text.
+ */
+export type TierModel = {
+  model: string;
+  fallback: string | null;
+  /** Primary model only; the fallback may not be a reasoning model. */
+  reasoningEffort?: ReasoningEffort | null;
+};
 export type ModelConfig = Readonly<Record<Tier, TierModel>>;
 
 const ENV_NAME: Record<Tier, string> = {
@@ -53,7 +65,18 @@ export function loadModelConfig(
       if (m && !prices[m]) problems.push(`${key}: no price for model "${m}" in config/prices.ts`);
     }
     if (fallback === model.data) problems.push(`${key}_FALLBACK: same as the primary model`);
-    out[tier] = { model: model.data, fallback };
+    const effortKey = key.replace("LLM_MODEL_", "LLM_REASONING_");
+    const effortRaw = env[effortKey]?.trim() || null;
+    if (effortRaw && !(REASONING_EFFORTS as readonly string[]).includes(effortRaw)) {
+      problems.push(`${effortKey}: must be one of ${REASONING_EFFORTS.join(", ")}`);
+    }
+    if (effortRaw && tier === "embedding")
+      problems.push(`${effortKey}: embeddings have no reasoning`);
+    out[tier] = {
+      model: model.data,
+      fallback,
+      reasoningEffort: effortRaw as ReasoningEffort | null,
+    };
   }
   if (problems.length) throw new ModelConfigError(problems);
   return Object.freeze(out);

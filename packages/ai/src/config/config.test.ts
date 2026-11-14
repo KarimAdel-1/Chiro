@@ -13,9 +13,25 @@ const ENV = {
 describe("model configuration (spec 02 task 1.2)", () => {
   it("maps every tier from env, with optional fallbacks", () => {
     const cfg = loadModelConfig({ ...ENV, LLM_MODEL_BALANCED_FALLBACK: "gpt-5-mini" });
-    expect(cfg.balanced).toEqual({ model: "gpt-6.1-terra", fallback: "gpt-5-mini" });
-    expect(cfg.fast).toEqual({ model: "gpt-5-mini", fallback: null });
+    expect(cfg.balanced).toEqual({
+      model: "gpt-6.1-terra",
+      fallback: "gpt-5-mini",
+      reasoningEffort: null,
+    });
+    expect(cfg.fast).toEqual({ model: "gpt-5-mini", fallback: null, reasoningEffort: null });
     expect(Object.isFrozen(cfg)).toBe(true);
+  });
+
+  it("reads an optional reasoning effort per tier and validates it", () => {
+    expect(loadModelConfig({ ...ENV, LLM_REASONING_SMALL: "minimal" }).small.reasoningEffort).toBe(
+      "minimal",
+    );
+    expect(() => loadModelConfig({ ...ENV, LLM_REASONING_SMALL: "extreme" })).toThrow(
+      /LLM_REASONING_SMALL: must be one of/,
+    );
+    expect(() => loadModelConfig({ ...ENV, LLM_REASONING_EMBEDDING: "low" })).toThrow(
+      /embeddings have no reasoning/,
+    );
   });
 
   it("fails at startup for a missing tier or a model without a price", () => {

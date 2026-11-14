@@ -52,6 +52,16 @@ const parsed = res.output_parsed; // null if no item parsed → gateway repair p
 - Still validate `output_parsed` with our own Zod schema in the gateway; the SDK's parse is a convenience, not our boundary check.
 - `res.output_text` is the concatenated text output (used for the repair prompt and plain-text calls).
 
+## OpenAI: reasoning effort (reasoning models)
+
+```ts
+// Only when the tier sets LLM_REASONING_<TIER>; non-reasoning models reject the parameter.
+await client.responses.create({ ...body, reasoning: { effort: "low" } }, { signal });
+// effort: "none" | "minimal" | "low" | "medium" | "high" (shared.d.ts ReasoningEffort)
+```
+
+Reasoning tokens are billed as output and count against `max_output_tokens`. With a small cap and the default effort, a reasoning model can return `status: "incomplete"` (`max_output_tokens`) with **no text** (found in the spec 02 live check: the classifier failed closed on every item). Size output caps for reasoning plus the answer.
+
 ## OpenAI: usage → ledger
 
 ```ts

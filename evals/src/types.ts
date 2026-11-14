@@ -34,6 +34,8 @@ export type EvalSuite<C> = {
   caseId(c: C): string;
   /** Minimum mean per metric; below any of them the run fails. */
   thresholds: Record<string, number>;
+  /** Cases to leave out in a mode, e.g. fixture-only cases in live runs. */
+  skip?(c: C, ctx: EvalContext): boolean;
   run(c: C, ctx: EvalContext): Promise<CaseScore>;
 };
 
