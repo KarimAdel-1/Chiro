@@ -66,12 +66,13 @@ Prerequisite: Phase 0 tasks 1–7 (database, auth, permissions, tenant isolation
   - _Requirements: 2.3, 2.5, 7.1–7.8_
   - Status (14 Nov): done. The saver is bound to one run (thread ID = run ID), stores serde bytes, returns pending writes in `writesSortKey` order and follows `WRITES_IDX_MAP` (special channels replace, regular writes keep the first). `start` locks the limits row, then checks the idempotency key, concurrency and daily/monthly spend (UTC), reserves the budget and calls an injected `enqueue(scope, …)` in the same transaction (job `ai.workflow.run`, payload IDs only). `execute` re-checks the creator's role, seeds the budget from the run's ledger, polls for cancellation, and records `awaiting_human` (reservation kept) / `succeeded` / `failed` / `cancelled`. `resume` re-reserves what's left of a failed run's budget, or passes a person's answer through `resume_value` (migration 0010). `ConcurrencyLimiter` and `withDegraded` (invalid output, budget, cancellation and interrupts still propagate). Sample graph: `Send` fan-out to two agents → grounding (drops invented citations) → `interrupt` → finish. `runner.int.test.ts`: 9 tests covering every case above plus a degraded node and input validation; 3 repeat runs on pg17 and one on embedded all passed. **Not wired yet:** the worker's `ai.workflow.run` consumer, which needs a real workflow and the gateway's env; it comes with the first product workflow (spec 04 task 11 / interview prep).
 
-- [ ] 9. RAG
-  - [ ] 9.1 Chunker (heading/paragraph aware, overlap, source locations)
-  - [ ] 9.2 Ingestion job (extract → chunk → embed with cache → store)
-  - [ ] 9.3 Hybrid retrieval (vector + full-text, RRF, filters)
+- [x] 9. RAG
+  - [x] 9.1 Chunker (heading/paragraph aware, overlap, source locations)
+  - [x] 9.2 Ingestion job (extract → chunk → embed with cache → store)
+  - [x] 9.3 Hybrid retrieval (vector + full-text, RRF, filters)
   - Verify: unit tests (chunker, RRF); integration tests (ingest + retrieve with the fake embedder; cross-workspace isolation; document deletion removes chunks)
   - _Requirements: 9.1–9.6_
+  - Status (14 Nov): done. `chunkText`: windows of up to 3,200 characters (≈ 800 tokens) with 15% overlap, units split at paragraphs and headings, long paragraphs cut at sentence then word boundaries. Every chunk is an exact slice with `{charStart, charEnd, heading?, page?}` (pages from form feeds). fast-check property: chunks are exact slices, ordered, non-empty, within size, and cover every non-space character (500 runs). `ingestDocument` (chunk → replace chunks → embed only cache misses, outside any transaction → cache + embeddings → `ready`, or `failed` with a code). `retrieveChunks`: vector top-k + `websearch_to_tsquery` top-k, RRF (k = 60), filters inside both queries. Integration on pg17: 3 tests (cache reuse, retrieval with heading, isolation, filters, deletion purges the cache, foreign document refused); they skip on embedded PostgreSQL (ADR-022). The ingestion **function** is done; the worker job that calls it is wired with the first feature that uploads knowledge documents. `pnpm --filter @ii/ai test` → 168 passed; integration → 15 passed.
 
 - [ ] 10. Observability
   - [ ] 10.1 OpenTelemetry tracing helpers; Langfuse exporter enabled only by env; no-op otherwise

@@ -92,6 +92,11 @@ export class AiGateway {
     this.now = deps.now ?? (() => performance.now());
   }
 
+  /** The primary model behind a tier (for cache keys such as the embedding cache; never for routing). */
+  modelFor(tier: Tier): string {
+    return this.deps.router.resolve(tier).model;
+  }
+
   /** Structured output validated against `schema` (Req 1.3). Throws `AI_OUTPUT_INVALID` after one repair. */
   async structured<T>(ctx: CallContext, req: Omit<StructuredRequest<T>, "tools">): Promise<T> {
     const res = await this.step(ctx, req);

@@ -24,3 +24,7 @@ export * from "./safety/grounding";
 export * from "./runtime/checkpointer";
 export * from "./runtime/nodes";
 export * from "./runtime/runner";
+export * from "./rag/chunk";
+export * from "./rag/rrf";
+export * from "./rag/ingest";
+export * from "./rag/retrieve";
