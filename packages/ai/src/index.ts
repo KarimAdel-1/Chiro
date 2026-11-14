@@ -13,3 +13,7 @@ export * from "./gateway/gateway";
 export * from "./gateway/ledger";
 export * from "./gateway/router";
 export { inSpan, type SpanAttributes, type SpanName } from "./observability/tracing";
+export * from "./registry/agents";
+export * from "./registry/prompts";
+export * from "./registry/tools";
+export * from "./safety/untrusted";

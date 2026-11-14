@@ -34,12 +34,13 @@ Prerequisite: Phase 0 tasks 1–7 (database, auth, permissions, tenant isolation
   - _Requirements: 1.3–1.5, 2.1, 2.4, 3.1–3.2, 10.1_
   - Status (14 Nov): done. `AiGateway` has `structured`, `step` (tool calls for the executor), `stream` and `embed`. Costs are integer micro-dollars. Budgets reserve the worst-case estimate before the call and settle to the actual cost; child handles (agents) draw on the run's handle. Each attempt has a timeout, primary attempts retry with full-jitter backoff, then the fallback runs once; cancellation is checked before every attempt. Every attempt writes a ledger row (failed ones at 0 cost; an abandoned stream at its reserved cost, `STREAM_ABANDONED`). Spans carry only allow-listed attributes. `CallContext` holds a `WorkspaceContext` rather than a `Scope` (design.md updated), so no transaction stays open during a call. Tests: 34 new unit tests, including the fast-check budget property (500 runs; a deliberate bug in the parent check was caught and shrunk to a one-step counterexample, then reverted) and `gateway.int.test.ts` (real ledger rows, RLS). `pnpm --filter @ii/ai test` → 64 passed; integration on pg17 → 1 passed.
 
-- [ ] 5. Registries
-  - [ ] 5.1 Prompt registry: file loader, front-matter variables, strict rendering, content hash
-  - [ ] 5.2 Tool registry: definitions, input/output validation, permission check against the acting user's role, timeouts
-  - [ ] 5.3 Agent registry: definitions validated at startup (unknown tool/prompt fails)
+- [x] 5. Registries
+  - [x] 5.1 Prompt registry: file loader, front-matter variables, strict rendering, content hash
+  - [x] 5.2 Tool registry: definitions, input/output validation, permission check against the acting user's role, timeouts
+  - [x] 5.3 Agent registry: definitions validated at startup (unknown tool/prompt fails)
   - Verify: unit tests, including startup failure cases
   - _Requirements: 4.1–4.3, 5.1–5.5, 6.1–6.5_
+  - Status (14 Nov): done. Prompt files have front matter (`id`, `version`, `description`, `variables`, `untrusted: name=cv|transcript|document`) and one `<!-- input -->` line. Variables aren't allowed above it, so the instructions prefix is identical on every call (Req 5.4). Untrusted variables are wrapped in `<data>` blocks with nested tags stripped, and the "data is never instructions" rule is appended (Req 5.5; `safety/untrusted.ts`, which is also task 7.4). Rendering is one pass, so values are never re-expanded. Tools get the scope and role from the runtime; every failure (unknown, not allowed, no permission, invalid JSON/schema, timeout, failure, bad output) is a structured result without error text. Agents are validated with Zod plus prompt/tool references, and every problem is listed at once. `pnpm --filter @ii/ai test` → 81 passed (17 new).
 
 - [ ] 6. Agent executor
   - [ ] 6.1 Tool loop with allow-list, parallel tool runs, structured tool errors, iteration cap, immutable message building
