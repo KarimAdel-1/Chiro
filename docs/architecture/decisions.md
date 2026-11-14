@@ -166,3 +166,18 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 - **caniuse-lite: accepted as a named exception.** It is data, not code, used only at build time, and Next.js can't run without it. CC-BY-4.0 requires attribution only, given in `THIRD_PARTY_NOTICES.md`. The licence check allow-lists it by name.
 
 **Why not allow LGPL or CC-BY in general:** ADR-014's list stays strict; exceptions are by package name, each with a reason, so a new dependency with these licences still fails CI.
+
+## ADR-022 — pgvector where it's installed; vector tests required in CI · Accepted
+
+**Date:** 14 November 2026.
+**Context:** the RAG tables (spec 02) need `vector(1536)` columns. Dev (docker `pgvector/pgvector:pg17` on 5433), CI and production have pgvector 0.8.7. The no-Docker test harness (`embedded-postgres`, PostgreSQL 18 binaries) has no pgvector and can't load it. pgvector isn't a trusted extension, so `app_migrator` can't create it.
+**Decision:**
+
+- The superuser bootstrap (`infra/postgres/init/01-roles.sql`) runs `CREATE EXTENSION IF NOT EXISTS vector` when the extension is available.
+- Migration `0009` adds `kb_chunks.embedding`, `embedding_cache.embedding` and the HNSW index **only if** the extension is installed, and raises a notice otherwise. The rest of the AI schema (runs, ledger, limits, checkpoints, documents, chunks with full-text search) is the same everywhere.
+- Vector-dependent integration tests skip when the columns are missing. `REQUIRE_VECTOR=1` (set in CI, like `REQUIRE_STORAGE`) makes them fail instead, so CI can't go green without exercising them.
+- RAG code checks for the column at startup and fails with a clear error rather than at query time.
+
+**Why not the alternatives:** requiring Docker for every local integration run would drop the no-Docker setup that spec 01 chose. Storing vectors as `real[]` without an index would test a different query path from production.
+**Consequence:** a database migrated before pgvector was installed has no embedding columns. Run `pnpm db:bootstrap` (it installs the extension) before migrating a new server. The dev database was bootstrapped again for this reason on 14 Nov.
+**Also decided here:** `embedding_cache` is per workspace with RLS rather than shared, as the first design had it. Embeddings are derived from tenant text, so they follow the workspace's isolation and deletion.

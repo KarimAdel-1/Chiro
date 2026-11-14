@@ -2,10 +2,12 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   check,
+  customType,
   foreignKey,
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   primaryKey,
@@ -506,3 +508,283 @@ export type CandidateProfile = typeof candidateProfiles.$inferSelect;
 export type Application = typeof applications.$inferSelect;
 export type StageChange = typeof stageChanges.$inferSelect;
 export type ApplicationNote = typeof applicationNotes.$inferSelect;
+
+/* =============================================================================================
+ * Spec 02 (AI engine), design.md "Data model". Every table is tenant-owned with RLS (policies,
+ * grants and the pgvector columns are in the migration after the generated one).
+ * The `embedding` columns only exist where the `vector` extension is installed (docker/pg17 in
+ * dev, CI and production); the embedded test server has no pgvector (decisions.md ADR-022).
+ * ===========================================================================================*/
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
+const usd = (name: string) => numeric(name, { precision: 12, scale: 6, mode: "number" });
+
+export const WORKFLOW_RUN_STATUSES = [
+  "queued",
+  "running",
+  "awaiting_human",
+  "succeeded",
+  "failed",
+  "cancelled",
+] as const;
+export const workflowRunStatus = pgEnum("workflow_run_status", WORKFLOW_RUN_STATUSES);
+export const llmCallStatus = pgEnum("llm_call_status", ["ok", "error"]);
+export const kbDocumentKind = pgEnum("kb_document_kind", [
+  "question_bank",
+  "guideline",
+  "job_description",
+  "tech_stack",
+  "other",
+]);
+export const kbDocumentStatus = pgEnum("kb_document_status", [
+  "pending",
+  "ingesting",
+  "ready",
+  "failed",
+]);
+
+/** One row per workflow execution (Req 7.1). `input_ref` holds IDs only, never content. */
+export const workflowRuns = pgTable(
+  "workflow_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    type: text("type").notNull(),
+    status: workflowRunStatus("status").notNull().default("queued"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    inputRef: jsonb("input_ref").$type<Record<string, unknown>>().notNull().default({}),
+    budgetUsd: usd("budget_usd").notNull(),
+    /** Held against the workspace limit while the run is active; 0 once it ends (Req 2.3, 2.5). */
+    reservedCostUsd: usd("reserved_cost_usd").notNull().default(0),
+    actualCostUsd: usd("actual_cost_usd").notNull().default(0),
+    errorCode: text("error_code"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("workflow_runs_workspace_id_id").on(t.workspaceId, t.id),
+    unique("workflow_runs_idempotency").on(t.workspaceId, t.type, t.idempotencyKey),
+    check(
+      "workflow_runs_costs_non_negative",
+      sql`${t.budgetUsd} >= 0 AND ${t.reservedCostUsd} >= 0 AND ${t.actualCostUsd} >= 0`,
+    ),
+    index("workflow_runs_active_idx")
+      .on(t.workspaceId, t.status)
+      .where(sql`${t.status} IN ('queued', 'running', 'awaiting_human')`),
+    index("workflow_runs_created_idx").on(t.workspaceId, t.createdAt),
+  ],
+);
+
+/**
+ * Usage ledger (Req 3): one row per model call, no prompt or response content. Append-only for
+ * the app role (SELECT, INSERT). `workflow_run_id` is cleared, not deleted, when its run is
+ * deleted, so spend stays attributable to the workspace (FK in the custom migration).
+ */
+export const llmUsage = pgTable(
+  "llm_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    workflowRunId: uuid("workflow_run_id"),
+    agentId: text("agent_id").notNull(),
+    agentVersion: integer("agent_version").notNull(),
+    promptId: text("prompt_id"),
+    promptVersion: integer("prompt_version"),
+    promptHash: text("prompt_hash"),
+    tier: text("tier").notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    cachedInputTokens: integer("cached_input_tokens").notNull().default(0),
+    cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    costUsd: usd("cost_usd").notNull().default(0),
+    latencyMs: integer("latency_ms").notNull().default(0),
+    status: llmCallStatus("status").notNull(),
+    errorCode: text("error_code"),
+    attempt: integer("attempt").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "llm_usage_non_negative",
+      sql`${t.inputTokens} >= 0 AND ${t.cachedInputTokens} >= 0 AND ${t.cacheWriteTokens} >= 0
+          AND ${t.outputTokens} >= 0 AND ${t.costUsd} >= 0 AND ${t.latencyMs} >= 0 AND ${t.attempt} >= 1`,
+    ),
+    index("llm_usage_workspace_created_idx").on(t.workspaceId, t.createdAt),
+    index("llm_usage_run_idx").on(t.workspaceId, t.workflowRunId),
+  ],
+);
+
+/** Per-workspace spend and concurrency limits (Req 2.2). Config defaults apply when absent. */
+export const workspaceAiLimits = pgTable(
+  "workspace_ai_limits",
+  {
+    workspaceId: uuid("workspace_id")
+      .primaryKey()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    dailyCostLimitUsd: usd("daily_cost_limit_usd").notNull(),
+    monthlyCostLimitUsd: usd("monthly_cost_limit_usd").notNull(),
+    maxConcurrentRuns: integer("max_concurrent_runs").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "workspace_ai_limits_valid",
+      sql`${t.dailyCostLimitUsd} >= 0 AND ${t.monthlyCostLimitUsd} >= ${t.dailyCostLimitUsd}
+          AND ${t.maxConcurrentRuns} BETWEEN 0 AND 100`,
+    ),
+  ],
+);
+
+/**
+ * LangGraph checkpoints (Req 7.2), written by RlsCheckpointSaver through withWorkspace().
+ * `thread_id` is the workflow run ID; deleting the run deletes its checkpoints. Checkpoint and
+ * metadata are stored as the saver's serde output (type + bytes): they contain candidate content.
+ */
+export const graphCheckpoints = pgTable(
+  "graph_checkpoints",
+  {
+    workspaceId: workspaceId(),
+    threadId: uuid("thread_id").notNull(),
+    checkpointNs: text("checkpoint_ns").notNull().default(""),
+    checkpointId: text("checkpoint_id").notNull(),
+    parentCheckpointId: text("parent_checkpoint_id"),
+    checkpointType: text("checkpoint_type").notNull(),
+    checkpoint: bytea("checkpoint").notNull(),
+    metadataType: text("metadata_type").notNull(),
+    metadata: bytea("metadata").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: "graph_checkpoints_pk",
+      columns: [t.workspaceId, t.threadId, t.checkpointNs, t.checkpointId],
+    }),
+    foreignKey({
+      name: "graph_checkpoints_run_fk",
+      columns: [t.workspaceId, t.threadId],
+      foreignColumns: [workflowRuns.workspaceId, workflowRuns.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Pending writes of a checkpoint (LangGraph `putWrites`). */
+export const graphWrites = pgTable(
+  "graph_writes",
+  {
+    workspaceId: workspaceId(),
+    threadId: uuid("thread_id").notNull(),
+    checkpointNs: text("checkpoint_ns").notNull().default(""),
+    checkpointId: text("checkpoint_id").notNull(),
+    taskId: text("task_id").notNull(),
+    idx: integer("idx").notNull(),
+    channel: text("channel").notNull(),
+    valueType: text("value_type").notNull(),
+    value: bytea("value").notNull(),
+    taskPath: text("task_path").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: "graph_writes_pk",
+      columns: [t.workspaceId, t.threadId, t.checkpointNs, t.checkpointId, t.taskId, t.idx],
+    }),
+    foreignKey({
+      name: "graph_writes_run_fk",
+      columns: [t.workspaceId, t.threadId],
+      foreignColumns: [workflowRuns.workspaceId, workflowRuns.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Knowledge documents for RAG (Req 9.1): question banks, guidelines, job descriptions. */
+export const kbDocuments = pgTable(
+  "kb_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    /** Agency client (P1, FR-104). No table yet, so no FK. */
+    clientOrganizationId: uuid("client_organization_id"),
+    kind: kbDocumentKind("kind").notNull(),
+    title: text("title").notNull(),
+    /** What the document came from, e.g. "job_role:<id>" or "upload". IDs only. */
+    sourceRef: text("source_ref").notNull(),
+    /** Never sent to the browser (signed URLs only). */
+    storageKey: text("storage_key"),
+    contentHash: text("content_hash").notNull(),
+    status: kbDocumentStatus("status").notNull().default("pending"),
+    errorCode: text("error_code"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [
+    unique("kb_documents_workspace_id_id").on(t.workspaceId, t.id),
+    check("kb_documents_title_length", sql`char_length(${t.title}) BETWEEN 1 AND 300`),
+    index("kb_documents_workspace_kind_idx").on(t.workspaceId, t.kind),
+  ],
+);
+
+/** Chunks with full-text and (where pgvector exists) vector indexes (Req 9.1–9.3). */
+export const kbChunks = pgTable(
+  "kb_chunks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    documentId: uuid("document_id").notNull(),
+    ordinal: integer("ordinal").notNull(),
+    text: text("text").notNull(),
+    tsv: tsvector("tsv").generatedAlwaysAs(sql`to_tsvector('english'::regconfig, "text")`),
+    /** { page?, heading?, charStart, charEnd } into the document's extracted text. */
+    sourceLocation: jsonb("source_location").$type<Record<string, unknown>>().notNull(),
+    contentHash: text("content_hash").notNull(),
+    // `embedding vector(1536)` is added by migration 0009 where pgvector exists, and read and
+    // written with raw SQL in repositories/kb.ts. It's not declared here, because Drizzle names
+    // every declared column in its INSERT and SELECT statements (ADR-022).
+    embeddingModel: text("embedding_model"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("kb_chunks_workspace_id_id").on(t.workspaceId, t.id),
+    unique("kb_chunks_document_ordinal").on(t.documentId, t.ordinal),
+    foreignKey({
+      name: "kb_chunks_document_fk",
+      columns: [t.workspaceId, t.documentId],
+      foreignColumns: [kbDocuments.workspaceId, kbDocuments.id],
+    }).onDelete("cascade"),
+    index("kb_chunks_document_idx").on(t.workspaceId, t.documentId),
+    index("kb_chunks_tsv_idx").using("gin", t.tsv),
+  ],
+);
+
+/**
+ * Embedding cache by content hash + model (Req 9.6). Scoped per workspace (stricter than the
+ * first design, which shared it): embeddings are derived from tenant text, so they follow the
+ * workspace's RLS and deletion. Entries no chunk uses any more are purged with their document.
+ */
+export const embeddingCache = pgTable(
+  "embedding_cache",
+  {
+    workspaceId: workspaceId(),
+    contentHash: text("content_hash").notNull(),
+    embeddingModel: text("embedding_model").notNull(),
+    // `embedding vector(1536) NOT NULL`: added by migration 0009 (see kbChunks).
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: "embedding_cache_pk",
+      columns: [t.workspaceId, t.contentHash, t.embeddingModel],
+    }),
+  ],
+);
+
+export type WorkflowRun = typeof workflowRuns.$inferSelect;
+export type WorkflowRunStatus = (typeof WORKFLOW_RUN_STATUSES)[number];
+export type LlmUsageRow = typeof llmUsage.$inferSelect;
+export type WorkspaceAiLimits = typeof workspaceAiLimits.$inferSelect;
+export type KbDocument = typeof kbDocuments.$inferSelect;
+export type KbChunk = typeof kbChunks.$inferSelect;

@@ -63,6 +63,8 @@ jobs:
       TEST_STORAGE_ACCESS_KEY_ID: local-dev-access-key
       TEST_STORAGE_SECRET_ACCESS_KEY: local-dev-secret-key-change-me
       REQUIRE_STORAGE: "1"
+      # The pgvector image has the extension, so vector tests must run, not skip (ADR-022).
+      REQUIRE_VECTOR: "1"
     steps:
       - uses: actions/checkout@v4
       - name: Start SeaweedFS (S3 API)

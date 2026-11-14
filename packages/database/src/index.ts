@@ -19,7 +19,14 @@ export type {
   Application,
   StageChange,
   ApplicationNote,
+  WorkflowRun,
+  WorkflowRunStatus,
+  LlmUsageRow,
+  WorkspaceAiLimits,
+  KbDocument,
+  KbChunk,
 } from "./schema";
+export { WORKFLOW_RUN_STATUSES } from "./schema";
 export * from "./repositories/lookups";
 export * from "./repositories/workspaces";
 export * from "./repositories/memberships";
@@ -30,5 +37,8 @@ export * from "./repositories/pipeline";
 export * from "./repositories/roles";
 export * from "./repositories/rubrics";
 export * from "./repositories/candidates";
+export * from "./repositories/ai-runs";
+export * from "./repositories/graph-checkpoints";
+export * from "./repositories/kb";
 export * as authSchema from "./auth-schema";
 export * from "./pg-errors";

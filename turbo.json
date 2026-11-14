@@ -18,6 +18,7 @@
         "TEST_SUPERUSER_DATABASE_URL",
         "TEST_STORAGE_*",
         "REQUIRE_STORAGE",
+        "REQUIRE_VECTOR",
         "WEED_BIN"
       ]
     }

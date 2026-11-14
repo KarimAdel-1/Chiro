@@ -16,6 +16,17 @@ BEGIN
 END
 $$;
 
+-- pgvector (ADR-003, ADR-022): needs a superuser, so it's created here, before migrations.
+-- Skipped where the binaries aren't installed (the embedded test server); migration 0009 then
+-- leaves out the embedding columns.
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM pg_available_extensions WHERE name = 'vector') THEN
+    CREATE EXTENSION IF NOT EXISTS vector;
+  END IF;
+END
+$$;
+
 -- pg-boss (job queue) manages its own schema, owned by app_user so it can create queue partitions.
 -- It holds job IDs only, never candidate content; handlers load data through withWorkspace.
 CREATE SCHEMA IF NOT EXISTS pgboss AUTHORIZATION app_user;

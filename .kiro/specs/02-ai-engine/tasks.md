@@ -16,12 +16,13 @@ Prerequisite: Phase 0 tasks 1–7 (database, auth, permissions, tenant isolation
   - _Requirements: 1.6, 12.1_
   - Status (14 Nov): done. `OpenAiProvider` uses the Responses API with `store: false`, `maxRetries: 0`, and keeps only the error class and status (never the provider message). Streaming uses `responses.create({ stream: true })` for the SDK's typed events. `FakeLlmProvider` is exported from `@ii/ai/testing`. Contract tests inject a mocked `fetch` (request body shape, tool round-trip, truncation, 9 HTTP status mappings, abort, connection failure, SSE stream, embeddings order). `pnpm --filter @ii/ai test`: 30 pass; typecheck and lint clean.
 
-- [ ] 3. Database tables for AI
-  - [ ] 3.1 Enable `vector`; add `workflow_runs`, `llm_usage`, `workspace_ai_limits`, `graph_checkpoints`, `graph_writes`, `kb_documents`, `kb_chunks`, `embedding_cache` with RLS, grants and indexes per design.md (`llm_usage` append-only)
-  - [ ] 3.2 Repositories for each table (workspace `Scope` only)
-  - [ ] 3.3 RLS integration tests for every new tenant table
+- [x] 3. Database tables for AI
+  - [x] 3.1 Enable `vector`; add `workflow_runs`, `llm_usage`, `workspace_ai_limits`, `graph_checkpoints`, `graph_writes`, `kb_documents`, `kb_chunks`, `embedding_cache` with RLS, grants and indexes per design.md (`llm_usage` append-only)
+  - [x] 3.2 Repositories for each table (workspace `Scope` only)
+  - [x] 3.3 RLS integration tests for every new tenant table
   - Verify: `pnpm db:migrate && pnpm test:integration --filter database`
   - _Requirements: 2.2, 3.1, 3.4, 7.2, 9.1_
+  - Status (14 Nov): done. Migrations `0008` (generated; embedding columns moved out by hand) and `0009` (grants, RLS on all 8 tables, `llm_usage` run FK with `ON DELETE SET NULL (workflow_run_id)`, pgvector columns + HNSW index only where the extension exists). The superuser bootstrap creates the extension (ADR-022). `embedding_cache` is per workspace (design.md updated). Repositories: `ai-runs.ts` (runs, limits with `FOR UPDATE` lock, spend, ledger), `graph-checkpoints.ts`, `kb.ts` (documents, chunks, embeddings, cache, vector and full-text search). `ai.int.test.ts` (21 tests) includes a check that every public table with `workspace_id` has RLS and a policy. Results: embedded PG → database 60 passed, 2 vector tests skipped; pg17 with `REQUIRE_VECTOR=1` → 61 passed, 1 skipped (the "pgvector missing" case); `REQUIRE_VECTOR=1` on embedded → fails as intended. Full CI-mode run: web 192, database 61, worker 15, storage 9, realtime 7. Dev DB bootstrapped again: vector 0.8.7, 10 migrations.
 
 - [ ] 4. Gateway
   - [ ] 4.1 Router, cost calculation, token estimate

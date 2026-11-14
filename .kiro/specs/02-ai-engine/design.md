@@ -147,7 +147,11 @@ kb_documents      id, workspace_id, client_organization_id?, kind(question_bank|
 kb_chunks         id, workspace_id, document_id, ordinal, text, tsv tsvector (generated), source_location jsonb,
                   content_hash, embedding vector(1536), embedding_model, created_at
                   indexes: HNSW on embedding (cosine), GIN on tsv, btree (workspace_id, document_id)
-embedding_cache   content_hash + embedding_model (pk), embedding vector(1536)   -- not tenant data: hash only
+embedding_cache   workspace_id + content_hash + embedding_model (pk), embedding vector(1536)
+                  (per workspace with RLS: embeddings derive from tenant text; ADR-022)
+graph_* / llm_usage: thread_id = workflow run ID (FK, cascade); llm_usage keeps its row and
+                  clears workflow_run_id when the run is deleted
+vector columns:   only created where pgvector is installed (ADR-022); REQUIRE_VECTOR=1 in CI
 ```
 
 **Checkpointer:** a custom `RlsCheckpointSaver` that implements LangGraph's checkpoint-saver interface on our own tables through `withWorkspace()`. We don't use the library's default Postgres saver, because its tables don't carry `workspace_id`/RLS (ADR-003: agent state contains candidate content).
