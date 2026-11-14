@@ -1,6 +1,7 @@
 import "server-only";
 import {
   applicationCountsByStage,
+  countApplicationsCreated,
   countCandidatesWithoutApplication,
   deleteCandidate,
   documentKeysForCandidate,
@@ -37,6 +38,23 @@ import { startApplication } from "./applications";
 import { visibleRoleIds } from "./visibility";
 
 export const CANDIDATE_PAGE_SIZE = 25;
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** New applications in the last 7 days vs the 7 days before (visible roles only). */
+export async function applicationWeeks(
+  scope: Scope,
+  role: Role,
+  now = new Date(),
+): Promise<{ current: number; previous: number }> {
+  const visible = await visibleRoleIds(scope, role);
+  const weekAgo = new Date(now.getTime() - WEEK_MS);
+  const twoWeeksAgo = new Date(now.getTime() - 2 * WEEK_MS);
+  return {
+    current: await countApplicationsCreated(scope, visible, weekAgo, now),
+    previous: await countApplicationsCreated(scope, visible, twoWeeksAgo, weekAgo),
+  };
+}
 
 /** Candidates list (Req 9.4, 12.2): one row per application, filtered and paginated. */
 export async function listCandidates(

@@ -1,18 +1,11 @@
+import type { Score } from "../views/score";
+
 /**
  * Static demo data for the /app screens while the product modules are being built.
  * Fictional people and companies only. No logic here beyond simple lookups.
  */
 
-export type Stage = "applied" | "screening" | "interview" | "assessment" | "offer" | "hired";
-
-export const STAGES: { id: Stage; label: string }[] = [
-  { id: "applied", label: "Applied" },
-  { id: "screening", label: "Screening" },
-  { id: "interview", label: "Interview" },
-  { id: "assessment", label: "Assessment" },
-  { id: "offer", label: "Offer" },
-  { id: "hired", label: "Hired" },
-];
+type Stage = "applied" | "screening" | "interview" | "assessment" | "offer" | "hired";
 
 export type Level = "below" | "partially_meets" | "meets" | "exceeds" | "not_assessed";
 
@@ -872,12 +865,6 @@ export const RECENT_CHATS = [
 export const roleById = (id: string) => ROLES.find((r) => r.id === id);
 export const candidateById = (id: string) => CANDIDATES.find((c) => c.id === id);
 
-export type Score = {
-  value: number | null;
-  coverage: number;
-  state: Candidate["scoreState"] | "insufficient";
-};
-
 /** Same formula as docs/product/agents.md §3 (display only; the real one lives in shared code). */
 export function scoreOf(c: Candidate, threshold = 0.6): Score {
   if (c.ratings.length === 0) return { value: null, coverage: 0, state: c.scoreState };
@@ -892,8 +879,6 @@ export function scoreOf(c: Candidate, threshold = 0.6): Score {
   );
   return { value: Math.round(pts / w), coverage, state: c.scoreState };
 }
-
-export const stageLabel = (s: Stage) => STAGES.find((x) => x.id === s)!.label;
 
 /* ---------------------------------------------------------------- answer review (report screen) */
 

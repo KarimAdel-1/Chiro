@@ -5,6 +5,13 @@ import type { AnchorLevel, JobRoleStatus, RequirementPriority, StageKind } from 
  * objects with ISO dates, safe to pass from server components to client components.
  */
 
+/** Role status as the screens name it (the "open" status reads "Active", as in the designs). */
+export const STATUS_LABEL: Record<JobRoleStatus, string> = {
+  draft: "Draft",
+  open: "Active",
+  paused: "Paused",
+};
+
 export type StageView = {
   id: string;
   key: string;

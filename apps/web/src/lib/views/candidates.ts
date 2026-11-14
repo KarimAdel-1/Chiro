@@ -86,9 +86,17 @@ export type CandidateDetailView = {
 /** Timeline entries, newest first (Req 11.1). `by` is the person's display name. */
 export type TimelineEventView = { id: string; at: string; by: string } & (
   | { kind: "candidate_added" }
-  | { kind: "application_created"; roleTitle: string; stageLabel: string }
+  | {
+      kind: "application_created";
+      applicationId: string;
+      stageId: string;
+      roleTitle: string;
+      stageLabel: string;
+    }
   | {
       kind: "stage_changed";
+      applicationId: string;
+      stageId: string;
       roleTitle: string;
       fromLabel: string;
       toLabel: string;

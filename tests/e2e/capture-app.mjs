@@ -15,7 +15,6 @@ const ws = "/app/northwind";
 const pages = [
   ["dashboard", ws],
   ["candidates", `${ws}/candidates`],
-  ["candidate", `${ws}/candidates/maya-okafor`],
   ["roles", `${ws}/roles`],
   ["interviews", `${ws}/interviews`],
   ["reports", `${ws}/reports`],
@@ -38,6 +37,19 @@ await page.fill('input[name="email"]', email);
 await page.fill('input[name="password"]', password);
 await page.click('button[type="submit"]');
 await page.waitForURL(/\/app/, { timeout: 120000 });
+
+// Real records have UUIDs: find the seeded candidate and role through their lists.
+await page.goto(`${base}${ws}/candidates?q=Maya%20Okafor`, { waitUntil: "load", timeout: 90000 });
+const candidatePath = await page
+  .locator('a:has-text("Open profile of Maya Okafor")')
+  .first()
+  .getAttribute("href");
+await page.goto(`${base}${ws}/roles`, { waitUntil: "load", timeout: 90000 });
+const rolePath = await page
+  .getByRole("link", { name: "Senior Frontend Engineer", exact: true })
+  .getAttribute("href");
+pages.splice(2, 0, ["candidate", candidatePath]);
+pages.push(["role", rolePath], ["role-rubric", `${rolePath}?tab=rubric`]);
 
 for (const [name, path] of pages) {
   await page.goto(base + path, { waitUntil: "load", timeout: 90000 });

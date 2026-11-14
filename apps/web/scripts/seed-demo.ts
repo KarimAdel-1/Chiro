@@ -24,6 +24,7 @@ import { authEnv, databaseEnv, loadEnv, migrationEnv } from "@ii/validation";
 import { and, eq, like } from "drizzle-orm";
 import { z } from "zod";
 import { createAuth } from "../src/server/auth/config";
+import { seedRolesAndCandidates } from "./seed-data/seed-pipeline";
 
 const env = loadEnv(
   databaseEnv
@@ -84,6 +85,7 @@ async function ensureAccount(email: string, name: string): Promise<string> {
 }
 
 const rows: { workspace: string; role: string; email: string }[] = [];
+const pipeline: string[] = [];
 
 try {
   for (const ws of WORKSPACES) {
@@ -111,11 +113,21 @@ try {
           await insertMembership(scope, { userId: ids[role], role });
         }
       }
+      // Synthetic roles and candidates for the demo workspace only (spec 04 Req 13).
+      if (ws.slug === "northwind") {
+        const seeded = await seedRolesAndCandidates(scope, {
+          ownerId: ids.owner,
+          recruiterId: ids.recruiter,
+          hiringManagerId: ids.hiring_manager,
+        });
+        pipeline.push(`${ws.name}: +${seeded.roles} roles, +${seeded.candidates} candidates`);
+      }
     });
   }
 
   console.warn("\nDemo accounts (local only). Password for all: " + PASSWORD + "\n");
   for (const r of rows) console.warn(`  ${r.workspace.padEnd(22)} ${r.role.padEnd(16)} ${r.email}`);
+  for (const line of pipeline) console.warn(`  ${line}`);
   console.warn(`Sign in at ${env.APP_URL}/sign-in\n`);
 } finally {
   await app.close();

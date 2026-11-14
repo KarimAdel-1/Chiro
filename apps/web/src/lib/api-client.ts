@@ -1,6 +1,6 @@
 /** Browser-side helper for /api/v1. Returns typed data or a user-safe error message. */
 
-export type ApiError = { code: string; message: string; status: number };
+export type ApiError = { code: string; message: string; status: number; details?: unknown };
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
 export async function api<T>(
@@ -27,7 +27,7 @@ export async function api<T>(
   }
   if (res.status === 204) return { ok: true, data: undefined as T };
   const json = (await res.json().catch(() => null)) as
-    (T & { error?: { code: string; message: string } }) | null;
+    (T & { error?: { code: string; message: string; details?: unknown } }) | null;
   if (!res.ok) {
     return {
       ok: false,
@@ -35,6 +35,7 @@ export async function api<T>(
         code: json?.error?.code ?? "INTERNAL",
         message: json?.error?.message ?? "Something went wrong. Try again.",
         status: res.status,
+        details: json?.error?.details,
       },
     };
   }

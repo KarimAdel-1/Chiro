@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { type Score, type Stage, stageLabel } from "@/lib/demo/app-data";
+import type { StageKind } from "@ii/shared";
+import type { Score } from "@/lib/views/score";
 import { Icon, type IconName } from "../icons";
 import { CountUp } from "../motion/count-up";
 import { cx } from "../ui";
@@ -296,19 +297,22 @@ export function ScoreChip({ score }: { score: Score }) {
   return <Pill tone={scoreTone(score.value)}>{score.value}</Pill>;
 }
 
-const STAGE_TONE: Record<Stage, Tone> = {
-  applied: "grey",
-  screening: "blue",
-  interview: "violet",
-  assessment: "amber",
-  offer: "pink",
-  hired: "green",
-};
+/** Tones for active stages in pipeline order (the default stages read grey → pink). */
+const ACTIVE_TONES: readonly Tone[] = ["grey", "blue", "violet", "amber", "pink"];
 
-export function StageChip({ stage }: { stage: Stage }) {
+export type StageChipStage = { label: string; kind: StageKind; position: number };
+
+/** A workspace pipeline stage: active stages by position, hired green, closed outcomes grey. */
+export function StageChip({ stage }: { stage: StageChipStage }) {
+  const tone =
+    stage.kind === "hired"
+      ? "green"
+      : stage.kind === "closed"
+        ? "grey"
+        : ACTIVE_TONES[stage.position % ACTIVE_TONES.length]!;
   return (
-    <Pill tone={STAGE_TONE[stage]} dot={false}>
-      {stageLabel(stage)}
+    <Pill tone={tone} dot={stage.kind === "closed"}>
+      {stage.label}
     </Pill>
   );
 }

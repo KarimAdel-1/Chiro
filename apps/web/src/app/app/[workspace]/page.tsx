@@ -17,6 +17,7 @@ import { Avatar } from "@/components/marketing/animated/kit";
 import { cx } from "@/components/ui";
 import { CANDIDATES, INTERVIEWS, REPORTS, ROLES, candidateById } from "@/lib/demo/app-data";
 import { weekStrip } from "@/lib/demo/dates";
+import { candidateSearch } from "@/lib/links";
 import { requireWorkspace } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -77,14 +78,14 @@ export default async function DashboardPage({
       who: "Amara Diallo",
       what: "Confirm proposed ratings",
       meta: "2 of 3 not assessed",
-      href: `${base}/candidates/amara-diallo`,
+      href: candidateSearch(base, "Amara Diallo"),
       icon: "check" as const,
     },
     {
       who: "Elif Kaya",
       what: "Check extracted CV facts",
       meta: "New applicant",
-      href: `${base}/candidates/elif-kaya`,
+      href: candidateSearch(base, "Elif Kaya"),
       icon: "doc" as const,
     },
   ];
@@ -136,7 +137,7 @@ export default async function DashboardPage({
           {openRoles.map((r) => (
             <li key={r.id}>
               <Link
-                href={`${base}/candidates?role=${r.id}`}
+                href={candidateSearch(base, r.title)}
                 className="block rounded-[18px] bg-white/80 p-3.5 transition-colors active:bg-white"
               >
                 <span className="flex items-start justify-between gap-3">
@@ -203,7 +204,7 @@ export default async function DashboardPage({
                     return n ? (
                       <Link
                         key={c.label}
-                        href={`${base}/candidates?role=${r.id}`}
+                        href={candidateSearch(base, r.title)}
                         className="flex h-9 w-[86px] items-center justify-between rounded-full border border-line/60 bg-white pr-2 pl-3.5 text-[13px] tabular-nums transition-colors hover:border-line-strong"
                       >
                         {String(n).padStart(2, "0")}

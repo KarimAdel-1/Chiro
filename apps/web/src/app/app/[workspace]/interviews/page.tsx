@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import { Avatar } from "@/components/marketing/animated/kit";
 import { INTERVIEWS, candidateById, roleById } from "@/lib/demo/app-data";
 import { dayLabel, weekStrip } from "@/lib/demo/dates";
+import { candidateSearch } from "@/lib/links";
 
 export const metadata: Metadata = { title: "Interviews" };
 
@@ -43,7 +44,7 @@ export default async function InterviewsPage({
                     ? "Final"
                     : "Technical",
                 title: `${i.kind} with ${candidateById(i.candidateId)!.name}`,
-                href: `${base}/candidates/${i.candidateId}`,
+                href: candidateSearch(base, candidateById(i.candidateId)!.name),
               }))}
             />
           </Priority>
@@ -97,7 +98,7 @@ export default async function InterviewsPage({
           </div>
           <div className="flex gap-2">
             <Link
-              href={`${base}/candidates/${nc.id}`}
+              href={candidateSearch(base, nc.name)}
               className="flex h-10 items-center rounded-full border border-line bg-white px-4 text-[13px] font-medium hover:bg-surface"
             >
               Open briefing

@@ -52,6 +52,8 @@ export async function getCandidateTimeline(
       id: `stage:${change.id}`,
       at: change.createdAt.toISOString(),
       by: who(change.changedBy),
+      applicationId: change.applicationId,
+      stageId: change.toStageId,
       roleTitle: roleTitle.get(change.applicationId) ?? "",
     };
     events.push(

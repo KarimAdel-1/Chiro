@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
 import { INTERVIEWS, type Interview, candidateById, roleById } from "@/lib/demo/app-data";
+import { candidateSearch } from "@/lib/links";
 import { Icon } from "../icons";
 import { Avatar } from "../marketing/animated/kit";
 import { EASE_OUT } from "../motion/reveal";
@@ -114,7 +115,7 @@ function Row({ i, base }: { i: Interview; base: string }) {
         <p className="mt-1 text-[11px] text-subtle">{i.duration}</p>
       </div>
       <span className="hidden h-10 w-px bg-line sm:block" />
-      <Link href={`${base}/candidates/${c.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+      <Link href={candidateSearch(base, c.name)} className="flex min-w-0 flex-1 items-center gap-3">
         <Avatar name={c.name} size={38} />
         <span className="min-w-0">
           <span className="block truncate text-[14px] font-medium">{c.name}</span>
@@ -132,7 +133,7 @@ function Row({ i, base }: { i: Interview; base: string }) {
         {i.status === "scheduled" ? (
           <>
             <Link
-              href={`${base}/candidates/${c.id}`}
+              href={candidateSearch(base, c.name)}
               className="flex h-9 items-center rounded-full border border-line px-3.5 text-[12.5px] font-medium hover:bg-surface"
             >
               Briefing

@@ -379,6 +379,53 @@ export async function moveApplicationStage(
   return change;
 }
 
+/**
+ * Create an application together with its stage history, for imports and synthetic demo data
+ * (spec 04 Req 13). It creates a record that already has a past; it never moves an existing
+ * application, so stage changes stay human-only (Req 10.3). `history` is oldest first, and the
+ * application ends in the last entry's stage.
+ */
+export async function insertApplicationWithHistory(
+  scope: Scope,
+  input: {
+    candidateId: string;
+    roleId: string;
+    createdBy: string;
+    history: { stageId: string; at: Date; by: string; note?: string | null }[];
+  },
+): Promise<Application> {
+  const first = input.history[0];
+  const last = input.history[input.history.length - 1];
+  if (!first || !last) throw new Error("an application needs at least one stage");
+  const [row] = await scope.tx
+    .insert(applications)
+    .values({
+      workspaceId: scope.ctx.workspaceId,
+      candidateId: input.candidateId,
+      jobRoleId: input.roleId,
+      stageId: last.stageId,
+      stageChangedAt: last.at,
+      stageChangedBy: last.by,
+      createdBy: input.createdBy,
+      createdAt: first.at,
+      updatedAt: last.at,
+    })
+    .returning();
+  if (!row) throw new Error("insert application returned no row");
+  await scope.tx.insert(stageChanges).values(
+    input.history.map((h, i) => ({
+      workspaceId: scope.ctx.workspaceId,
+      applicationId: row.id,
+      fromStageId: i === 0 ? null : input.history[i - 1]!.stageId,
+      toStageId: h.stageId,
+      changedBy: h.by,
+      note: h.note ?? null,
+      createdAt: h.at,
+    })),
+  );
+  return row;
+}
+
 /** The first history row of a new application (from = null). */
 export async function insertInitialStageChange(
   scope: Scope,
@@ -595,6 +642,30 @@ export async function insertProfile(
     .returning();
   if (!row) throw new Error("insert profile returned no row");
   return row;
+}
+
+/** Applications created in [from, to) on visible roles (Candidates screen "Applying ratio"). */
+export async function countApplicationsCreated(
+  scope: Scope,
+  visibleIds: RoleVisibility,
+  from: Date,
+  to: Date,
+): Promise<number> {
+  const [row] = await scope.tx
+    .select({ n: count() })
+    .from(applications)
+    .where(
+      and(
+        aw(scope),
+        sql`${applications.createdAt} >= ${from} AND ${applications.createdAt} < ${to}`,
+        visibleIds === null
+          ? undefined
+          : visibleIds.length === 0
+            ? sql`false`
+            : inArray(applications.jobRoleId, visibleIds),
+      ),
+    );
+  return row?.n ?? 0;
 }
 
 /** Candidates with no application (for "All" counts). */

@@ -79,6 +79,13 @@ function toRequirementView(r: { id: string; text: string; priority: "must" | "ni
   return { id: r.id, text: r.text, priority: r.priority } satisfies RequirementView;
 }
 
+/** Members who can be assigned as hiring managers (for the role form). */
+export async function listHiringManagerOptions(scope: Scope): Promise<PersonView[]> {
+  return (await listMembers(scope))
+    .filter((m) => m.role === "hiring_manager")
+    .map((m) => ({ userId: m.userId, name: m.displayName ?? m.email }));
+}
+
 export async function listRoleCards(
   scope: Scope,
   role: Role,

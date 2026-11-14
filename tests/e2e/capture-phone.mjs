@@ -39,9 +39,21 @@ const shot = async (name, path, after) => {
   await page.screenshot({ path: `${outDir}/${name}.png` });
 };
 
+// Real records have UUIDs: find the seeded candidate's profile through the list.
+await page.goto(`${base}${ws}/candidates?q=Maya%20Okafor`, { waitUntil: "load", timeout: 90000 });
+const candidatePath = await page
+  .locator('a:has-text("Open profile of Maya Okafor")')
+  .first()
+  .getAttribute("href");
+
 await shot("dashboard", ws);
 await shot("candidates", `${ws}/candidates`);
-await shot("candidate", `${ws}/candidates/maya-okafor`);
+await shot("candidates-drawer", `${ws}/candidates`, async () => {
+  await page.locator("text=Maya Okafor >> visible=true").first().click();
+  await page.waitForTimeout(1200);
+});
+await shot("candidate", candidatePath);
+await shot("roles", `${ws}/roles`);
 await shot("interviews", `${ws}/interviews`);
 await shot("report", `${ws}/reports/r1`, async () => {
   await page.mouse.wheel(0, 1400);
