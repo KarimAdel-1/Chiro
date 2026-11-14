@@ -2,17 +2,19 @@
 
 Prerequisite: Phase 0 tasks 1–7 (database, auth, permissions, tenant isolation). Each task ends with its verification step; report the exact commands and results. Tests never call paid providers.
 
-- [ ] 1. Package and configuration
-  - [ ] 1.1 Create `packages/ai` (tsconfig, lint, vitest configs, `prompts/` folder); add a lint rule (`no-restricted-imports`) blocking `openai` outside `src/providers`
-  - [ ] 1.2 `config/models.ts`: tier → model (+ fallback) from `aiEnv`; `config/prices.ts`: validated price table; startup check that every configured model has a price
+- [x] 1. Package and configuration
+  - [x] 1.1 Create `packages/ai` (tsconfig, lint, vitest configs, `prompts/` folder); add a lint rule (`no-restricted-imports`) blocking `openai` outside `src/providers`
+  - [x] 1.2 `config/models.ts`: tier → model (+ fallback) from `aiEnv`; `config/prices.ts`: validated price table; startup check that every configured model has a price
   - Verify: unit tests for config validation; lint fails on a deliberate forbidden import
   - _Requirements: 1.1, 1.2, 3.3_
+  - Status (14 Nov): done. Env `LLM_MODEL_<TIER>` (+ `_FALLBACK`); `loadModelConfig` throws `ModelConfigError` for a missing tier, an unpriced model or a fallback equal to its primary. Prices from OpenAI's official pricing page (standard tier). Lint rule regex `^openai(/.*)?$` checked with probe files inside and outside `src/providers`. `pnpm --filter @ii/ai test`: 4 config tests pass.
 
-- [ ] 2. Providers
-  - [ ] 2.1 `LlmProvider` interface + `FakeLlmProvider` (scripted responses, tool calls, errors, invalid JSON, latency)
-  - [ ] 2.2 `OpenAiProvider` (official SDK): structured output, streaming, embeddings with `dimensions`, cached-token accounting, error mapping
+- [x] 2. Providers
+  - [x] 2.1 `LlmProvider` interface + `FakeLlmProvider` (scripted responses, tool calls, errors, invalid JSON, latency)
+  - [x] 2.2 `OpenAiProvider` (official SDK): structured output, streaming, embeddings with `dimensions`, cached-token accounting, error mapping
   - Verify: unit tests with the fake provider; a contract test for `OpenAiProvider` using a mocked HTTP layer
   - _Requirements: 1.6, 12.1_
+  - Status (14 Nov): done. `OpenAiProvider` uses the Responses API with `store: false`, `maxRetries: 0`, and keeps only the error class and status (never the provider message). Streaming uses `responses.create({ stream: true })` for the SDK's typed events. `FakeLlmProvider` is exported from `@ii/ai/testing`. Contract tests inject a mocked `fetch` (request body shape, tool round-trip, truncation, 9 HTTP status mappings, abort, connection failure, SSE stream, embeddings order). `pnpm --filter @ii/ai test`: 30 pass; typecheck and lint clean.
 
 - [ ] 3. Database tables for AI
   - [ ] 3.1 Enable `vector`; add `workflow_runs`, `llm_usage`, `workspace_ai_limits`, `graph_checkpoints`, `graph_writes`, `kb_documents`, `kb_chunks`, `embedding_cache` with RLS, grants and indexes per design.md (`llm_usage` append-only)

@@ -1,0 +1,32 @@
+{
+  "name": "@ii/ai",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint src",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "test:integration": "vitest run -c vitest.integration.config.ts"
+  },
+  "dependencies": {
+    "@ii/database": "workspace:*",
+    "@ii/shared": "workspace:*",
+    "@ii/validation": "workspace:*",
+    "@langchain/core": "1.4.0",
+    "@langchain/langgraph": "1.7.4",
+    "@langchain/langgraph-checkpoint": "1.2.2",
+    "@opentelemetry/api": "1.10.0",
+    "drizzle-orm": "^0.45.4",
+    "openai": "7.56.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "fast-check": "4.10.2"
+  }
+}

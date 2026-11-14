@@ -1,0 +1,9 @@
+/**
+ * @ii/ai: the AI engine every AI feature uses (spec 02). Callers use the gateway with a tier;
+ * the OpenAI SDK is only imported by `providers/` (lint rule).
+ */
+export * from "./config/models";
+export * from "./config/prices";
+export * from "./errors";
+export * from "./providers/types";
+export { OpenAiProvider } from "./providers/openai";

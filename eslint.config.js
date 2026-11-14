@@ -30,6 +30,26 @@ export default tseslint.config(
     },
   },
   {
+    // AI gateway rule (spec 02 Req 1.1, architecture.md): every model call goes through the
+    // gateway, so the OpenAI SDK may only be imported by the provider adapters.
+    files: ["**/*.{ts,tsx,js,mjs}"],
+    ignores: ["packages/ai/src/providers/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^openai(/.*)?$",
+              message:
+                "Call the AI gateway (@ii/ai) instead. Only packages/ai/src/providers may import the OpenAI SDK.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Playwright tests and capture scripts: `page.evaluate` callbacks run in the browser, and
     // the capture scripts are CLI tools that report progress on stdout.
     files: ["tests/**/*.{ts,mjs}"],
