@@ -18,6 +18,10 @@ export const AI_ERROR_CODES = [
   "REGISTRY_INVALID",
   "AGENT_INPUT_INVALID",
   "AGENT_NOT_ALLOWED",
+  "WORKFLOW_INPUT_INVALID",
+  "WORKFLOW_NOT_FOUND",
+  "WORKFLOW_FAILED",
+  "RUN_NOT_RESUMABLE",
 ] as const;
 export type AiErrorCode = (typeof AI_ERROR_CODES)[number];
 

@@ -559,6 +559,11 @@ export const workflowRuns = pgTable(
     reservedCostUsd: usd("reserved_cost_usd").notNull().default(0),
     actualCostUsd: usd("actual_cost_usd").notNull().default(0),
     errorCode: text("error_code"),
+    /**
+     * A person's answer to an interrupt (e.g. an approval), waiting for the worker to resume the
+     * graph with it. Kept here, under RLS, rather than in the job queue; cleared once consumed.
+     */
+    resumeValue: jsonb("resume_value").$type<unknown>(),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

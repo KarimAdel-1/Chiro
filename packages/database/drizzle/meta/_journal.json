@@ -71,6 +71,20 @@
       "when": 1794625797480,
       "tag": "0009_ai_engine_rls_and_vector",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794632551820,
+      "tag": "0010_workflow_resume_value",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794633275210,
+      "tag": "0011_upsert_user_advisory_lock",
+      "breakpoints": true
     }
   ]
 }

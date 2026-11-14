@@ -57,13 +57,14 @@ Prerequisite: Phase 0 tasks 1–7 (database, auth, permissions, tenant isolation
   - _Requirements: 5.5, 8.1–8.5_
   - Status (14 Nov): done. Blocklist: 12 categories, normalised input (NFKC, zero-width characters, quotes, dashes, spacing), patterns aimed at the candidate so technical uses pass ("race condition", "React Native", "health checks", "child processes", "accessibility for users with disabilities"). Report context adds person descriptions (age words, accent, appearance, emotion/personality, "culture fit", hesitation). Tests: 37 blocked and 20 allowed questions, report cases, and two fast-check properties (protected questions stay blocked with any surrounding text and casing, 1,000 runs; allowed ones stay allowed, 300 runs). The classifier uses the `safety.classify` v1 prompt (items inside a `<data>` block) on the `small` tier, and fails closed on error, timeout, budget refusal or a verdict list that doesn't match one-to-one. Counts go on a `safety.check` span. Grounding: `quoteMatches` (normalised containment, min length), `checkGrounding` (unknown ID / quote mismatch / no source, by index), lookups for profile facts and KB chunks (RLS). Transcript segments get a lookup in the desktop/copilot phase, when their table exists. Results: unit 161 passed; integration 3 passed (chunk grounding across workspaces).
 
-- [ ] 8. Workflow runtime
-  - [ ] 8.1 `RlsCheckpointSaver` implementing LangGraph's checkpoint-saver interface on our tables via `withWorkspace()`
-  - [ ] 8.2 `WorkflowRunner.start` (reservation transaction + pg-boss enqueue + idempotency), `resume`, `cancel`
-  - [ ] 8.3 Fan-out concurrency limiter; degraded node outputs
-  - [ ] 8.4 Sample graph fixture: two parallel agents → grounding validator → human interrupt → finish
+- [x] 8. Workflow runtime
+  - [x] 8.1 `RlsCheckpointSaver` implementing LangGraph's checkpoint-saver interface on our tables via `withWorkspace()`
+  - [x] 8.2 `WorkflowRunner.start` (reservation transaction + pg-boss enqueue + idempotency), `resume`, `cancel`
+  - [x] 8.3 Fan-out concurrency limiter; degraded node outputs
+  - [x] 8.4 Sample graph fixture: two parallel agents → grounding validator → human interrupt → finish
   - Verify: integration tests: resume after a forced failure skips completed nodes; interrupt → approve; cancel stops before the next call; same idempotency key → same run; budget exceeded → not started; concurrent starts respect `max_concurrent_runs`; checkpoint rows invisible to another workspace
   - _Requirements: 2.3, 2.5, 7.1–7.8_
+  - Status (14 Nov): done. The saver is bound to one run (thread ID = run ID), stores serde bytes, returns pending writes in `writesSortKey` order and follows `WRITES_IDX_MAP` (special channels replace, regular writes keep the first). `start` locks the limits row, then checks the idempotency key, concurrency and daily/monthly spend (UTC), reserves the budget and calls an injected `enqueue(scope, …)` in the same transaction (job `ai.workflow.run`, payload IDs only). `execute` re-checks the creator's role, seeds the budget from the run's ledger, polls for cancellation, and records `awaiting_human` (reservation kept) / `succeeded` / `failed` / `cancelled`. `resume` re-reserves what's left of a failed run's budget, or passes a person's answer through `resume_value` (migration 0010). `ConcurrencyLimiter` and `withDegraded` (invalid output, budget, cancellation and interrupts still propagate). Sample graph: `Send` fan-out to two agents → grounding (drops invented citations) → `interrupt` → finish. `runner.int.test.ts`: 9 tests covering every case above plus a degraded node and input validation; 3 repeat runs on pg17 and one on embedded all passed. **Not wired yet:** the worker's `ai.workflow.run` consumer, which needs a real workflow and the gateway's env; it comes with the first product workflow (spec 04 task 11 / interview prep).
 
 - [ ] 9. RAG
   - [ ] 9.1 Chunker (heading/paragraph aware, overlap, source locations)

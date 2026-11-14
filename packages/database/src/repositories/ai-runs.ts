@@ -103,6 +103,7 @@ export async function finishWorkflowRun(
   runId: string,
   status: Extract<WorkflowRunStatus, "succeeded" | "failed" | "cancelled">,
   errorCode: string | null = null,
+  opts: { from?: readonly WorkflowRunStatus[] } = {},
 ): Promise<WorkflowRun | null> {
   const [row] = await scope.tx
     .update(workflowRuns)
@@ -115,9 +116,63 @@ export async function finishWorkflowRun(
       finishedAt: new Date(),
       updatedAt: new Date(),
     })
-    .where(and(runIn(scope), eq(workflowRuns.id, runId)))
+    .where(
+      and(
+        runIn(scope),
+        eq(workflowRuns.id, runId),
+        opts.from ? inArray(workflowRuns.status, [...opts.from]) : undefined,
+      ),
+    )
     .returning();
   return row ?? null;
+}
+
+/**
+ * Queue a failed or waiting run again (resume, Req 7.3–7.4): reserve `reservedCostUsd` again and
+ * store the person's answer to the interrupt, if any. Only from `failed` or `awaiting_human`.
+ */
+export async function requeueWorkflowRun(
+  scope: Scope,
+  runId: string,
+  input: { reservedCostUsd: number; resumeValue?: unknown },
+): Promise<WorkflowRun | null> {
+  const [row] = await scope.tx
+    .update(workflowRuns)
+    .set({
+      status: "queued",
+      reservedCostUsd: input.reservedCostUsd,
+      errorCode: null,
+      finishedAt: null,
+      updatedAt: new Date(),
+      resumeValue: input.resumeValue === undefined ? null : input.resumeValue,
+    })
+    .where(
+      and(
+        runIn(scope),
+        eq(workflowRuns.id, runId),
+        inArray(workflowRuns.status, ["failed", "awaiting_human"]),
+      ),
+    )
+    .returning();
+  return row ?? null;
+}
+
+/** Read and clear a run's pending resume value (the worker consumes it once). */
+export async function takeResumeValue(
+  scope: Scope,
+  runId: string,
+): Promise<{ value: unknown } | null> {
+  const [row] = await scope.tx
+    .select({ value: workflowRuns.resumeValue })
+    .from(workflowRuns)
+    .where(and(runIn(scope), eq(workflowRuns.id, runId)))
+    .for("update");
+  if (!row || row.value === null) return null;
+  await scope.tx
+    .update(workflowRuns)
+    .set({ resumeValue: null })
+    .where(and(runIn(scope), eq(workflowRuns.id, runId)));
+  return { value: row.value };
 }
 
 export async function deleteWorkflowRun(scope: Scope, runId: string): Promise<boolean> {

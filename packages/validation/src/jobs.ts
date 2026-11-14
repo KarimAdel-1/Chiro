@@ -11,6 +11,8 @@ export const JOBS = {
   cvParse: "cv.parse",
   /** Delete a deleted candidate's stored files (Req 6.4), retried until storage answers. */
   candidateFilesDelete: "candidate.files.delete",
+  /** Run or resume one AI workflow (spec 02 Req 7). A retry resumes from the last checkpoint. */
+  aiWorkflowRun: "ai.workflow.run",
 } as const;
 
 export type JobName = (typeof JOBS)[keyof typeof JOBS];
@@ -30,11 +32,18 @@ export const CandidateJobPayload = z.strictObject({
 });
 export type CandidateJobPayload = z.infer<typeof CandidateJobPayload>;
 
+export const WorkflowJobPayload = z.strictObject({
+  workspaceId: z.uuid(),
+  runId: z.uuid(),
+});
+export type WorkflowJobPayload = z.infer<typeof WorkflowJobPayload>;
+
 export const JOB_PAYLOADS = {
   "cv.extract.failed": DocumentJobPayload,
   "cv.extract": DocumentJobPayload,
   "cv.parse": DocumentJobPayload,
   "candidate.files.delete": CandidateJobPayload,
+  "ai.workflow.run": WorkflowJobPayload,
 } as const satisfies Record<JobName, z.ZodType>;
 
 export type JobPayload<N extends JobName> = z.infer<(typeof JOB_PAYLOADS)[N]>;
@@ -86,5 +95,13 @@ export const JOB_QUEUE_OPTIONS = {
     retryBackoff: true,
     expireInSeconds: 300,
     retentionSeconds: 30 * DAY,
+  },
+  // Few retries: each one resumes from the last checkpoint, so completed nodes aren't paid twice.
+  "ai.workflow.run": {
+    retryLimit: 2,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 1_800,
+    retentionSeconds: 7 * DAY,
   },
 } as const satisfies Record<JobName, QueueSettings>;

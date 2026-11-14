@@ -136,6 +136,8 @@ interface ToolDefinition<I, O> {
 workflow_runs     id, workspace_id, type, status(queued|running|awaiting_human|succeeded|failed|cancelled),
                   idempotency_key (unique per workspace+type), input_ref jsonb (IDs only),
                   budget_usd, reserved_cost_usd, actual_cost_usd, error_code, created_by,
+                  resume_value jsonb (a person's answer to an interrupt, consumed once by the
+                  worker; kept here under RLS rather than in the job queue; migration 0010),
                   created_at, started_at, finished_at
 llm_usage         id, workspace_id, workflow_run_id?, agent_id, agent_version, prompt_id, prompt_version,
                   prompt_hash, tier, model, input_tokens, cached_input_tokens, output_tokens,
