@@ -24,14 +24,15 @@ Prerequisite: Phase 0 tasks 1–7 (database, auth, permissions, tenant isolation
   - _Requirements: 2.2, 3.1, 3.4, 7.2, 9.1_
   - Status (14 Nov): done. Migrations `0008` (generated; embedding columns moved out by hand) and `0009` (grants, RLS on all 8 tables, `llm_usage` run FK with `ON DELETE SET NULL (workflow_run_id)`, pgvector columns + HNSW index only where the extension exists). The superuser bootstrap creates the extension (ADR-022). `embedding_cache` is per workspace (design.md updated). Repositories: `ai-runs.ts` (runs, limits with `FOR UPDATE` lock, spend, ledger), `graph-checkpoints.ts`, `kb.ts` (documents, chunks, embeddings, cache, vector and full-text search). `ai.int.test.ts` (21 tests) includes a check that every public table with `workspace_id` has RLS and a policy. Results: embedded PG → database 60 passed, 2 vector tests skipped; pg17 with `REQUIRE_VECTOR=1` → 61 passed, 1 skipped (the "pgvector missing" case); `REQUIRE_VECTOR=1` on embedded → fails as intended. Full CI-mode run: web 192, database 61, worker 15, storage 9, realtime 7. Dev DB bootstrapped again: vector 0.8.7, 10 migrations.
 
-- [ ] 4. Gateway
-  - [ ] 4.1 Router, cost calculation, token estimate
-  - [ ] 4.2 Budget guard (`BudgetHandle`) with refusal before the provider call
-  - [ ] 4.3 Retry classification + exponential backoff with jitter + fallback model
-  - [ ] 4.4 Structured output validation + single repair attempt
-  - [ ] 4.5 Ledger writes and tracing spans for every call (success and failure)
+- [x] 4. Gateway
+  - [x] 4.1 Router, cost calculation, token estimate
+  - [x] 4.2 Budget guard (`BudgetHandle`) with refusal before the provider call
+  - [x] 4.3 Retry classification + exponential backoff with jitter + fallback model
+  - [x] 4.4 Structured output validation + single repair attempt
+  - [x] 4.5 Ledger writes and tracing spans for every call (success and failure)
   - Verify: unit tests per piece; an integration test checks ledger rows and RLS
   - _Requirements: 1.3–1.5, 2.1, 2.4, 3.1–3.2, 10.1_
+  - Status (14 Nov): done. `AiGateway` has `structured`, `step` (tool calls for the executor), `stream` and `embed`. Costs are integer micro-dollars. Budgets reserve the worst-case estimate before the call and settle to the actual cost; child handles (agents) draw on the run's handle. Each attempt has a timeout, primary attempts retry with full-jitter backoff, then the fallback runs once; cancellation is checked before every attempt. Every attempt writes a ledger row (failed ones at 0 cost; an abandoned stream at its reserved cost, `STREAM_ABANDONED`). Spans carry only allow-listed attributes. `CallContext` holds a `WorkspaceContext` rather than a `Scope` (design.md updated), so no transaction stays open during a call. Tests: 34 new unit tests, including the fast-check budget property (500 runs; a deliberate bug in the parent check was caught and shrunk to a one-step counterexample, then reverted) and `gateway.int.test.ts` (real ledger rows, RLS). `pnpm --filter @ii/ai test` → 64 passed; integration on pg17 → 1 passed.
 
 - [ ] 5. Registries
   - [ ] 5.1 Prompt registry: file loader, front-matter variables, strict rendering, content hash

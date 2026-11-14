@@ -1,0 +1,620 @@
+import type { WorkspaceContext } from "@ii/database";
+import { z, type ZodType } from "zod";
+import type { Tier } from "../config/models";
+import type { ModelPrice } from "../config/prices";
+import { AiError, isAiError } from "../errors";
+import { inSpan, type AiSpan } from "../observability/tracing";
+import {
+  EMBEDDING_DIMENSIONS,
+  ProviderError,
+  type LlmProvider,
+  type Message,
+  type ProviderRequest,
+  type ProviderResponse,
+  type ToolCall,
+  type ToolSpec,
+  type Usage,
+} from "../providers/types";
+import type { BudgetHandle, Reservation } from "./budget";
+import { costMicros, estimateCostMicros, estimateInputTokens, microsToUsd } from "./cost";
+import type { LedgerEntry, UsageLedger } from "./ledger";
+import { DEFAULT_BACKOFF, backoffMs, isRetryable, sleep, type BackoffOptions } from "./retry";
+import type { ModelRouter, Route } from "./router";
+import { parseStructured, repairInstruction } from "./structured";
+
+/**
+ * The AI gateway (spec 02 Req 1–3, design.md "Gateway call sequence"). Every model call in the
+ * product goes through here: resolve tier → estimate and reserve budget → span → call with
+ * timeout, retry, backoff and fallback → validate (one repair) → ledger row → settle budget.
+ */
+
+export type CallContext = {
+  /** Workspace and acting user. The ledger writes in its own short transaction (no Scope held). */
+  workspace: WorkspaceContext;
+  workflowRunId: string | null;
+  agent: { id: string; version: number };
+  prompt: { id: string; version: number; hash: string } | null;
+  budget: BudgetHandle;
+  /** Cancellation (Req 7.5): checked before every attempt and passed to the provider. */
+  signal: AbortSignal;
+  /** Per-attempt timeout (Req 1.5). Default 60 s. */
+  timeoutMs?: number;
+  /** Attempts on the primary model, including the first (Req 1.4). Default 3. */
+  retry?: { maxAttempts: number };
+};
+
+export type ChatTier = Exclude<Tier, "embedding">;
+
+export type StructuredRequest<T> = {
+  tier: ChatTier;
+  instructions: string;
+  messages: Message[];
+  schema: ZodType<T>;
+  schemaName?: string;
+  maxOutputTokens: number;
+  tools?: ToolSpec[];
+};
+
+export type StepResult<T> =
+  { type: "output"; value: T } | { type: "tool_calls"; calls: ToolCall[] };
+
+export type StreamRequest = {
+  tier: ChatTier;
+  instructions: string;
+  messages: Message[];
+  maxOutputTokens: number;
+};
+
+type Deps = {
+  provider: LlmProvider;
+  router: ModelRouter;
+  ledger: UsageLedger;
+  backoff?: BackoffOptions;
+  random?: () => number;
+  now?: () => number;
+};
+
+type Target = { model: string; price: ModelPrice; fallback: boolean };
+type Counter = { n: number };
+
+const EMBED_BATCH = 128;
+const DEFAULT_TIMEOUT_MS = 60_000;
+const DEFAULT_MAX_ATTEMPTS = 3;
+
+export class AiGateway {
+  private readonly backoff: BackoffOptions;
+  private readonly random: () => number;
+  private readonly now: () => number;
+
+  constructor(private readonly deps: Deps) {
+    this.backoff = deps.backoff ?? DEFAULT_BACKOFF;
+    this.random = deps.random ?? Math.random;
+    this.now = deps.now ?? (() => performance.now());
+  }
+
+  /** Structured output validated against `schema` (Req 1.3). Throws `AI_OUTPUT_INVALID` after one repair. */
+  async structured<T>(ctx: CallContext, req: Omit<StructuredRequest<T>, "tools">): Promise<T> {
+    const res = await this.step(ctx, req);
+    if (res.type !== "output")
+      throw new AiError("AI_OUTPUT_INVALID", "The model returned no output.");
+    return res.value;
+  }
+
+  /**
+   * One model turn for the agent executor: either validated output, or the tool calls the model
+   * asked for (only when `tools` were offered). The caller validates tool arguments (Req 6.3).
+   */
+  async step<T>(ctx: CallContext, req: StructuredRequest<T>): Promise<StepResult<T>> {
+    const route = this.deps.router.resolve(req.tier);
+    const schemaName = req.schemaName ?? "output";
+    const base: Omit<ProviderRequest, "model"> = {
+      instructions: req.instructions,
+      messages: req.messages,
+      maxOutputTokens: req.maxOutputTokens,
+      output: { name: schemaName, schema: req.schema },
+      ...(req.tools?.length ? { tools: req.tools } : {}),
+    };
+    const counter: Counter = { n: 0 };
+    const schemaJson = safeSchemaJson(req.schema);
+
+    const first = await this.complete(ctx, route, base, counter, schemaJson, false);
+    if (req.tools?.length && first.toolCalls.length)
+      return { type: "tool_calls", calls: first.toolCalls };
+    const parsed =
+      first.finish === "content_filter" ? null : parseStructured(first.text, req.schema);
+    if (parsed?.ok) return { type: "output", value: parsed.value };
+
+    // One constrained repair (design.md step 5): no tools, the invalid answer, the error summary.
+    const summary = parsed
+      ? parsed.summary
+      : "The response was withheld by the provider's content filter.";
+    const repair: Omit<ProviderRequest, "model"> = {
+      instructions: req.instructions,
+      messages: [
+        ...req.messages,
+        { role: "assistant", content: first.text },
+        { role: "user", content: repairInstruction(summary) },
+      ],
+      maxOutputTokens: req.maxOutputTokens,
+      output: { name: schemaName, schema: req.schema },
+    };
+    const second = await this.complete(ctx, route, repair, counter, schemaJson, true);
+    const reparsed =
+      second.finish === "content_filter" ? null : parseStructured(second.text, req.schema);
+    if (reparsed?.ok) return { type: "output", value: reparsed.value };
+    throw new AiError(
+      "AI_OUTPUT_INVALID",
+      "The model's output did not match the required schema.",
+      {
+        agentId: ctx.agent.id,
+        attempts: counter.n,
+      },
+    );
+  }
+
+  /** Streaming text for UI-facing calls (Req 1.6). Retries and fallback apply until the first delta. */
+  async *stream(ctx: CallContext, req: StreamRequest): AsyncGenerator<string, void, undefined> {
+    const route = this.deps.router.resolve(req.tier);
+    const base: Omit<ProviderRequest, "model"> = {
+      instructions: req.instructions,
+      messages: req.messages,
+      maxOutputTokens: req.maxOutputTokens,
+    };
+    const counter: Counter = { n: 0 };
+    const plan = this.plan(route, ctx);
+    let lastErr: unknown;
+    for (let i = 0; i < plan.length; i++) {
+      const target = plan[i]!;
+      const started = { yes: false };
+      try {
+        yield* this.streamOnce(ctx, route.tier, target, base, counter, started);
+        return;
+      } catch (err) {
+        if (started.yes || !isRetryable(err)) throw finalError(err);
+        lastErr = err;
+        await this.pause(ctx, plan, i);
+      }
+    }
+    throw finalError(lastErr);
+  }
+
+  /** Embeddings at the fixed dimension, in batches, each batch a ledger row (Req 9.2, 9.6). */
+  async embed(ctx: CallContext, texts: string[]): Promise<number[][]> {
+    const route = this.deps.router.resolve("embedding");
+    const out: number[][] = [];
+    const counter: Counter = { n: 0 };
+    for (let i = 0; i < texts.length; i += EMBED_BATCH) {
+      const batch = texts.slice(i, i + EMBED_BATCH);
+      const vectors = await this.withPlan(ctx, route, (target) =>
+        this.embedOnce(ctx, target, batch, counter),
+      );
+      out.push(...vectors);
+    }
+    return out;
+  }
+
+  /* -------------------------------------------------------------------------------- internals */
+
+  /** Primary × maxAttempts, then the fallback once (Req 1.5). */
+  private plan(route: Route, ctx: CallContext): Target[] {
+    const attempts = Math.max(1, ctx.retry?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS);
+    const plan: Target[] = Array.from({ length: attempts }, () => ({
+      model: route.model,
+      price: route.price,
+      fallback: false,
+    }));
+    if (route.fallback)
+      plan.push({ model: route.fallback.model, price: route.fallback.price, fallback: true });
+    return plan;
+  }
+
+  /** Backoff between primary attempts; none before the fallback. Cancellation ends the wait. */
+  private async pause(ctx: CallContext, plan: Target[], i: number): Promise<void> {
+    const next = plan[i + 1];
+    if (!next || next.fallback) return;
+    try {
+      await sleep(backoffMs(i + 1, this.backoff, this.random), ctx.signal);
+    } catch {
+      throw cancelled();
+    }
+  }
+
+  private async withPlan<R>(
+    ctx: CallContext,
+    route: Route,
+    run: (t: Target) => Promise<R>,
+  ): Promise<R> {
+    const plan = this.plan(route, ctx);
+    let lastErr: unknown;
+    for (let i = 0; i < plan.length; i++) {
+      try {
+        return await run(plan[i]!);
+      } catch (err) {
+        if (!isRetryable(err)) throw finalError(err);
+        lastErr = err;
+        await this.pause(ctx, plan, i);
+      }
+    }
+    throw finalError(lastErr);
+  }
+
+  private complete(
+    ctx: CallContext,
+    route: Route,
+    base: Omit<ProviderRequest, "model">,
+    counter: Counter,
+    schemaJson: string,
+    repair: boolean,
+  ): Promise<ProviderResponse> {
+    return this.withPlan(ctx, route, (target) =>
+      this.completeOnce(ctx, route.tier, target, base, counter, schemaJson, repair),
+    );
+  }
+
+  /** Reserve before the call, then settle to the actual cost (Req 2.4). */
+  private reserve(
+    ctx: CallContext,
+    inputTokens: number,
+    maxOutputTokens: number,
+    price: ModelPrice,
+  ): Reservation {
+    if (ctx.signal.aborted) throw cancelled();
+    return ctx.budget.reserve({
+      costMicros: estimateCostMicros(inputTokens, maxOutputTokens, price),
+      inputTokens,
+      outputTokens: maxOutputTokens,
+    });
+  }
+
+  private async completeOnce(
+    ctx: CallContext,
+    tier: Tier,
+    target: Target,
+    base: Omit<ProviderRequest, "model">,
+    counter: Counter,
+    schemaJson: string,
+    repair: boolean,
+  ): Promise<ProviderResponse> {
+    const estIn = estimateInputTokens({ ...base, schemaJson });
+    const reservation = this.reserve(ctx, estIn, base.maxOutputTokens, target.price);
+    const attempt = ++counter.n;
+    return inSpan("llm.call", this.spanAttrs(ctx, tier, target, attempt, repair), async (span) => {
+      const { signal, timedOut } = this.attemptSignal(ctx);
+      const t0 = this.now();
+      let res: ProviderResponse;
+      try {
+        res = await this.deps.provider.complete({ ...base, model: target.model }, signal);
+      } catch (err) {
+        throw await this.fail(
+          ctx,
+          tier,
+          target,
+          attempt,
+          reservation,
+          err,
+          timedOut(),
+          this.now() - t0,
+          span,
+        );
+      }
+      await this.settle(
+        ctx,
+        tier,
+        target,
+        attempt,
+        reservation,
+        res.usage,
+        this.now() - t0,
+        span,
+        null,
+      );
+      return res;
+    });
+  }
+
+  private async *streamOnce(
+    ctx: CallContext,
+    tier: Tier,
+    target: Target,
+    base: Omit<ProviderRequest, "model">,
+    counter: Counter,
+    started: { yes: boolean },
+  ): AsyncGenerator<string, void, undefined> {
+    const estIn = estimateInputTokens(base);
+    const reservation = this.reserve(ctx, estIn, base.maxOutputTokens, target.price);
+    const attempt = ++counter.n;
+    const { signal, timedOut, abort } = this.attemptSignal(ctx);
+    const t0 = this.now();
+    const attrs = this.spanAttrs(ctx, tier, target, attempt, false);
+    let state: "open" | "done" | "failed" = "open";
+    try {
+      for await (const ev of this.deps.provider.stream({ ...base, model: target.model }, signal)) {
+        if (ev.type === "text") {
+          started.yes = true;
+          yield ev.delta;
+        } else {
+          state = "done";
+          await inSpan("llm.stream", attrs, (s) =>
+            this.settle(
+              ctx,
+              tier,
+              target,
+              attempt,
+              reservation,
+              ev.usage,
+              this.now() - t0,
+              s,
+              null,
+            ),
+          );
+        }
+      }
+      if (state !== "done") throw new ProviderError("other");
+    } catch (err) {
+      if (state === "done") throw err;
+      state = "failed";
+      throw await inSpan("llm.stream", attrs, (s) =>
+        this.fail(ctx, tier, target, attempt, reservation, err, timedOut(), this.now() - t0, s),
+      );
+    } finally {
+      if (state === "open") {
+        // The consumer stopped reading early: stop the provider and count the whole reservation
+        // as spent, since tokens may have been billed and their number is unknown.
+        abort();
+        const usage: Usage = {
+          inputTokens: estIn,
+          cachedInputTokens: 0,
+          cacheWriteTokens: 0,
+          outputTokens: base.maxOutputTokens,
+        };
+        await this.settle(
+          ctx,
+          tier,
+          target,
+          attempt,
+          reservation,
+          usage,
+          this.now() - t0,
+          { set: () => {} },
+          "STREAM_ABANDONED",
+        );
+      }
+    }
+  }
+
+  private async embedOnce(
+    ctx: CallContext,
+    target: Target,
+    batch: string[],
+    counter: Counter,
+  ): Promise<number[][]> {
+    const estIn = batch.reduce((n, t) => n + Math.ceil(t.length / 3), 0);
+    const reservation = this.reserve(ctx, estIn, 0, target.price);
+    const attempt = ++counter.n;
+    return inSpan(
+      "llm.embed",
+      {
+        ...this.spanAttrs(ctx, "embedding", target, attempt, false),
+        "ai.batch_size": batch.length,
+      },
+      async (span) => {
+        const { signal, timedOut } = this.attemptSignal(ctx);
+        const t0 = this.now();
+        let res: { vectors: number[][]; usage: Usage };
+        try {
+          res = await this.deps.provider.embed(
+            { model: target.model, input: batch, dimensions: EMBEDDING_DIMENSIONS },
+            signal,
+          );
+        } catch (err) {
+          throw await this.fail(
+            ctx,
+            "embedding",
+            target,
+            attempt,
+            reservation,
+            err,
+            timedOut(),
+            this.now() - t0,
+            span,
+          );
+        }
+        // Billed even if the shape is wrong; recorded, then refused (not retried).
+        await this.settle(
+          ctx,
+          "embedding",
+          target,
+          attempt,
+          reservation,
+          res.usage,
+          this.now() - t0,
+          span,
+          null,
+        );
+        if (
+          res.vectors.length !== batch.length ||
+          res.vectors.some((v) => v.length !== EMBEDDING_DIMENSIONS)
+        ) {
+          throw new AiError("AI_OUTPUT_INVALID", "The embedding response had the wrong shape.");
+        }
+        return res.vectors;
+      },
+    );
+  }
+
+  /** The run's signal plus this attempt's timeout. */
+  private attemptSignal(ctx: CallContext) {
+    const local = new AbortController();
+    const timeout = AbortSignal.timeout(ctx.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    const signal = AbortSignal.any([ctx.signal, timeout, local.signal]);
+    return {
+      signal,
+      timedOut: () => timeout.aborted && !ctx.signal.aborted,
+      abort: () => local.abort(),
+    };
+  }
+
+  private async settle(
+    ctx: CallContext,
+    tier: Tier,
+    target: Target,
+    attempt: number,
+    reservation: Reservation,
+    usage: Usage,
+    latencyMs: number,
+    span: AiSpan,
+    errorCode: string | null,
+  ): Promise<void> {
+    const cost = costMicros(usage, target.price);
+    reservation.settle({
+      costMicros: cost,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+    });
+    span.set({
+      "ai.input_tokens": usage.inputTokens,
+      "ai.cached_input_tokens": usage.cachedInputTokens,
+      "ai.output_tokens": usage.outputTokens,
+      "ai.cost_micros": cost,
+      "ai.latency_ms": Math.round(latencyMs),
+      "ai.status": errorCode ? "error" : "ok",
+    });
+    await this.deps.ledger.record(
+      ctx.workspace,
+      this.entry(ctx, tier, target, attempt, usage, cost, latencyMs, errorCode),
+    );
+  }
+
+  /** Record a failed attempt (no tokens billed for provider errors) and classify the error. */
+  private async fail(
+    ctx: CallContext,
+    tier: Tier,
+    target: Target,
+    attempt: number,
+    reservation: Reservation,
+    err: unknown,
+    timedOut: boolean,
+    latencyMs: number,
+    span: AiSpan,
+  ): Promise<unknown> {
+    reservation.release();
+    if (isAiError(err)) return err;
+    const providerErr =
+      err instanceof ProviderError
+        ? err.kind === "aborted" && timedOut
+          ? new ProviderError("timeout", undefined, err.errorClass)
+          : err
+        : new ProviderError("other");
+    const runCancelled = ctx.signal.aborted;
+    const code = runCancelled ? "RUN_CANCELLED" : `provider_${providerErr.kind}`;
+    span.set({
+      "ai.status": "error",
+      "ai.error_code": code,
+      "ai.latency_ms": Math.round(latencyMs),
+    });
+    const zero: Usage = {
+      inputTokens: 0,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
+      outputTokens: 0,
+    };
+    await this.deps.ledger
+      .record(ctx.workspace, this.entry(ctx, tier, target, attempt, zero, 0, latencyMs, code))
+      .catch(() => {
+        // The original error matters more than a failed error row; the budget was released anyway.
+      });
+    return runCancelled ? cancelled() : providerErr;
+  }
+
+  private entry(
+    ctx: CallContext,
+    tier: Tier,
+    target: Target,
+    attempt: number,
+    usage: Usage,
+    cost: number,
+    latencyMs: number,
+    errorCode: string | null,
+  ): LedgerEntry {
+    return {
+      workflowRunId: ctx.workflowRunId,
+      agentId: ctx.agent.id,
+      agentVersion: ctx.agent.version,
+      promptId: ctx.prompt?.id ?? null,
+      promptVersion: ctx.prompt?.version ?? null,
+      promptHash: ctx.prompt?.hash ?? null,
+      tier,
+      model: target.model,
+      inputTokens: usage.inputTokens,
+      cachedInputTokens: usage.cachedInputTokens,
+      cacheWriteTokens: usage.cacheWriteTokens,
+      outputTokens: usage.outputTokens,
+      costUsd: microsToUsd(cost),
+      latencyMs: Math.max(0, Math.round(latencyMs)),
+      status: errorCode ? "error" : "ok",
+      errorCode,
+      attempt,
+    };
+  }
+
+  private spanAttrs(
+    ctx: CallContext,
+    tier: Tier,
+    target: Target,
+    attempt: number,
+    repair: boolean,
+  ) {
+    return {
+      "ai.workspace_id": ctx.workspace.workspaceId,
+      "ai.workflow_run_id": ctx.workflowRunId ?? undefined,
+      "ai.agent_id": ctx.agent.id,
+      "ai.agent_version": ctx.agent.version,
+      "ai.prompt_id": ctx.prompt?.id,
+      "ai.prompt_version": ctx.prompt?.version,
+      "ai.tier": tier,
+      "ai.model": target.model,
+      "ai.attempt": attempt,
+      "ai.fallback": target.fallback,
+      "ai.repair": repair,
+    };
+  }
+}
+
+function cancelled(): AiError {
+  return new AiError("RUN_CANCELLED", "The run was cancelled.");
+}
+
+/** Provider errors become typed AI errors; anything else (e.g. a ledger write) passes through. */
+function finalError(err: unknown): unknown {
+  return err instanceof ProviderError ? toAiError(err) : err;
+}
+
+/** Map what's left after retries to a typed, safe error. */
+export function toAiError(err: unknown): AiError {
+  if (isAiError(err)) return err;
+  if (err instanceof ProviderError) {
+    if (err.kind === "timeout")
+      return new AiError("AI_TIMEOUT", "The AI provider timed out.", { kind: err.kind });
+    if (err.kind === "aborted") return cancelled();
+    return new AiError(
+      "AI_PROVIDER_UNAVAILABLE",
+      "The AI provider could not complete the request.",
+      {
+        kind: err.kind,
+        ...(err.status ? { status: err.status } : {}),
+      },
+    );
+  }
+  return new AiError("AI_PROVIDER_UNAVAILABLE", "The AI provider could not complete the request.", {
+    kind: "other",
+  });
+}
+
+/** The schema's JSON size counts toward the input estimate (the provider sends it). */
+function safeSchemaJson(schema: ZodType): string {
+  try {
+    return JSON.stringify(z.toJSONSchema(schema));
+  } catch {
+    return "";
+  }
+}

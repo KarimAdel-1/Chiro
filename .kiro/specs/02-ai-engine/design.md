@@ -53,7 +53,9 @@ interface LlmProvider {
 }
 
 interface CallContext {
-  scope: Scope; // from @ii/database: workspace + acting user
+  // Workspace + acting user (WorkspaceContext, not a Scope): the ledger writes each row in its
+  // own short withWorkspace() transaction, so no transaction stays open during a model call.
+  workspace: WorkspaceContext;
   workflowRunId: string | null;
   agent: { id: string; version: number };
   prompt: { id: string; version: number; hash: string };
