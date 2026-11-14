@@ -10,6 +10,7 @@
     "lint": "eslint e2e playwright.config.ts"
   },
   "devDependencies": {
+    "@ii/shared": "workspace:*",
     "@playwright/test": "1.65.0",
     "@types/node": "^26.6.6"
   }

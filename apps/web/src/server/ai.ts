@@ -7,6 +7,7 @@ import {
   WorkflowRunner,
 } from "@ii/ai/start";
 import { errors } from "@ii/shared";
+import { aiConfigured } from "@ii/validation";
 import { getDb } from "./db";
 import { getEnv } from "./env";
 import { enqueue } from "./jobs";
@@ -19,9 +20,9 @@ import { enqueue } from "./jobs";
 
 const globalForAi = globalThis as typeof globalThis & { __iiStarter?: WorkflowRunner };
 
-/** AI features are on when the deployment has an OpenAI key (the worker uses the same env). */
+/** AI features are on when the deployment has an OpenAI key and AI_DISABLED isn't set (the worker uses the same rule). */
 export function aiEnabled(): boolean {
-  return Boolean(getEnv().OPENAI_API_KEY);
+  return aiConfigured(getEnv());
 }
 
 export function getWorkflowStarter(): WorkflowRunner {

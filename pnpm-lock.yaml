@@ -513,6 +513,9 @@ importers:
 
   tests:
     devDependencies:
+      '@ii/shared':
+        specifier: workspace:*
+        version: link:../packages/shared
       '@playwright/test':
         specifier: 1.65.0
         version: 1.65.0

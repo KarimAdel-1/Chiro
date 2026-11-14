@@ -1,5 +1,5 @@
 import { loadModelConfig, ModelConfigError, OpenAiProvider, startTracing } from "@ii/ai";
-import { EnvError } from "@ii/validation";
+import { aiConfigured, EnvError } from "@ii/validation";
 import { getWorkerEnv } from "./env";
 import { createLogger } from "./logger";
 import { startWorker } from "./worker";
@@ -17,7 +17,7 @@ const logger = createLogger({ level: env.LOG_LEVEL, nodeEnv: env.NODE_ENV });
 
 // AI is optional: with a key, the model config must be complete and priced, or startup fails.
 let ai: Parameters<typeof startWorker>[0]["ai"];
-if (env.OPENAI_API_KEY) {
+if (aiConfigured(env) && env.OPENAI_API_KEY) {
   try {
     ai = {
       provider: new OpenAiProvider({ apiKey: env.OPENAI_API_KEY }),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EnvError, loadEnv, webEnv, workerEnv } from "./env";
+import { aiConfigured, EnvError, loadEnv, webEnv, workerEnv } from "./env";
 
 const SECRET_LOOKING = "postgres://user:SuperSecretPassw0rd@db.example.com:5432/app";
 const STORAGE = {
@@ -16,6 +16,17 @@ describe("loadEnv", () => {
     expect(env.WORKER_HEALTH_PORT).toBe(4100);
     expect(env.NODE_ENV).toBe("test");
     expect(env.LOG_LEVEL).toBe("info");
+  });
+
+  it("turns AI on only with a key and without AI_DISABLED=1", () => {
+    const base = { DATABASE_URL: SECRET_LOOKING, ...STORAGE };
+    expect(aiConfigured(loadEnv(workerEnv, base))).toBe(false);
+    expect(aiConfigured(loadEnv(workerEnv, { ...base, OPENAI_API_KEY: "" }))).toBe(false);
+    expect(aiConfigured(loadEnv(workerEnv, { ...base, OPENAI_API_KEY: "k" }))).toBe(true);
+    expect(
+      aiConfigured(loadEnv(workerEnv, { ...base, OPENAI_API_KEY: "k", AI_DISABLED: "1" })),
+    ).toBe(false);
+    expect(() => loadEnv(workerEnv, { ...base, AI_DISABLED: "yes" })).toThrow(/AI_DISABLED/);
   });
 
   it("requires storage settings for the worker (CV extraction)", () => {

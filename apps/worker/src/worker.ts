@@ -116,7 +116,7 @@ export async function startWorker(options: {
     });
   } else {
     // No AI configured: `cv.parse` and workflow jobs wait in their queues (see JOB_QUEUE_OPTIONS).
-    logger.warn("AI is not configured (OPENAI_API_KEY): AI jobs will wait");
+    logger.warn("AI is off (no OPENAI_API_KEY, or AI_DISABLED=1): AI jobs will wait");
   }
 
   const ping = async () => {

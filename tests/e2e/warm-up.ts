@@ -91,6 +91,44 @@ export default async function warmUp(): Promise<void> {
   ]) {
     await call(p, { cookie });
   }
+  // Roles and candidates journey (spec 04 task 13): a throwaway role and candidate, so the
+  // detail pages compile; the mutation routes compile on any request, so empty bodies will do.
+  const api = `/api/v1/workspaces/${workspace.id}`;
+  const roleRes = await call(`${api}/roles`, {
+    method: "POST",
+    cookie,
+    body: JSON.stringify({ title: "Warm-up role" }),
+  });
+  const candRes = await call(`${api}/candidates`, {
+    method: "POST",
+    cookie,
+    body: JSON.stringify({ fullName: "Warm Up Candidate" }),
+  });
+  const roleId = roleRes.ok ? ((await roleRes.json()) as { role: { id: string } }).role.id : null;
+  const candId = candRes.ok
+    ? ((await candRes.json()) as { candidate: { id: string } }).candidate.id
+    : null;
+  const none = "00000000-0000-4000-8000-000000000000";
+  for (const p of [
+    `${ws}/roles`,
+    `${ws}/candidates`,
+    ...(roleId ? [`${ws}/roles/${roleId}`, `${ws}/roles/${roleId}?tab=rubric`] : []),
+    ...(candId ? [`${ws}/candidates/${candId}`] : []),
+  ]) {
+    await call(p, { cookie });
+  }
+  for (const p of [
+    `${api}/roles/${roleId ?? none}/requirements`,
+    `${api}/roles/${roleId ?? none}/rubric/versions`,
+    `${api}/roles/${roleId ?? none}/rubric/versions/${none}`,
+    `${api}/roles/${roleId ?? none}/rubric/versions/${none}/publish`,
+    `${api}/candidates/${candId ?? none}/documents`,
+    `${api}/candidates/${candId ?? none}/timeline`,
+    `${api}/applications/${none}/stage`,
+  ]) {
+    await call(p, { method: "POST", cookie, body: "{}" });
+  }
+
   await call(`/api/v1/workspaces/${workspace.id}/invitations`, {
     method: "POST",
     cookie,

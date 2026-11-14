@@ -1,8 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * E2E tests. Expects the web app running on BASE_URL (default http://localhost:3000) with a
- * migrated database and EMAIL_PROVIDER=outbox. CI starts it; locally run `pnpm dev`.
+ * E2E tests. Expects the web app on BASE_URL (default http://localhost:3000) and the worker,
+ * with a migrated database, object storage with its bucket, EMAIL_PROVIDER=outbox and AI off.
+ * CI starts them; locally run `pnpm dev:e2e` (web + worker, AI_DISABLED=1).
  * PW_CHANNEL=msedge uses the installed Edge instead of Playwright's Chromium (handy on Windows).
  *
  * `./e2e/warm-up.ts` compiles every route the specs use first (signed in), so these timeouts

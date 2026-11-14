@@ -53,7 +53,14 @@ export const aiEnv = z.object({
  */
 export const aiOptionalEnv = z.object({
   OPENAI_API_KEY: z.string().optional(),
+  /** "1" turns AI off even with a key (E2E runs: tests never call paid providers). */
+  AI_DISABLED: z.literal("1").optional(),
 });
+
+/** Whether AI features run in this process: a key is set and AI isn't switched off. */
+export function aiConfigured(env: { OPENAI_API_KEY?: string; AI_DISABLED?: "1" }): boolean {
+  return Boolean(env.OPENAI_API_KEY) && env.AI_DISABLED !== "1";
+}
 
 /** Observability (ADR-010). All optional: when unset, exporters are disabled. */
 export const observabilityEnv = z.object({
