@@ -28,3 +28,4 @@ export * from "./rag/chunk";
 export * from "./rag/rrf";
 export * from "./rag/ingest";
 export * from "./rag/retrieve";
+export * from "./observability/setup";

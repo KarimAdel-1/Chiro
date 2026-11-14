@@ -278,3 +278,12 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **Property:** for random text built from words, spaces, blank lines, headings, form feeds and arbitrary Unicode, with random window and overlap sizes (500 runs), every chunk is an exact, ordered, non-empty slice within the size limit, and every non-space character is in some chunk.
 - **What went wrong:** two of my own test expectations were wrong; the code was fine. The fixed chunking example used a window large enough that the second chunk began in the first section, so its "Scoring" heading assertion couldn't hold. A smaller window tests what was meant. The cache test also expected one embedding call too many.
 - **Verification:** `pnpm --filter @ii/ai test` → 168 passed; integration on pg17 → 15 passed; on embedded PostgreSQL → 12 passed, 3 vector tests skipped (ADR-022); typecheck and lint clean.
+
+### 2026-11-14 · Spec 02 task 10: tracing and the AI Ops aggregates
+
+- **Asked:** continue spec 02.
+- **Kiro features:** spec-driven execution (task 10 ticked); web search for Langfuse's OTLP endpoint (cited in ADR-023); the installed OpenTelemetry `.d.ts` files read before writing code; the licence gate after each dependency.
+- **What came out:** `startTracing` (OTLP/HTTP to self-hosted Langfuse or any collector, enabled only by env), a test that runs an agent through an in-memory exporter, and `aggregateUsage` / `workflowRunSummary` for the AI Ops data API.
+- **Decision (ADR-023):** traces carry metadata only, Langfuse included. Content in traces would be another copy of CV and transcript text outside the deletion cascade. The span attribute allow-list is a TypeScript type, so adding a content attribute fails to compile.
+- **What went wrong:** OpenTelemetry JS reorganised its packages. The latest `sdk-trace-base` peers on an older `@opentelemetry/api` than ours, and the exporter now uses `@opentelemetry/sdk-trace` 3.x, whose span processors take `{ exporter }` rather than an exporter. Typecheck caught that. A "no upper bound" date sentinel (`8.64e15` ms) was outside PostgreSQL's timestamp range; the bound is now optional in the SQL. My span test expected attempt numbers to continue across model turns; they restart per turn, which is what the ledger records too.
+- **Verification:** `pnpm --filter @ii/ai test` → 170 passed; `src/ai.int.test.ts` on pg17 → 21 passed + 1 skipped; licence check → 158 production packages pass.

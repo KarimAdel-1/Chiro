@@ -203,7 +203,7 @@ vector columns:   only created where pgvector is installed (ADR-022); REQUIRE_VE
 ## Observability
 
 - `tracing.ts` creates OpenTelemetry spans: `workflow.run` → `graph.node` → `agent.run` → `tool.call` / `llm.call`. The run ID and workspace ID are attributes; content is never a span attribute.
-- Langfuse exporter (when `LANGFUSE_*` is set) receives inputs/outputs for `llm.call` spans. It's self-hosted only, so content stays on our infrastructure.
+- Langfuse (when `LANGFUSE_*` is set) receives the same metadata-only spans over OTLP/HTTP. Changed on 14 Nov from "inputs/outputs for `llm.call` spans": no content is exported (ADR-023).
 - pino logger with a redaction list shared with the API.
 
 ## Error codes

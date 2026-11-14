@@ -181,3 +181,15 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 **Why not the alternatives:** requiring Docker for every local integration run would drop the no-Docker setup that spec 01 chose. Storing vectors as `real[]` without an index would test a different query path from production.
 **Consequence:** a database migrated before pgvector was installed has no embedding columns. Run `pnpm db:bootstrap` (it installs the extension) before migrating a new server. The dev database was bootstrapped again for this reason on 14 Nov.
 **Also decided here:** `embedding_cache` is per workspace with RLS rather than shared, as the first design had it. Embeddings are derived from tenant text, so they follow the workspace's isolation and deletion.
+
+## ADR-023 — Traces carry metadata only; Langfuse over OTLP · Accepted
+
+**Date:** 14 November 2026.
+**Context:** ADR-010 chose self-hosted Langfuse + OpenTelemetry, and the spec 02 design allowed prompt and response content on `llm.call` spans when Langfuse is configured.
+**Decision:**
+
+- Spans carry only an allow-list of attributes (IDs, tiers, models, token counts, cost, latency, status, error codes, safety counts). The list is a TypeScript type, so other attributes don't compile, and a test checks that no content reaches any exported span. **No prompt or response content is exported**, Langfuse included.
+- Langfuse receives spans over plain OTLP/HTTP at `<LANGFUSE_BASE_URL>/api/public/otel/v1/traces` with Basic auth from the project keys ([Langfuse OpenTelemetry docs](https://langfuse.com/integrations/native/opentelemetry)). We don't add the Langfuse SDK; the same exporter works for any OTLP collector (`OTEL_EXPORTER_OTLP_ENDPOINT`). With neither set, nothing is registered.
+- Packages: `@opentelemetry/sdk-trace` 3.1.1 (it replaces `sdk-trace-base`, whose latest release peers on an older `@opentelemetry/api`), `exporter-trace-otlp-http` 0.301.2, `resources` 3.1.1, `context-async-hooks` 3.1.1; all Apache-2.0, all passed the licence gate.
+
+**Why:** content in traces would be one more place where CV and transcript text is stored, with its own retention and deletion problem (candidate deletion must cascade, spec §10). Debugging needs IDs, which lead back to the content in the database under RLS. Revisit only with a retention-aware content sink.

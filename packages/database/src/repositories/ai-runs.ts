@@ -297,3 +297,93 @@ export async function ledgerSince(scope: Scope, since: Date): Promise<LlmUsageRo
     .where(and(eq(llmUsage.workspaceId, scope.ctx.workspaceId), gte(llmUsage.createdAt, since)))
     .orderBy(llmUsage.createdAt);
 }
+
+/* ---------------------------------------------------------------------------- aggregates */
+
+/** Dimensions for the AI Ops data API (Req 3.5, 10.4). */
+export const USAGE_GROUPS = ["day", "tier", "agent", "model", "workflow_type"] as const;
+export type UsageGroup = (typeof USAGE_GROUPS)[number];
+
+export type UsageAggregate = {
+  key: string;
+  calls: number;
+  errors: number;
+  inputTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+};
+
+// Fixed SQL per dimension: the group expression is never built from input.
+const GROUP_SQL: Record<UsageGroup, string> = {
+  day: `to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
+  tier: `u.tier`,
+  agent: `u.agent_id`,
+  model: `u.model`,
+  workflow_type: `coalesce(r.type, '(no workflow)')`,
+};
+
+/** Spend and usage in this workspace, grouped by one dimension, for [since, until). */
+export async function aggregateUsage(
+  scope: Scope,
+  opts: { groupBy: UsageGroup; since: Date; until?: Date },
+): Promise<UsageAggregate[]> {
+  if (!USAGE_GROUPS.includes(opts.groupBy)) throw new TypeError("unknown usage group");
+  const key = sql.raw(GROUP_SQL[opts.groupBy]);
+  const until = opts.until ? sql`AND u.created_at < ${opts.until.toISOString()}` : sql``;
+  const res = await scope.tx.execute<{
+    key: string;
+    calls: number;
+    errors: number;
+    input_tokens: string;
+    cached_input_tokens: string;
+    output_tokens: string;
+    cost_usd: number;
+  }>(sql`
+    SELECT ${key} AS key,
+           count(*)::int AS calls,
+           count(*) FILTER (WHERE u.status = 'error')::int AS errors,
+           coalesce(sum(u.input_tokens), 0)::bigint AS input_tokens,
+           coalesce(sum(u.cached_input_tokens), 0)::bigint AS cached_input_tokens,
+           coalesce(sum(u.output_tokens), 0)::bigint AS output_tokens,
+           coalesce(sum(u.cost_usd), 0)::float8 AS cost_usd
+    FROM ${llmUsage} u
+    LEFT JOIN ${workflowRuns} r ON r.workspace_id = u.workspace_id AND r.id = u.workflow_run_id
+    WHERE u.workspace_id = ${scope.ctx.workspaceId}
+      AND u.created_at >= ${opts.since.toISOString()} ${until}
+    GROUP BY 1
+    ORDER BY ${opts.groupBy === "day" ? sql`1 ASC` : sql`cost_usd DESC, 1 ASC`}`);
+  return res.rows.map((r) => ({
+    key: r.key,
+    calls: r.calls,
+    errors: r.errors,
+    inputTokens: Number(r.input_tokens),
+    cachedInputTokens: Number(r.cached_input_tokens),
+    outputTokens: Number(r.output_tokens),
+    costUsd: Number(r.cost_usd),
+  }));
+}
+
+/** Workflow runs started in [since, now) by type and status, with their actual cost. */
+export async function workflowRunSummary(
+  scope: Scope,
+  since: Date,
+): Promise<{ type: string; status: WorkflowRunStatus; runs: number; costUsd: number }[]> {
+  const res = await scope.tx.execute<{
+    type: string;
+    status: WorkflowRunStatus;
+    runs: number;
+    cost_usd: number;
+  }>(sql`
+    SELECT type, status, count(*)::int AS runs, coalesce(sum(actual_cost_usd), 0)::float8 AS cost_usd
+    FROM ${workflowRuns}
+    WHERE workspace_id = ${scope.ctx.workspaceId} AND created_at >= ${since.toISOString()}
+    GROUP BY type, status
+    ORDER BY type, status`);
+  return res.rows.map((r) => ({
+    type: r.type,
+    status: r.status,
+    runs: r.runs,
+    costUsd: Number(r.cost_usd),
+  }));
+}

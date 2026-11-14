@@ -74,11 +74,12 @@ Prerequisite: Phase 0 tasks 1–7 (database, auth, permissions, tenant isolation
   - _Requirements: 9.1–9.6_
   - Status (14 Nov): done. `chunkText`: windows of up to 3,200 characters (≈ 800 tokens) with 15% overlap, units split at paragraphs and headings, long paragraphs cut at sentence then word boundaries. Every chunk is an exact slice with `{charStart, charEnd, heading?, page?}` (pages from form feeds). fast-check property: chunks are exact slices, ordered, non-empty, within size, and cover every non-space character (500 runs). `ingestDocument` (chunk → replace chunks → embed only cache misses, outside any transaction → cache + embeddings → `ready`, or `failed` with a code). `retrieveChunks`: vector top-k + `websearch_to_tsquery` top-k, RRF (k = 60), filters inside both queries. Integration on pg17: 3 tests (cache reuse, retrieval with heading, isolation, filters, deletion purges the cache, foreign document refused); they skip on embedded PostgreSQL (ADR-022). The ingestion **function** is done; the worker job that calls it is wired with the first feature that uploads knowledge documents. `pnpm --filter @ii/ai test` → 168 passed; integration → 15 passed.
 
-- [ ] 10. Observability
-  - [ ] 10.1 OpenTelemetry tracing helpers; Langfuse exporter enabled only by env; no-op otherwise
-  - [ ] 10.2 Aggregate usage queries for the AI Ops data API (cost by day/tier/agent/workflow/workspace)
+- [x] 10. Observability
+  - [x] 10.1 OpenTelemetry tracing helpers; Langfuse exporter enabled only by env; no-op otherwise
+  - [x] 10.2 Aggregate usage queries for the AI Ops data API (cost by day/tier/agent/workflow/workspace)
   - Verify: a test asserts that spans carry no content attributes; aggregate queries tested on seeded ledger rows
   - _Requirements: 3.5, 10.1–10.4_
+  - Status (14 Nov): done. `startTracing` registers an OTLP/HTTP exporter for Langfuse (`/api/public/otel`, Basic auth) or any OTLP collector, plus an AsyncLocalStorage context manager; it's a no-op without env. Spans are metadata only (ADR-023: no content goes to Langfuse either, a narrowing of the design). `tracing.test.ts` runs an agent with a retried call and a tool through an in-memory exporter: all spans are children of `agent.run` in one trace, and none of three planted secrets (CV, model output, tool result) appears in any span. `aggregateUsage` (day / tier / agent / model / workflow type, per workspace, optional range) and `workflowRunSummary`, tested on seeded ledger rows across two days and workspaces. Apps call `startTracing` once they depend on `@ii/ai` (the worker's AI consumer).
 
 - [ ] 11. Evaluation harness
   - [ ] 11.1 `evals/` dataset format, runner, deterministic metrics, optional judge, baseline comparison report

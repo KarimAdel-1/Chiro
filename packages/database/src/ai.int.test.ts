@@ -4,6 +4,9 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { createDatabase, type Database } from "./client";
 import { withWorkspace, type Scope } from "./context";
 import {
+  aggregateUsage,
+  workflowRunSummary,
+  type UsageGroup,
   countActiveWorkflowRuns,
   deleteWorkflowRun,
   finishWorkflowRun,
@@ -429,6 +432,101 @@ describe("workflow runs, limits and ledger", () => {
       );
       expect(kept.rows[0]?.n).toBeGreaterThanOrEqual(1);
     });
+  });
+});
+
+describe("usage aggregates (Req 3.5, 10.4)", () => {
+  it("groups seeded ledger rows by day, tier, agent, model and workflow type, per workspace", async () => {
+    const ws = await makeWorkspace(`ai-agg${Date.now()}`);
+    const day1 = new Date("2026-11-10T10:00:00Z");
+    const day2 = new Date("2026-11-11T23:30:00Z");
+    await inWs(ws, async (s) => {
+      const run = await insertWorkflowRun(s, {
+        type: "prep.plan",
+        idempotencyKey: "a",
+        inputRef: {},
+        budgetUsd: 1,
+        reservedCostUsd: 0,
+      });
+      const row = (over: Partial<LlmUsageInput>, createdAt: Date) =>
+        s.tx.insert(llmUsage).values({ workspaceId: ws.workspaceId, ...usage(over), createdAt });
+      await row(
+        {
+          workflowRunId: run.id,
+          tier: "balanced",
+          agentId: "prep.planner",
+          model: "m-bal",
+          costUsd: 0.01,
+          inputTokens: 1_000,
+          cachedInputTokens: 200,
+          outputTokens: 100,
+        },
+        day1,
+      );
+      await row(
+        {
+          workflowRunId: run.id,
+          tier: "small",
+          agentId: "safety.classifier",
+          model: "m-small",
+          costUsd: 0.001,
+          inputTokens: 50,
+          outputTokens: 10,
+        },
+        day1,
+      );
+      await row(
+        {
+          tier: "small",
+          agentId: "safety.classifier",
+          model: "m-small",
+          costUsd: 0.002,
+          status: "error",
+          errorCode: "provider_server",
+          inputTokens: 0,
+          outputTokens: 0,
+        },
+        day2,
+      );
+    });
+    const range = {
+      since: new Date("2026-11-01T00:00:00Z"),
+      until: new Date("2026-12-01T00:00:00Z"),
+    };
+    const by = (groupBy: UsageGroup) => inWs(ws, (s) => aggregateUsage(s, { groupBy, ...range }));
+
+    expect((await by("day")).map((r) => [r.key, r.calls, r.errors])).toEqual([
+      ["2026-11-10", 2, 0],
+      ["2026-11-11", 1, 1],
+    ]);
+    const tiers = await by("tier");
+    expect(tiers.map((r) => r.key)).toEqual(["balanced", "small"]);
+    expect(tiers[0]).toMatchObject({
+      calls: 1,
+      inputTokens: 1_000,
+      cachedInputTokens: 200,
+      outputTokens: 100,
+    });
+    expect(tiers[0]!.costUsd).toBeCloseTo(0.01, 9);
+    expect(tiers[1]!.costUsd).toBeCloseTo(0.003, 9);
+    expect((await by("agent")).map((r) => [r.key, r.calls])).toEqual([
+      ["prep.planner", 1],
+      ["safety.classifier", 2],
+    ]);
+    expect((await by("model")).map((r) => r.key)).toEqual(["m-bal", "m-small"]);
+    expect((await by("workflow_type")).map((r) => [r.key, r.calls])).toEqual([
+      ["prep.plan", 2],
+      ["(no workflow)", 1],
+    ]);
+    // A narrower range and another workspace see less.
+    expect(await inWs(ws, (s) => aggregateUsage(s, { groupBy: "day", since: day2 }))).toHaveLength(
+      1,
+    );
+    expect(
+      await inWs(B, (s) => aggregateUsage(s, { groupBy: "agent", ...range })),
+    ).not.toContainEqual(expect.objectContaining({ key: "prep.planner" }));
+    const runs = await inWs(ws, (s) => workflowRunSummary(s, range.since));
+    expect(runs).toEqual([{ type: "prep.plan", status: "queued", runs: 1, costUsd: 0 }]);
   });
 });
 
