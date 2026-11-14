@@ -318,3 +318,13 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **Asked:** "Take screenshots of specs, hooks and Crew runs as you go and save them in docs/kiro/media/."
 - **What came out:** `tests/e2e/capture-evidence.mjs` renders a spec, hook file, report or terminal output as a page and screenshots it with Playwright (no network, no new dependency). The first five images and an index are in `docs/kiro/media/`.
 - **Kiro Crew:** the desktop app is installed (Crew 0.12.2). It bundles its own CLI, which isn't on PATH; `.tools/kirocrew.cmd` (git-ignored) calls it. `kirocrew doctor` finds the bundled `kiro-cli` but reports **"kiro auth: not signed in"**. Sign-in is a device-code flow the owner has to approve, so parallel runs wait for that. The `introspect` sub-agent confirmed from the kiro.dev docs that `kirocrew run` accepts any markdown file (a spec's `tasks.md` included), runs each in its own git worktree on a `kirocrew/task/<id>` branch, and doesn't merge.
+
+### 2026-11-14 · Three known bugs fixed before spec 04 tasks 11–13
+
+- **Asked:** "if there a bug, fix it before proceeding with spec 04 tasks 11–13".
+- **Kiro features:** the `context-gatherer` sub-agent mapped the code tasks 11–13 touch, and confirmed the profile-version race on the way; the 13 Nov review's open follow-ups were the work list.
+- **Fixed:**
+  - **Profile version race.** `insertProfile` computed `max(version)+1` without a lock. A reviewer's save and the coming `cv.parse` job could collide on the unique `(candidate_id, version)`. It now locks the candidate row first. A test runs 6 concurrent writes; with the lock removed on purpose it failed with exactly that unique violation.
+  - **Archiving a stage during a move into it.** Both paths now lock the stage row. The test holds a move into a stage uncommitted while the stage is being removed: with the lock the removal waits and gets `STAGE_IN_USE`; without it, both succeeded.
+  - **PDF parsing could block the worker.** pdf.js now runs in a worker thread (`pdf-thread.mjs`), terminated after 20 s with the safe code `pdf_timeout`. The test checks that the parent's event loop keeps ticking and that a normal PDF still parses.
+- **Verification:** `pnpm test:integration` (CI mode) → web 193, database 63 + 1 skipped, ai 15, worker 15, storage 9, realtime 7; worker unit 8; typecheck and lint clean.

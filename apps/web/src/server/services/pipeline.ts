@@ -1,6 +1,7 @@
 import "server-only";
 import {
   countApplicationsInStage,
+  getStage,
   insertStage,
   listStages,
   recordAudit,
@@ -49,6 +50,9 @@ export async function replaceStages(scope: Scope, input: ReplaceStagesInput): Pr
   const keptIds = new Set(input.stages.map((s) => s.id).filter(Boolean));
   const removed = current.filter((s) => !keptIds.has(s.id));
   for (const stage of removed) {
+    // Lock first: a concurrent move into this stage either commits before (and is counted) or
+    // waits and then finds the stage archived.
+    await getStage(scope, stage.id, { forUpdate: true });
     if ((await countApplicationsInStage(scope, stage.id)) > 0) throw errors.stageInUse();
   }
 

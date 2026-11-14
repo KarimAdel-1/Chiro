@@ -622,6 +622,15 @@ export async function insertProfile(
     reviewedAt?: Date | null;
   },
 ): Promise<CandidateProfile> {
+  // Serialise version numbering per candidate (a reviewer's save and a parse job can write at
+  // the same time); without the lock both read the same max and one hits the unique constraint.
+  await scope.tx
+    .select({ id: candidates.id })
+    .from(candidates)
+    .where(
+      and(eq(candidates.workspaceId, scope.ctx.workspaceId), eq(candidates.id, input.candidateId)),
+    )
+    .for("update");
   const [last] = await scope.tx
     .select({ v: max(candidateProfiles.version) })
     .from(candidateProfiles)

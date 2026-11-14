@@ -33,11 +33,20 @@ export async function listStages(
     .orderBy(asc(pipelineStages.position), asc(pipelineStages.id));
 }
 
-export async function getStage(scope: Scope, stageId: string): Promise<PipelineStage | null> {
-  const [row] = await scope.tx
+/**
+ * `forUpdate` locks the stage row for the transaction. Stage moves and stage archiving both lock
+ * it, so a stage can't be archived while an application is being moved into it.
+ */
+export async function getStage(
+  scope: Scope,
+  stageId: string,
+  opts: { forUpdate?: boolean } = {},
+): Promise<PipelineStage | null> {
+  const query = scope.tx
     .select()
     .from(pipelineStages)
     .where(and(w(scope), eq(pipelineStages.id, stageId)));
+  const [row] = opts.forUpdate ? await query.for("update") : await query;
   return row ?? null;
 }
 

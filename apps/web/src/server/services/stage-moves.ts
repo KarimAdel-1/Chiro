@@ -26,7 +26,9 @@ export async function moveStage(
   const application = await requireVisibleApplication(scope, role, applicationId, {
     forUpdate: true,
   });
-  const target = await getStage(scope, input.toStageId);
+  // Locked: replaceStages locks a stage before archiving it, so the two serialise (no move into
+  // a stage that is being archived).
+  const target = await getStage(scope, input.toStageId, { forUpdate: true });
   if (!target || target.archivedAt) throw errors.notFound("Stage");
   if (target.id === application.stageId) throw errors.stageUnchanged();
 

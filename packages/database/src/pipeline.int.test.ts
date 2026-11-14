@@ -514,6 +514,31 @@ describe("repositories", () => {
   });
 });
 
+describe("profile versions under concurrency", () => {
+  it("numbers concurrent profile writes for one candidate without a unique violation", async () => {
+    const pool = createDatabase(urls.appUrl, { max: 6 });
+    try {
+      const writes = await Promise.all(
+        Array.from({ length: 6 }, () =>
+          withWorkspace(pool.db, { workspaceId: B.workspaceId, userId: B.ownerId }, (s) =>
+            insertProfile(s, {
+              candidateId: B.candidateId,
+              documentId: null,
+              origin: "reviewed",
+              data: { skills: [] },
+            }),
+          ),
+        ),
+      );
+      const versions = writes.map((w) => w.version).sort((a, b) => a - b);
+      expect(new Set(versions).size).toBe(6);
+      expect(versions.at(-1)! - versions[0]!).toBe(5);
+    } finally {
+      await pool.close();
+    }
+  });
+});
+
 describe("tenant isolation (property-based, Req 14.3)", () => {
   it("each workspace lists exactly its own roles and candidates", async () => {
     let run = 0;

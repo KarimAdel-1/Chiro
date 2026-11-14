@@ -1,6 +1,6 @@
 import { cvKindForMime, matchesMagicBytes } from "@ii/shared";
 import { strFromU8, unzipSync } from "fflate";
-import { extractText } from "unpdf";
+import { Worker } from "node:worker_threads";
 
 /**
  * CV text extraction (spec 04 Req 8.1). Pure: bytes in, normalised text or a safe error code
@@ -16,6 +16,7 @@ export type ExtractionErrorCode =
   | "content_mismatch"
   | "pdf_unreadable"
   | "pdf_encrypted"
+  | "pdf_timeout"
   | "docx_unreadable"
   | "no_text"
   | "text_too_long";
@@ -72,16 +73,36 @@ export function docxXmlToText(xml: string): string {
     .join("\n");
 }
 
-async function pdfText(bytes: Uint8Array): Promise<ExtractionResult> {
-  try {
-    // pdf.js may transfer (detach) the buffer it gets, so it receives a copy.
-    const { text } = await extractText(new Uint8Array(bytes), { mergePages: true });
-    return { ok: true, text };
-  } catch (err) {
-    const name = (err as { name?: string } | null)?.name ?? "";
-    return { ok: false, code: name === "PasswordException" ? "pdf_encrypted" : "pdf_unreadable" };
-  }
+/** A PDF that takes longer than this to parse is refused (`pdf_timeout`). */
+export const PDF_TIME_LIMIT_MS = 20_000;
+
+/**
+ * pdf.js runs in a worker thread with a time limit, so a crafted PDF can't block the event loop
+ * (jobs, health checks) or run forever. The thread gets a copy of the bytes.
+ */
+function pdfText(bytes: Uint8Array, timeLimitMs = PDF_TIME_LIMIT_MS): Promise<ExtractionResult> {
+  return new Promise((resolve) => {
+    const worker = new Worker(new URL("./pdf-thread.mjs", import.meta.url), {
+      workerData: { bytes: new Uint8Array(bytes) },
+      resourceLimits: { maxOldGenerationSizeMb: 512 },
+    });
+    let done = false;
+    const finish = (r: ExtractionResult) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      void worker.terminate();
+      resolve(r);
+    };
+    const timer = setTimeout(() => finish({ ok: false, code: "pdf_timeout" }), timeLimitMs);
+    worker.once("message", (m: ExtractionResult) => finish(m));
+    worker.once("error", () => finish({ ok: false, code: "pdf_unreadable" }));
+    worker.once("exit", () => finish({ ok: false, code: "pdf_unreadable" }));
+  });
 }
+
+/** For tests: parse with a custom time limit. */
+export const pdfTextWithLimit = pdfText;
 
 function docxText(bytes: Uint8Array): ExtractionResult {
   let xml: Uint8Array | undefined;

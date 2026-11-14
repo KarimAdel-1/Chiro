@@ -17,6 +17,7 @@ import * as timelineRoute from "@/app/api/v1/workspaces/[workspaceId]/candidates
 import * as candidatesRoute from "@/app/api/v1/workspaces/[workspaceId]/candidates/route";
 import * as stagesRoute from "@/app/api/v1/workspaces/[workspaceId]/pipeline-stages/route";
 import * as rolesRoute from "@/app/api/v1/workspaces/[workspaceId]/roles/route";
+import { replaceStages } from "@/server/services/pipeline";
 import { moveStage } from "@/server/services/stage-moves";
 import { call, makeWorkspace, type Member, type WorkspaceFixture } from "./helpers";
 
@@ -274,6 +275,63 @@ describe("stage moves (Req 10)", () => {
     });
     const moved = (await audits("application.stage_changed")).filter((e) => e.resourceId === appId);
     expect(moved).toEqual([]);
+  });
+
+  it("a stage can't be archived while an application is being moved into it", async () => {
+    // Add a temporary stage, then remove it while a move into it is still uncommitted.
+    const current = (await call(stagesRoute.GET, { as: W.members.owner, params: ws() })).body
+      .stages as typeof stages;
+    const body = (list: typeof stages) => ({
+      stages: list.map((s) => ({
+        id: s.id,
+        key: s.key,
+        label: s.label,
+        kind: s.kind as "active" | "hired" | "closed",
+      })),
+    });
+    const added = await call(stagesRoute.PUT, {
+      as: W.members.owner,
+      method: "PUT",
+      params: ws(),
+      body: {
+        stages: [
+          ...body(current).stages,
+          { key: "race_check", label: "Race check", kind: "active" },
+        ],
+      },
+    });
+    expect(added.status).toBe(200);
+    const extra = (added.body.stages as typeof stages).find((s) => s.key === "race_check")!;
+    const c = (
+      await addCandidate(W.members.owner, { fullName: "Race Mover", roleId: visibleRoleId })
+    ).body.candidate;
+
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let moved!: () => void;
+    const movedInTx = new Promise<void>((r) => (moved = r));
+    const mover = withWorkspace(
+      app.db,
+      { workspaceId: W.id, userId: W.members.owner.userId },
+      async (s) => {
+        await moveStage(s, "owner", c.applications[0].id, { toStageId: extra.id });
+        moved();
+        await held; // keep the move uncommitted
+      },
+    );
+    await movedInTx;
+    const archiver = withWorkspace(
+      app.db,
+      { workspaceId: W.id, userId: W.members.owner.userId },
+      (s) => replaceStages(s, body(current)),
+    ).then(
+      () => "archived",
+      (e: { code?: string }) => e.code ?? "error",
+    );
+    await new Promise((r) => setTimeout(r, 200)); // the archiver must be waiting on the stage lock
+    release();
+    await mover;
+    expect(await archiver).toBe("STAGE_IN_USE");
   });
 
   it("hiring managers move on their roles only; interviewers can't move", async () => {

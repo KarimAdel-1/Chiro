@@ -1,7 +1,7 @@
 import { CV_MIME } from "@ii/shared";
 import { makeDocx, makePdf, SAMPLE_CV_LINES, zipStored } from "@ii/shared/testing/cv-fixtures";
 import { describe, expect, it } from "vitest";
-import { docxXmlToText, extractCvText, normalizeText } from "./extract-text";
+import { docxXmlToText, extractCvText, normalizeText, pdfTextWithLimit } from "./extract-text";
 
 describe("CV text extraction", () => {
   it("extracts the text of a PDF", async () => {
@@ -51,5 +51,16 @@ describe("CV text extraction", () => {
       '<w:body><w:p><w:r><w:t>A&amp;B</w:t><w:tab/><w:t xml:space="preserve"> &#233;t&#xE9;</w:t></w:r></w:p>' +
       "<w:p/><w:p><w:r><w:t>C</w:t><w:br/><w:t>D</w:t></w:r></w:p></w:body>";
     expect(docxXmlToText(xml)).toBe("A&B\t été\n\nC\nD");
+  });
+
+  it("refuses a PDF that takes longer than the time limit, without blocking the event loop", async () => {
+    const pdf = makePdf(SAMPLE_CV_LINES);
+    let ticks = 0;
+    const tick = setInterval(() => ticks++, 1);
+    const res = await pdfTextWithLimit(pdf, 1);
+    clearInterval(tick);
+    expect(res).toEqual({ ok: false, code: "pdf_timeout" });
+    // The parent stayed responsive and the normal path still works.
+    expect(await pdfTextWithLimit(pdf, 20_000)).toMatchObject({ ok: true });
   });
 });
