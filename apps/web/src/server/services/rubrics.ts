@@ -92,10 +92,9 @@ function toDraftView(run: WorkflowRun): AiDraftView {
 }
 
 async function roleSources(scope: Scope, roleId: string): Promise<RoleSources> {
-  const [role, requirements] = await Promise.all([
-    getRole(scope, roleId),
-    listRequirements(scope, roleId),
-  ]);
+  // One transaction client: queries run one after another (pg@9 rejects overlapping ones).
+  const role = await getRole(scope, roleId);
+  const requirements = await listRequirements(scope, roleId);
   return {
     requirements: new Map(requirements.map((r) => [r.id, r.text])),
     description: role?.description ?? "",
@@ -127,10 +126,8 @@ async function rubricView(scope: Scope, roleId: string): Promise<RubricView> {
       ? toDraftView(run)
       : null;
   if (!latest) return { latest: null, versions: [], aiDraft };
-  const [competencies, sources] = await Promise.all([
-    listCompetencies(scope, [latest.id]),
-    roleSources(scope, roleId),
-  ]);
+  const competencies = await listCompetencies(scope, [latest.id]);
+  const sources = await roleSources(scope, roleId);
   return {
     latest: {
       ...toVersionView(latest),
