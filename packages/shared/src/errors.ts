@@ -19,6 +19,9 @@ export type ErrorCode =
   | "STAGE_UNCHANGED"
   | "STAGE_IN_USE"
   | "DUPLICATE_APPLICATION"
+  | "AI_NOT_CONFIGURED"
+  | "AI_BUDGET_EXCEEDED"
+  | "AI_BUSY"
   | "INTERNAL";
 
 export class DomainError extends Error {
@@ -64,6 +67,21 @@ export const errors = {
     new DomainError("STAGE_IN_USE", "Move the candidates out of this stage before removing it."),
   duplicateApplication: () =>
     new DomainError("DUPLICATE_APPLICATION", "This candidate has already applied to this role."),
+  aiNotConfigured: () =>
+    new DomainError(
+      "AI_NOT_CONFIGURED",
+      "AI drafting isn't available in this workspace. You can still write it by hand.",
+    ),
+  aiBudgetExceeded: () =>
+    new DomainError(
+      "AI_BUDGET_EXCEEDED",
+      "This workspace has reached its AI spend limit for now. You can still write it by hand.",
+    ),
+  aiBusy: () =>
+    new DomainError(
+      "AI_BUSY",
+      "Too many AI tasks are running in this workspace. Try again in a minute.",
+    ),
 };
 
 const HTTP_STATUS: Record<ErrorCode, number> = {
@@ -78,6 +96,9 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   PAYLOAD_TOO_LARGE: 413,
   UNSUPPORTED_MEDIA_TYPE: 415,
   UNSUPPORTED_FILE: 415,
+  AI_NOT_CONFIGURED: 503,
+  AI_BUDGET_EXCEEDED: 429,
+  AI_BUSY: 429,
   RUBRIC_LOCKED: 409,
   STAGE_UNCHANGED: 409,
   STAGE_IN_USE: 409,

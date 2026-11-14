@@ -46,6 +46,11 @@ export type RoleDetailView = RoleCardView & {
   updatedAt: string;
 };
 
+/** Where a competency came from (AI drafts cite these; spec 04 Req 5.3). */
+export type CompetencySourceView =
+  | { kind: "requirement"; requirementId: string; text: string }
+  | { kind: "job_description"; charStart: number; charEnd: number; text: string };
+
 export type CompetencyView = {
   id: string;
   name: string;
@@ -53,6 +58,15 @@ export type CompetencyView = {
   indicators: string[];
   anchors: Record<AnchorLevel, string>;
   defaultWeight: number;
+  sources: CompetencySourceView[];
+};
+
+/** The latest "Draft with AI" run for a role, while it matters (running, or failed recently). */
+export type AiDraftView = {
+  runId: string;
+  status: "queued" | "running" | "awaiting_human" | "succeeded" | "failed" | "cancelled";
+  errorCode: string | null;
+  createdAt: string;
 };
 
 export type RubricVersionView = {
@@ -70,4 +84,5 @@ export type RubricView = {
   /** Latest version with its competencies, or null when the role has no rubric yet. */
   latest: (RubricVersionView & { competencies: CompetencyView[] }) | null;
   versions: RubricVersionView[];
+  aiDraft: AiDraftView | null;
 };

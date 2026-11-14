@@ -34,3 +34,8 @@ export * from "./rag/rrf";
 export * from "./rag/ingest";
 export * from "./rag/retrieve";
 export * from "./observability/setup";
+export * from "./safety/locate";
+export * from "./workflows/specs";
+export * from "./workflows/rubric-draft";
+export * from "./workflows/cv-parse";
+export * from "./workflows/runtime";

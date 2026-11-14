@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import * as stagesRoute from "@/app/api/v1/workspaces/[workspaceId]/pipeline-stages/route";
 import * as requirementsRoute from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/requirements/route";
 import * as roleRoute from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/route";
+import * as draftAiRoute from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/draft-with-ai/route";
 import * as rubricRoute from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/route";
 import * as publishRoute from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/versions/[versionId]/publish/route";
 import * as versionRoute from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/versions/[versionId]/route";
@@ -256,7 +257,7 @@ describe("rubric versions", () => {
     const as = W.members.recruiter;
 
     const empty = await call(rubricRoute.GET, { as, params });
-    expect(empty.body.rubric).toEqual({ latest: null, versions: [] });
+    expect(empty.body.rubric).toEqual({ latest: null, versions: [], aiDraft: null });
 
     const v1 = (await call(versionsRoute.POST, { as, method: "POST", params })).body.rubric.latest;
     expect(v1).toMatchObject({ version: 1, status: "draft", origin: "manual", competencies: [] });
@@ -479,5 +480,26 @@ describe("pipeline stages", () => {
       },
     });
     expect(rekey.status).toBe(400);
+  });
+});
+
+describe("Draft with AI without AI configured", () => {
+  it("refuses with a clear message and starts nothing (Req 5.5)", async () => {
+    const roleId = (
+      await createRoleAs("recruiter", {
+        title: "No AI here",
+        description: "Some text",
+        status: "open",
+      })
+    ).body.role.id;
+    const res = await call(draftAiRoute.POST, {
+      as: W.members.recruiter,
+      method: "POST",
+      params: { ...ws(), roleId },
+      body: { requestId: "00000000-0000-4000-8000-000000000001" },
+    });
+    expect(res.status).toBe(503);
+    expect(res.body.error).toMatchObject({ code: "AI_NOT_CONFIGURED" });
+    expect(res.body.error.message).toMatch(/by hand/);
   });
 });

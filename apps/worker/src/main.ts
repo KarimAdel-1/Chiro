@@ -1,3 +1,4 @@
+import { loadModelConfig, ModelConfigError, OpenAiProvider, startTracing } from "@ii/ai";
 import { EnvError } from "@ii/validation";
 import { getWorkerEnv } from "./env";
 import { createLogger } from "./logger";
@@ -13,7 +14,24 @@ try {
 }
 
 const logger = createLogger({ level: env.LOG_LEVEL, nodeEnv: env.NODE_ENV });
+
+// AI is optional: with a key, the model config must be complete and priced, or startup fails.
+let ai: Parameters<typeof startWorker>[0]["ai"];
+if (env.OPENAI_API_KEY) {
+  try {
+    ai = {
+      provider: new OpenAiProvider({ apiKey: env.OPENAI_API_KEY }),
+      models: loadModelConfig(process.env),
+    };
+  } catch (e) {
+    console.error(e instanceof ModelConfigError ? e.message : "Invalid AI model configuration.");
+    process.exit(1);
+  }
+}
+const tracing = startTracing({ serviceName: "kivra-worker", env });
+
 const worker = await startWorker({
+  ai,
   databaseUrl: env.DATABASE_URL,
   storage: {
     endpoint: env.OBJECT_STORAGE_ENDPOINT,
@@ -28,6 +46,7 @@ const worker = await startWorker({
 
 const shutdown = async () => {
   await worker.stop();
+  await tracing.shutdown();
   process.exit(0);
 };
 process.on("SIGINT", shutdown);

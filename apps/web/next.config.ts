@@ -28,7 +28,14 @@ const config: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: fileURLToPath(new URL("../../", import.meta.url)),
   // Workspace packages ship TypeScript source.
-  transpilePackages: ["@ii/database", "@ii/shared", "@ii/storage", "@ii/validation", "geist"],
+  transpilePackages: [
+    "@ii/ai",
+    "@ii/database",
+    "@ii/shared",
+    "@ii/storage",
+    "@ii/validation",
+    "geist",
+  ],
   serverExternalPackages: ["pg", "pino", "pg-boss"],
   // Serve images as-is. The only next/image use is the small logo PNG, and image optimization
   // needs sharp, which we don't install (LGPL libvips binaries; ADR-021, pnpm-workspace.yaml).

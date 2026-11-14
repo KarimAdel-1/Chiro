@@ -56,6 +56,14 @@ export type DocumentView = {
   status: "uploaded" | "extracting" | "extracted" | "extraction_failed";
   errorCode: string | null;
   createdAt: string;
+  /**
+   * AI parsing of an extracted CV (spec 04 Req 8.4): null before extraction. "waiting": the job
+   * hasn't started (or AI is off); "refused": the workspace's AI limit (code says which).
+   */
+  analysis: {
+    state: "waiting" | "running" | "done" | "failed" | "refused";
+    code: string | null;
+  } | null;
 };
 
 export type ProfileView = {
@@ -65,6 +73,8 @@ export type ProfileView = {
   reviewed: { by: string; at: string } | null;
   data: CandidateProfileData;
   createdAt: string;
+  /** Display names for the reviewer and for people who added facts ("Added by …", Req 8.8). */
+  people: Record<string, string>;
 };
 
 export type CandidateDetailView = {

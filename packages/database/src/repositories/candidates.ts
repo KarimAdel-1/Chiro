@@ -653,6 +653,54 @@ export async function insertProfile(
   return row;
 }
 
+/**
+ * Checksum cache for CV parsing (Req 8.7): the newest AI profile parsed from another document in
+ * this workspace with the same file checksum and the same extracted text (so its spans fit).
+ */
+export async function findAiProfileForChecksum(
+  scope: Scope,
+  input: { sha256: string; extractedText: string; excludeDocumentId: string },
+): Promise<CandidateProfile | null> {
+  const [row] = await scope.tx
+    .select({ profile: candidateProfiles })
+    .from(candidateProfiles)
+    .innerJoin(
+      candidateDocuments,
+      and(
+        eq(candidateDocuments.workspaceId, candidateProfiles.workspaceId),
+        eq(candidateDocuments.id, candidateProfiles.documentId),
+      ),
+    )
+    .where(
+      and(
+        pw(scope),
+        eq(candidateProfiles.origin, "ai"),
+        eq(candidateDocuments.sha256, input.sha256),
+        eq(candidateDocuments.extractedText, input.extractedText),
+        sql`${candidateDocuments.id} <> ${input.excludeDocumentId}`,
+      ),
+    )
+    .orderBy(desc(candidateProfiles.createdAt))
+    .limit(1);
+  return row?.profile ?? null;
+}
+
+/** Whether this document already produced an AI profile (the parse job is then a no-op). */
+export async function hasAiProfileForDocument(scope: Scope, documentId: string): Promise<boolean> {
+  const [row] = await scope.tx
+    .select({ id: candidateProfiles.id })
+    .from(candidateProfiles)
+    .where(
+      and(
+        pw(scope),
+        eq(candidateProfiles.documentId, documentId),
+        eq(candidateProfiles.origin, "ai"),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
 /** Applications created in [from, to) on visible roles (Candidates screen "Applying ratio"). */
 export async function countApplicationsCreated(
   scope: Scope,

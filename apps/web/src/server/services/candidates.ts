@@ -12,6 +12,10 @@ import {
   listApplicationsForCandidate,
   listCandidateRows,
   listDocuments,
+  listMembers,
+  hasAiProfileForDocument,
+  latestWorkflowRunFor,
+  deleteWorkflowRunsForInput,
   recordAudit,
   updateCandidate,
   type Candidate,
@@ -142,16 +146,20 @@ export async function getCandidateDetail(
       createdAt: a.createdAt.toISOString(),
     }),
   );
-  const documents = (await listDocuments(scope, candidateId)).map((d): DocumentView => ({
-    id: d.id,
-    kind: d.kind,
-    mime: d.mime,
-    sizeBytes: d.sizeBytes,
-    originalName: d.originalName,
-    status: d.status,
-    errorCode: d.errorCode,
-    createdAt: d.createdAt.toISOString(),
-  }));
+  const documents: DocumentView[] = [];
+  for (const d of await listDocuments(scope, candidateId)) {
+    documents.push({
+      id: d.id,
+      kind: d.kind,
+      mime: d.mime,
+      sizeBytes: d.sizeBytes,
+      originalName: d.originalName,
+      status: d.status,
+      errorCode: d.status === "extraction_failed" ? d.errorCode : null,
+      createdAt: d.createdAt.toISOString(),
+      analysis: d.status === "extracted" ? await analysisOf(scope, d.id, d.errorCode) : null,
+    });
+  }
 
   let profile: ProfileView | null = null;
   const latest = await latestProfile(scope, candidateId);
@@ -169,6 +177,7 @@ export async function getCandidateDetail(
             : null,
         data: parsed.data,
         createdAt: latest.createdAt.toISOString(),
+        people: await peopleFor(scope, [latest.reviewedBy, ...addedBy(parsed.data)]),
       };
     }
   }
@@ -188,6 +197,47 @@ export async function getCandidateDetail(
     documents,
     profile,
   };
+}
+
+/** Where AI parsing of an extracted CV stands (Req 8.4). */
+async function analysisOf(
+  scope: Scope,
+  documentId: string,
+  errorCode: string | null,
+): Promise<NonNullable<DocumentView["analysis"]>> {
+  if (await hasAiProfileForDocument(scope, documentId)) return { state: "done", code: null };
+  const run = await latestWorkflowRunFor(scope, "cv.parse", "documentId", documentId);
+  if (run?.status === "queued" || run?.status === "running")
+    return { state: "running", code: null };
+  if (run?.status === "failed") return { state: "failed", code: run.errorCode };
+  if (run?.status === "succeeded") return { state: "done", code: null };
+  if (errorCode === "ai_budget_exceeded" || errorCode === "ai_busy")
+    return { state: "refused", code: errorCode };
+  return { state: "waiting", code: null };
+}
+
+/** User IDs of every "added by a person" fact. */
+export function addedBy(data: CandidateProfileData): string[] {
+  const ids: string[] = [];
+  const visit = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(visit);
+    if (!v || typeof v !== "object") return;
+    const o = v as { source?: { kind?: string; by?: string } };
+    if (o.source?.kind === "added" && o.source.by) ids.push(o.source.by);
+    Object.values(v).forEach(visit);
+  };
+  visit(data);
+  return ids;
+}
+
+/** Display names of these users (members of the workspace; others are "Former member"). */
+async function peopleFor(scope: Scope, ids: (string | null)[]): Promise<Record<string, string>> {
+  const wanted = new Set(ids.filter((id): id is string => Boolean(id)));
+  if (wanted.size === 0) return {};
+  const names = new Map(
+    (await listMembers(scope)).map((m) => [m.userId, m.displayName ?? m.email]),
+  );
+  return Object.fromEntries([...wanted].map((id) => [id, names.get(id) ?? "Former member"]));
 }
 
 /** Add a candidate, optionally applying them to a role in the same transaction (Req 6.2). */
@@ -246,6 +296,10 @@ export async function removeCandidate(
 ): Promise<void> {
   await requireVisibleCandidate(scope, role, candidateId);
   const documents = (await documentKeysForCandidate(scope, candidateId)).length;
+  // Parse runs aren't linked by FK, and their checkpoints can hold CV text: delete them too
+  // (deletion cascade, spec.md §8). Ledger rows stay, with the run link cleared.
+  const documentIds = (await listDocuments(scope, candidateId)).map((d) => d.id);
+  await deleteWorkflowRunsForInput(scope, "documentId", documentIds);
   if (!(await deleteCandidate(scope, candidateId))) throw errors.notFound("Candidate");
   await recordAudit(scope, {
     action: "candidate.deleted",

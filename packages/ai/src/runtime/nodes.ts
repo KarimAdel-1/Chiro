@@ -5,6 +5,19 @@ import { isAiError } from "../errors";
  * Helpers for graph nodes (spec 02 Req 7.7–7.8, design.md "Workflow runner").
  */
 
+/**
+ * A node's own failure with a safe, specific code (e.g. `RUBRIC_DRAFT_EXISTS`), recorded as the
+ * run's `error_code` so the screen can say what happened. Not degraded by `withDegraded`.
+ */
+export class WorkflowError extends Error {
+  constructor(readonly code: string) {
+    if (!/^[A-Z][A-Z0-9_]{2,40}$/.test(code))
+      throw new TypeError("workflow error codes are UPPER_SNAKE");
+    super(code);
+    this.name = "WorkflowError";
+  }
+}
+
 /** Limits how many fan-out branches do their work at once (`maxConcurrency`). */
 export class ConcurrencyLimiter {
   private active = 0;
@@ -29,7 +42,7 @@ export class ConcurrencyLimiter {
 
 /** Errors that must fail the run rather than degrade: invalid output, budget, cancellation, interrupts. */
 function mustPropagate(err: unknown): boolean {
-  if (isGraphInterrupt(err)) return true;
+  if (isGraphInterrupt(err) || err instanceof WorkflowError) return true;
   return (
     isAiError(err) && ["AI_OUTPUT_INVALID", "BUDGET_EXCEEDED", "RUN_CANCELLED"].includes(err.code)
   );

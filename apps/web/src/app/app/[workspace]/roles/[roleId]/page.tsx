@@ -13,6 +13,7 @@ import { cx } from "@/components/ui";
 import { STATUS_LABEL } from "@/lib/views/roles";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getRoleDetail, listHiringManagerOptions } from "@/server/services/roles";
+import { aiEnabled } from "@/server/ai";
 import { getRubric } from "@/server/services/rubrics";
 
 type Params = Promise<{ workspace: string; roleId: string }>;
@@ -192,6 +193,7 @@ export default async function RolePage({
           roleId={role.id}
           rubric={rubric}
           editable={manage}
+          aiEnabled={aiEnabled()}
         />
       )}
     </div>

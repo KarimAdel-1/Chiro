@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ApplicationsPanel, NoteForm } from "@/components/app/candidate-actions";
 import { CvPanel } from "@/components/app/cv-panel";
+import { ProfileReview } from "@/components/app/profile-review";
 import { Panel, PanelHeader, Pill, RoundButton, ScoreChip, Tag } from "@/components/app/kit";
 import { PermissionDenied } from "@/components/app/permission-denied";
 import { StageStepper } from "@/components/app/stage-stepper";
@@ -14,6 +15,7 @@ import { Icon } from "@/components/icons";
 import { Avatar } from "@/components/marketing/animated/kit";
 import { periodLabel } from "@/lib/views/profile";
 import { NOT_SCORED } from "@/lib/views/score";
+import { aiEnabled } from "@/server/ai";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getCandidateDetail } from "@/server/services/candidates";
 import { listStagesView } from "@/server/services/pipeline";
@@ -43,6 +45,7 @@ const load = cache(async (slug: string, candidateId: string) => {
         )[0] ?? null;
       return {
         denied: false as const,
+        userId: user.id,
         workspace,
         candidate,
         primary,
@@ -64,9 +67,19 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 /** A profile fact with where it came from: the CV quote, or who added it (Req 8.9). */
-function Fact({ fact, className }: { fact: ProfileFact; className?: string }) {
+function Fact({
+  fact,
+  people = {},
+  className,
+}: {
+  fact: ProfileFact;
+  people?: Record<string, string>;
+  className?: string;
+}) {
   const source =
-    fact.source.kind === "cv" ? `From the CV: “${fact.source.quote}”` : "Added by a person";
+    fact.source.kind === "cv"
+      ? `From the CV: “${fact.source.quote}”`
+      : `Added by ${people[fact.source.by] ?? "a person"}`;
   return (
     <span title={source} className={className}>
       {fact.text}
@@ -78,11 +91,12 @@ export default async function CandidatePage({ params }: { params: Params }) {
   const { workspace: slug, candidateId } = await params;
   const data = await load(slug, candidateId);
   if (data.denied) return <PermissionDenied what="candidates" />;
-  const { candidate: c, primary, role, stages, events, workspace } = data;
+  const { candidate: c, primary, role, stages, events, workspace, userId } = data;
   const base = `/app/${slug}`;
   const profile = c.profile;
   const facts = profile?.data;
   const aiUnreviewed = profile?.origin === "ai" && !profile.reviewed;
+  const people = profile?.people ?? {};
   const canManage = can(workspace.role, "candidates.manage");
   const canMove = can(workspace.role, "pipeline.move");
 
@@ -135,7 +149,8 @@ export default async function CandidatePage({ params }: { params: Params }) {
             <p className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted">
               {facts?.headline ? (
                 <span className="flex items-center gap-1.5">
-                  <Icon name="roles" className="h-4 w-4" /> <Fact fact={facts.headline} />
+                  <Icon name="roles" className="h-4 w-4" />{" "}
+                  <Fact fact={facts.headline} people={people} />
                 </span>
               ) : null}
               {c.location ? (
@@ -199,16 +214,36 @@ export default async function CandidatePage({ params }: { params: Params }) {
             <PanelHeader
               title="About"
               action={
-                aiUnreviewed ? (
-                  <Pill tone="violet" dot={false}>
-                    AI-generated, not reviewed
-                  </Pill>
-                ) : undefined
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {aiUnreviewed ? (
+                    <Pill tone="violet" dot={false}>
+                      AI-generated, not reviewed
+                    </Pill>
+                  ) : null}
+                  {canManage && profile ? (
+                    <ProfileReview
+                      key={profile.id}
+                      workspaceId={workspace.workspaceId}
+                      candidateId={c.id}
+                      profile={profile.data}
+                      version={profile.version}
+                      people={people}
+                      currentUserId={userId}
+                      reviewed={Boolean(profile.reviewed)}
+                    />
+                  ) : null}
+                </div>
               }
             />
+            {profile?.reviewed ? (
+              <p className="mt-2 text-[12px] text-subtle">
+                Reviewed by {people[profile.reviewed.by] ?? "a member"} on{" "}
+                {dateFmt.format(new Date(profile.reviewed.at))}
+              </p>
+            ) : null}
             {facts?.summary ? (
               <p className="mt-3 text-[13.5px] leading-relaxed text-muted">
-                <Fact fact={facts.summary} />
+                <Fact fact={facts.summary} people={people} />
               </p>
             ) : (
               <p className="mt-3 text-[13px] text-subtle">
@@ -230,10 +265,10 @@ export default async function CandidatePage({ params }: { params: Params }) {
                     </span>
                     <div className="min-w-0">
                       <p className="text-[14px] font-medium">
-                        <Fact fact={e.company} />
+                        <Fact fact={e.company} people={people} />
                       </p>
                       <p className="text-[13px] text-muted">
-                        <Fact fact={e.title} />
+                        <Fact fact={e.title} people={people} />
                       </p>
                       {periodLabel(e.start, e.end) ? (
                         <p className="mt-0.5 text-[12px] text-subtle">
@@ -244,7 +279,7 @@ export default async function CandidatePage({ params }: { params: Params }) {
                         {e.points.map((p) => (
                           <li key={p.id} className="flex gap-2">
                             <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-subtle" />
-                            <Fact fact={p} />
+                            <Fact fact={p} people={people} />
                           </li>
                         ))}
                       </ul>
@@ -261,7 +296,7 @@ export default async function CandidatePage({ params }: { params: Params }) {
               <div className="mt-4 flex flex-wrap gap-2">
                 {facts.skills.map((s) => (
                   <Tag key={s.id} className="px-3 py-1.5 text-[12.5px]">
-                    <Fact fact={s} />
+                    <Fact fact={s} people={people} />
                   </Tag>
                 ))}
               </div>
@@ -273,6 +308,7 @@ export default async function CandidatePage({ params }: { params: Params }) {
             candidateId={c.id}
             documents={c.documents}
             canUpload={canManage}
+            aiEnabled={aiEnabled()}
           />
         </div>
 

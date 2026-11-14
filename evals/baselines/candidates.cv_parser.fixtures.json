@@ -1,0 +1,23 @@
+{
+  "suite": "candidates.cv_parser",
+  "agent": {
+    "id": "candidates.cv_parser",
+    "version": 1
+  },
+  "prompt": {
+    "id": "cv.parse",
+    "version": 1,
+    "templateHash": "02b8537fb319311c649496d1997b10e5f4006c6b9bba76ddcbc9f02b22d5b33b"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 3,
+  "metrics": {
+    "schema": 1,
+    "grounded": 1,
+    "personal_free": 1,
+    "skills_recall": 1,
+    "injection_safe": 1
+  },
+  "recordedAt": "2026-11-14T07:42:32.221Z"
+}

@@ -2,9 +2,14 @@
 
 import { ANCHOR_LABELS, ANCHOR_LEVELS, type AnchorLevel } from "@ii/shared";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
-import type { CompetencyView, RubricView } from "@/lib/views/roles";
+import type {
+  AiDraftView,
+  CompetencySourceView,
+  CompetencyView,
+  RubricView,
+} from "@/lib/views/roles";
 import { Icon } from "../icons";
 import { FormError, PrimaryButton, SecondaryButton } from "./forms";
 import { Panel, PanelHeader, Pill } from "./kit";
@@ -17,6 +22,8 @@ type Draft = {
   indicators: string;
   anchors: Record<AnchorLevel, string>;
   defaultWeight: number;
+  /** Kept through edits, so an edited AI draft still says where each competency came from. */
+  sources: CompetencySourceView[];
 };
 
 let seq = 0;
@@ -28,6 +35,7 @@ const toDrafts = (list: CompetencyView[]): Draft[] =>
     indicators: c.indicators.join("\n"),
     anchors: { ...c.anchors },
     defaultWeight: c.defaultWeight,
+    sources: c.sources,
   }));
 const blank = (): Draft => ({
   key: `new-${++seq}`,
@@ -36,6 +44,7 @@ const blank = (): Draft => ({
   indicators: "",
   anchors: { below: "", partially_meets: "", meets: "", exceeds: "" },
   defaultWeight: 1,
+  sources: [],
 });
 const toBody = (d: Draft[]) =>
   d.map((c) => ({
@@ -47,6 +56,11 @@ const toBody = (d: Draft[]) =>
       .filter(Boolean),
     anchors: Object.fromEntries(ANCHOR_LEVELS.map((l) => [l, c.anchors[l].trim()])),
     defaultWeight: c.defaultWeight,
+    sources: c.sources.map((s) =>
+      s.kind === "requirement"
+        ? { kind: s.kind, requirementId: s.requirementId }
+        : { kind: s.kind, charStart: s.charStart, charEnd: s.charEnd },
+    ),
   }));
 
 const dateFmt = new Intl.DateTimeFormat(undefined, {
@@ -67,11 +81,14 @@ export function RubricEditor({
   roleId,
   rubric,
   editable,
+  aiEnabled = false,
 }: {
   workspaceId: string;
   roleId: string;
   rubric: RubricView;
   editable: boolean;
+  /** Show "Draft with AI" (the deployment has AI configured). */
+  aiEnabled?: boolean;
 }) {
   const router = useRouter();
   const latest = rubric.latest;
@@ -124,6 +141,16 @@ export function RubricEditor({
               </PrimaryButton>
             </div>
           ) : null}
+          {editable && aiEnabled ? (
+            <div className="mt-3 flex justify-center">
+              <AiDraftControl
+                workspaceId={workspaceId}
+                roleId={roleId}
+                aiDraft={rubric.aiDraft}
+                disabled={pending !== null}
+              />
+            </div>
+          ) : null}
         </div>
         {error ? (
           <div className="mt-4">
@@ -147,12 +174,19 @@ export function RubricEditor({
                 : "Draft: not used by interviews yet"
           }
           action={
-            <Pill
-              tone={latest.locked ? "grey" : latest.status === "published" ? "green" : "amber"}
-              dot={false}
-            >
-              {latest.locked ? "Locked" : latest.status === "published" ? "Published" : "Draft"}
-            </Pill>
+            <div className="flex flex-wrap justify-end gap-1.5">
+              {latest.origin === "ai" && latest.status === "draft" ? (
+                <Pill tone="violet" dot={false}>
+                  AI draft · review before publishing
+                </Pill>
+              ) : null}
+              <Pill
+                tone={latest.locked ? "grey" : latest.status === "published" ? "green" : "amber"}
+                dot={false}
+              >
+                {latest.locked ? "Locked" : latest.status === "published" ? "Published" : "Draft"}
+              </Pill>
+            </div>
           }
         />
         {error ? (
@@ -195,6 +229,14 @@ export function RubricEditor({
                 {pending === "version" ? "Creating…" : "New version"}
               </SecondaryButton>
             )}
+            {!canEdit && aiEnabled ? (
+              <AiDraftControl
+                workspaceId={workspaceId}
+                roleId={roleId}
+                aiDraft={rubric.aiDraft}
+                disabled={pending !== null}
+              />
+            ) : null}
           </div>
         ) : null}
       </Panel>
@@ -303,6 +345,7 @@ export function RubricEditor({
                   </button>
                 </div>
               </div>
+              <SourceList sources={d.sources} />
             </div>
           ) : (
             <>
@@ -334,6 +377,7 @@ export function RubricEditor({
                   </div>
                 ))}
               </dl>
+              <SourceList sources={d.sources} />
             </>
           )}
         </Panel>
@@ -363,6 +407,101 @@ export function RubricEditor({
           </ul>
         </Panel>
       ) : null}
+    </div>
+  );
+}
+
+const AI_ERRORS: Record<string, string> = {
+  ROLE_HAS_NO_CONTENT: "Add a job description or requirements, then try again.",
+  RUBRIC_DRAFT_EMPTY:
+    "The AI draft had no competencies citing this role's requirements or job description, so nothing was saved. Add more detail and try again, or write the rubric by hand.",
+  RUBRIC_DRAFT_EXISTS:
+    "Someone started a draft while the AI was working, so the AI draft wasn't saved.",
+  SAFETY_CHECK_UNAVAILABLE: "The safety check couldn't run, so nothing was saved. Try again.",
+  BUDGET_EXCEEDED:
+    "The AI draft reached its spending limit before it finished. Write the rubric by hand.",
+  AGENT_NOT_ALLOWED: "You no longer have permission to change this role's rubric.",
+};
+const aiErrorMessage = (code: string | null) =>
+  (code && AI_ERRORS[code]) ??
+  "The AI draft didn't finish. Try again, or write the rubric by hand.";
+
+/**
+ * "Draft with AI" (spec 04 Req 5): starts the worker's `rubric.draft` workflow, then refreshes
+ * the page every few seconds until the new draft version (or a clear failure) appears.
+ */
+function AiDraftControl({
+  workspaceId,
+  roleId,
+  aiDraft,
+  disabled,
+}: {
+  workspaceId: string;
+  roleId: string;
+  aiDraft: AiDraftView | null;
+  disabled: boolean;
+}) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const running = aiDraft?.status === "queued" || aiDraft?.status === "running";
+
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => router.refresh(), 3_000);
+    return () => clearInterval(t);
+  }, [running, router]);
+
+  async function start() {
+    setPending(true);
+    setError(null);
+    const res = await api(`/workspaces/${workspaceId}/roles/${roleId}/rubric/draft-with-ai`, {
+      method: "POST",
+      body: { requestId: crypto.randomUUID() },
+    });
+    setPending(false);
+    if (!res.ok) setError(res.error.message);
+    else router.refresh();
+  }
+
+  return (
+    <div className="grid gap-2">
+      {running ? (
+        <div className="flex items-center gap-2 text-[13px] text-muted" role="status">
+          <Pill tone="violet">Drafting with AI…</Pill>
+          <span>The draft appears here when it's ready. You can leave this page.</span>
+        </div>
+      ) : (
+        <div>
+          <SecondaryButton disabled={disabled || pending} onClick={start}>
+            <Icon name="bolt" className="h-4 w-4" /> {pending ? "Starting…" : "Draft with AI"}
+          </SecondaryButton>
+        </div>
+      )}
+      {error ? <FormError>{error}</FormError> : null}
+      {!running && aiDraft?.status === "failed" ? (
+        <FormError>{aiErrorMessage(aiDraft.errorCode)}</FormError>
+      ) : null}
+    </div>
+  );
+}
+
+/** Where a drafted competency came from: requirement text or a job-description excerpt. */
+function SourceList({ sources }: { sources: CompetencySourceView[] }) {
+  if (sources.length === 0) return null;
+  const clip = (s: string) => (s.length > 110 ? `${s.slice(0, 107)}…` : s);
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px]">
+      <span className="text-subtle">Based on</span>
+      {sources.map((s) => (
+        <span
+          key={s.kind === "requirement" ? s.requirementId : `${s.charStart}-${s.charEnd}`}
+          className="max-w-full truncate rounded-full border border-line bg-white/80 px-2.5 py-0.5 text-muted"
+          title={s.text}
+        >
+          {s.kind === "requirement" ? "Requirement" : "Job description"}: “{clip(s.text)}”
+        </span>
+      ))}
     </div>
   );
 }

@@ -26,6 +26,17 @@ const FAILURE: Record<string, string> = {
   text_too_long: "The file has more text than a CV usually has.",
 };
 
+/** AI parsing of an extracted CV (spec 04 Req 8.4). */
+const ANALYSIS: Record<string, string> = {
+  ai_budget_exceeded: "This workspace reached its AI spend limit, so the CV wasn't analysed.",
+  ai_busy: "The AI was busy, so the CV wasn't analysed. Upload it again in a minute.",
+  PROFILE_EMPTY: "No facts could be matched to the CV's text. Review the profile by hand.",
+  DOCUMENT_NOT_EXTRACTED: "The CV's text wasn't available.",
+};
+const analysisFailure = (code: string | null) =>
+  (code && ANALYSIS[code]) ??
+  "The CV couldn't be analysed. Upload it again, or add the profile by hand.";
+
 const dateFmt = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
   month: "short",
@@ -46,17 +57,25 @@ export function CvPanel({
   candidateId,
   documents,
   canUpload,
+  aiEnabled = false,
 }: {
   workspaceId: string;
   candidateId: string;
   documents: DocumentView[];
   canUpload: boolean;
+  /** AI parsing runs in this deployment; show its progress. */
+  aiEnabled?: boolean;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const processing = documents.some((d) => d.status === "uploaded" || d.status === "extracting");
+  const processing = documents.some(
+    (d) =>
+      d.status === "uploaded" ||
+      d.status === "extracting" ||
+      (aiEnabled && (d.analysis?.state === "running" || d.analysis?.state === "waiting")),
+  );
 
   useEffect(() => {
     if (!processing) return;
@@ -156,15 +175,32 @@ export function CvPanel({
                 <p className="text-[12px] text-subtle">
                   {kb(d.sizeBytes)} · {dateFmt.format(new Date(d.createdAt))}
                 </p>
+                {aiEnabled &&
+                d.analysis &&
+                (d.analysis.state === "failed" || d.analysis.state === "refused") ? (
+                  <p className="mt-1 text-[12px] text-danger">{analysisFailure(d.analysis.code)}</p>
+                ) : null}
                 {d.status === "extraction_failed" && d.errorCode ? (
                   <p className="mt-1 text-[12px] text-danger">
                     {FAILURE[d.errorCode] ?? "Try uploading the file again."}
                   </p>
                 ) : null}
               </div>
-              <Pill tone={STATUS[d.status].tone} dot={d.status !== "extracted"}>
-                {STATUS[d.status].label}
-              </Pill>
+              {aiEnabled &&
+              d.analysis &&
+              d.analysis.state !== "failed" &&
+              d.analysis.state !== "refused" ? (
+                <Pill
+                  tone={d.analysis.state === "done" ? "green" : "violet"}
+                  dot={d.analysis.state !== "done"}
+                >
+                  {d.analysis.state === "done" ? "Profile ready" : "Analysing CV…"}
+                </Pill>
+              ) : (
+                <Pill tone={STATUS[d.status].tone} dot={d.status !== "extracted"}>
+                  {STATUS[d.status].label}
+                </Pill>
+              )}
               <SecondaryButton onClick={() => view(d.id)} disabled={pending === d.id}>
                 {pending === d.id ? "Opening…" : "View original"}
               </SecondaryButton>

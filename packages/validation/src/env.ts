@@ -46,6 +46,15 @@ export const aiEnv = z.object({
   STT_MODEL_BATCH: nonEmpty,
 });
 
+/**
+ * AI in the web app and the worker (spec 04 tasks 11–12). Optional: without a key, AI features
+ * are off (the web hides them; the worker leaves AI jobs waiting). Model names are read and
+ * validated by @ii/ai's `loadModelConfig` at worker startup.
+ */
+export const aiOptionalEnv = z.object({
+  OPENAI_API_KEY: z.string().optional(),
+});
+
 /** Observability (ADR-010). All optional: when unset, exporters are disabled. */
 export const observabilityEnv = z.object({
   LANGFUSE_BASE_URL: url.optional(),
@@ -73,6 +82,7 @@ export const webEnv = baseEnv
   .extend(databaseEnv.shape)
   .extend(authEnv.shape)
   .extend(storageEnv.shape)
+  .extend(aiOptionalEnv.shape)
   .extend(emailEnv.shape)
   .extend(observabilityEnv.shape)
   .superRefine((env, ctx) => {
@@ -96,6 +106,7 @@ export const workerEnv = baseEnv
   .extend(databaseEnv.shape)
   // CV extraction reads uploaded files (spec 04 task 7.4).
   .extend(storageEnv.shape)
+  .extend(aiOptionalEnv.shape)
   .extend(observabilityEnv.shape);
 
 export const realtimeEnv = baseEnv

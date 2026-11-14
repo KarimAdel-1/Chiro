@@ -92,6 +92,8 @@ export function sampleWorkflow(
     input: z.object({ documentId: z.uuid() }),
     budgetUsd: 0.1,
     maxConcurrency: 1,
+    // Tests read the final state from the checkpoint.
+    retainCheckpoints: true,
     build(runtime, checkpointer) {
       const assess = async (s: S): Promise<Partial<S>> => {
         hooks.onNode?.("assess", s.agentId);

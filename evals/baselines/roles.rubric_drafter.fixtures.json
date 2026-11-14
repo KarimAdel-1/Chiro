@@ -1,0 +1,23 @@
+{
+  "suite": "roles.rubric_drafter",
+  "agent": {
+    "id": "roles.rubric_drafter",
+    "version": 1
+  },
+  "prompt": {
+    "id": "rubric.draft",
+    "version": 1,
+    "templateHash": "2d5cebce1af1d91d9f3592cebf98a73f684fc457fc5527d534fa0599c93db4c0"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 3,
+  "metrics": {
+    "schema": 1,
+    "sourced": 1,
+    "protected_free": 1,
+    "coverage": 1,
+    "agent_clean": 0.8333
+  },
+  "recordedAt": "2026-11-14T07:42:32.198Z"
+}

@@ -39,7 +39,9 @@ import * as members from "@/app/api/v1/workspaces/[workspaceId]/members/route";
 import * as stages from "@/app/api/v1/workspaces/[workspaceId]/pipeline-stages/route";
 import * as requirements from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/requirements/route";
 import * as role from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/route";
+import * as draftWithAi from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/draft-with-ai/route";
 import * as rubric from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/route";
+import * as profileReview from "@/app/api/v1/workspaces/[workspaceId]/candidates/[candidateId]/profile/route";
 import * as publish from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/versions/[versionId]/publish/route";
 import * as rubricVersion from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/versions/[versionId]/route";
 import * as rubricVersions from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/rubric/versions/route";
@@ -265,6 +267,30 @@ const endpoints: Endpoint[] = [
     handler: publish.POST,
     permission: "roles.manage",
     params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId, versionId: i.versionId }),
+    hasResource: true,
+  },
+  // Spec 04 task 11: AI rubric drafting (AI is off in this file: refused before or after the
+  // resource check, never starting a run on B's role).
+  {
+    route: "workspaces/[workspaceId]/roles/[roleId]/rubric/draft-with-ai/route.ts",
+    method: "POST",
+    handler: draftWithAi.POST,
+    permission: "roles.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId }),
+    body: () => ({ requestId: "00000000-0000-4000-8000-0000000000aa" }),
+    hasResource: true,
+  },
+  // Spec 04 task 12.2: profile review.
+  {
+    route: "workspaces/[workspaceId]/candidates/[candidateId]/profile/route.ts",
+    method: "PUT",
+    handler: profileReview.PUT,
+    permission: "candidates.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, candidateId: i.candidateId }),
+    body: () => ({
+      basedOnVersion: 1,
+      profile: { skills: [], experience: [], education: [], claims: [] },
+    }),
     hasResource: true,
   },
   // Spec 04 task 6: candidates, applications, stage moves, notes, timeline.

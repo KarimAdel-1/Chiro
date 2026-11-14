@@ -11,6 +11,8 @@ export const JOBS = {
   cvParse: "cv.parse",
   /** Delete a deleted candidate's stored files (Req 6.4), retried until storage answers. */
   candidateFilesDelete: "candidate.files.delete",
+  /** Dead letter queue of `ai.workflow.run`: the run is marked failed so its budget is released. */
+  aiWorkflowRunFailed: "ai.workflow.run.failed",
   /** Run or resume one AI workflow (spec 02 Req 7). A retry resumes from the last checkpoint. */
   aiWorkflowRun: "ai.workflow.run",
 } as const;
@@ -43,6 +45,7 @@ export const JOB_PAYLOADS = {
   "cv.extract": DocumentJobPayload,
   "cv.parse": DocumentJobPayload,
   "candidate.files.delete": CandidateJobPayload,
+  "ai.workflow.run.failed": WorkflowJobPayload,
   "ai.workflow.run": WorkflowJobPayload,
 } as const satisfies Record<JobName, z.ZodType>;
 
@@ -96,6 +99,13 @@ export const JOB_QUEUE_OPTIONS = {
     expireInSeconds: 300,
     retentionSeconds: 30 * DAY,
   },
+  "ai.workflow.run.failed": {
+    retryLimit: 5,
+    retryDelay: 60,
+    retryBackoff: true,
+    expireInSeconds: 60,
+    retentionSeconds: 7 * DAY,
+  },
   // Few retries: each one resumes from the last checkpoint, so completed nodes aren't paid twice.
   "ai.workflow.run": {
     retryLimit: 2,
@@ -103,5 +113,6 @@ export const JOB_QUEUE_OPTIONS = {
     retryBackoff: true,
     expireInSeconds: 1_800,
     retentionSeconds: 7 * DAY,
+    deadLetter: "ai.workflow.run.failed",
   },
 } as const satisfies Record<JobName, QueueSettings>;

@@ -230,6 +230,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@ii/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@ii/database':
         specifier: workspace:*
         version: link:../../packages/database
@@ -306,6 +309,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@ii/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@ii/database':
         specifier: workspace:*
         version: link:../../packages/database

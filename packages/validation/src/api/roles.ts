@@ -86,8 +86,33 @@ export const CompetencyInput = z.object({
     >,
   ),
   defaultWeight: z.number().int().min(1).max(10).default(1),
+  /**
+   * Sources kept when an AI draft is edited (Req 5.3). The service keeps only those that still
+   * point at this role's requirements or inside its job description.
+   */
+  sources: z
+    .array(
+      z.union([
+        z.strictObject({ kind: z.literal("requirement"), requirementId: z.uuid() }),
+        z
+          .strictObject({
+            kind: z.literal("job_description"),
+            charStart: z.number().int().min(0),
+            charEnd: z.number().int().min(1),
+          })
+          .refine((s) => s.charEnd > s.charStart, "charEnd must be after charStart"),
+      ]),
+    )
+    .max(10)
+    .default([]),
 });
 export type CompetencyInput = z.infer<typeof CompetencyInput>;
+
+export const DraftRubricWithAiInput = z.strictObject({
+  /** One per click, so a retry after a failure starts a new run and a double click doesn't. */
+  requestId: z.uuid(),
+});
+export type DraftRubricWithAiInput = z.infer<typeof DraftRubricWithAiInput>;
 
 export const SaveRubricInput = z.object({
   competencies: z

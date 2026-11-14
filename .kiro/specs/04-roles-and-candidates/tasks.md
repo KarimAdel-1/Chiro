@@ -90,15 +90,17 @@ Each task ends with its verification step; report exact commands and results. Ta
   - Verify: `pnpm db:seed` twice → same counts; screens show the seeded data
   - _Requirements: 13.1–13.3_
 
-- [ ] 11. AI rubric drafting (needs spec 02 tasks 1–7)
-  - [ ] 11.1 `rubric-drafter` agent + prompt + safety + sources; "Draft with AI" route and button; budget/provider errors shown clearly
-  - [ ] 11.2 Fake-provider tests (normal, blocked competency, invalid sources, budget exceeded); eval fixtures
+- [x] 11. AI rubric drafting (needs spec 02 tasks 1–7)
+  - [x] 11.1 `rubric-drafter` agent + prompt + safety + sources; "Draft with AI" route and button; budget/provider errors shown clearly
+  - [x] 11.2 Fake-provider tests (normal, blocked competency, invalid sources, budget exceeded); eval fixtures
+  - Status: done. `rubric.draft` is a workflow (`packages/ai/src/workflows/rubric-draft.ts`, prompt `prompts/rubric.draft/v1.md`) run by the worker's `ai.workflow.run` job; the web route `POST …/roles/[roleId]/rubric/draft-with-ai` only starts it through `@ii/ai/start` (202, or 200 when a run is already going), so no model call happens in a request. Each competency needs at least one valid source: requirement IDs must belong to the role, job-description quotes must be found in the description (`locateQuote`, code computes the span). Competencies pass the safety filter in "report" context (blocklist, then the `small` classifier, fail closed). The result is a new draft version with `origin = ai`; it is never published or locked. Refused with clear errors: person's draft open (`RUBRIC_DRAFT_EXISTS`), nothing to draft from, AI off (`AI_NOT_CONFIGURED`, 503), budget used up (`AI_BUDGET_EXCEEDED`, 429), run already going (`AI_BUSY`). The rubric editor shows the run, the AI label and each competency's sources; a manual save keeps sources that still fit. Visibility is checked before the AI switch, so another workspace's role is 404 either way (caught by the isolation suite). Tests: `workflows.int.test.ts` (normal with sources resolved, blocked competency, nothing usable / person's draft, budget + permission), `apps/web/test/rubric-ai.int.test.ts` (5), roles AI-off 503, isolation entry. Eval suite `rubric` on hand-written, labelled fixtures `evals/datasets/roles.rubric_drafter/v1.jsonl`.
   - _Requirements: 5.1–5.6_
 
-- [ ] 12. AI CV parsing and review (needs spec 02 tasks 1–7)
-  - [ ] 12.1 `cv-parser` agent + prompt; worker `cv.parse` with checksum cache and grounding
-  - [ ] 12.2 Profile review UI: edit/confirm facts, new reviewed version, "added by" labels
-  - [ ] 12.3 Fake-provider tests incl. unmatched quotes dropped and the injection fixture; eval fixtures
+- [x] 12. AI CV parsing and review (needs spec 02 tasks 1–7)
+  - [x] 12.1 `cv-parser` agent + prompt; worker `cv.parse` with checksum cache and grounding
+  - [x] 12.2 Profile review UI: edit/confirm facts, new reviewed version, "added by" labels
+  - [x] 12.3 Fake-provider tests incl. unmatched quotes dropped and the injection fixture; eval fixtures
+  - Status: done. After text extraction the worker starts the `cv.parse` workflow (prompt `prompts/cv.parse/v1.md`). The model quotes; code finds each quote in the CV and stores the CV slice as the fact text (short names are kept only if the slice contains them); facts that can't be found are dropped, and personal details are dropped with the blocklist. A file with the same checksum in the workspace reuses the existing AI profile without a model call, and a document is never parsed twice. Checkpoints are deleted when a run ends; deleting a candidate deletes their parse runs. Profile review: a "Review profile" dialog edits/removes/adds facts and saves a new reviewed version (`PUT …/candidates/[candidateId]/profile`, version lock, needs `candidates.manage`); CV sources are kept, hand-made CV citations are refused, new facts are "Added by" the reviewer; the page shows "Reviewed by" and the CV panel shows the analysis state. Tests: `workflows.int.test.ts` (unmatched quotes and personal details dropped, injection fixture, checksum reuse, no text), `apps/worker/test/cv-parse.int.test.ts` (upload → sourced AI profile + run cost; same file → copy without a model call), `apps/web/test/profile-review.int.test.ts` (3), isolation entry. Eval suite `cv` on hand-written, labelled fixtures `evals/datasets/candidates.cv_parser/v1.jsonl`.
   - _Requirements: 8.4–8.9_
 
 - [ ] 13. End-to-end and exit gate

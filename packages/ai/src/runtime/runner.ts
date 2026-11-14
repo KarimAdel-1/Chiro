@@ -29,7 +29,7 @@ import { microsToUsd, usdToMicros } from "../gateway/cost";
 import { inSpan } from "../observability/tracing";
 import { RlsCheckpointSaver } from "./checkpointer";
 import type { AgentRunContext } from "./executor";
-import { ConcurrencyLimiter } from "./nodes";
+import { ConcurrencyLimiter, WorkflowError } from "./nodes";
 
 /**
  * Workflow runner (spec 02 Req 2.3, 2.5, 7; design.md "Budgets" and "Workflow runner").
@@ -77,8 +77,17 @@ export type WorkflowDefinition<I = unknown> = {
   /** The run's total cost budget, reserved against the workspace limits at start (Req 2.2–2.3). */
   budgetUsd: number;
   maxConcurrency: number;
-  /** Build the compiled graph for one execution, with this checkpointer. */
-  build(runtime: WorkflowRuntime, checkpointer: BaseCheckpointSaver): RunnableGraph;
+  /**
+   * Build the compiled graph for one execution, with this checkpointer. Omitted in processes
+   * that only start runs (the web app), so they don't load prompts or graph code.
+   */
+  build?(runtime: WorkflowRuntime, checkpointer: BaseCheckpointSaver): RunnableGraph;
+  /**
+   * Keep checkpoints after the run ends (tests that inspect final state). By default they're
+   * deleted when a run succeeds or is cancelled: they hold candidate content and are only needed
+   * to resume.
+   */
+  retainCheckpoints?: boolean;
 };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- same reason as AnyToolDefinition
 export type AnyWorkflowDefinition = WorkflowDefinition<any>;
@@ -242,6 +251,20 @@ export class WorkflowRunner {
     );
   }
 
+  /**
+   * Mark an active run failed with a safe code, releasing its reservation: the job gave up
+   * without the run finishing (worker crash, expiry → dead letter queue).
+   */
+  async fail(
+    workspace: WorkspaceContext,
+    runId: string,
+    code: string,
+  ): Promise<WorkflowRun | null> {
+    return withWorkspace(this.opts.db, workspace, (s) =>
+      finishWorkflowRun(s, runId, "failed", code, { from: ["queued", "running"] }),
+    );
+  }
+
   /** The worker job: run (or continue) one workflow. Never throws for workflow failures. */
   async execute(workspace: WorkspaceContext, runId: string): Promise<ExecuteResult> {
     const db = this.opts.db;
@@ -264,6 +287,13 @@ export class WorkflowRunner {
     if (!prepared) return { status: "skipped" };
     const { run, spentMicros, resume } = prepared;
     const def = this.definition(run.type);
+    const build = def.build;
+    if (!build) {
+      throw new AiError(
+        "REGISTRY_INVALID",
+        `This runner only starts runs; it can't execute ${run.type}.`,
+      );
+    }
 
     return inSpan(
       "workflow.run",
@@ -315,7 +345,11 @@ export class WorkflowRunner {
             withScope: (fn) => withWorkspace(db, context, fn),
           },
         };
-        const graph = def.build(runtime, new RlsCheckpointSaver(db, context, runId));
+        const saver = new RlsCheckpointSaver(db, context, runId);
+        const graph = build(runtime, saver);
+        const cleanUp = async () => {
+          if (!def.retainCheckpoints) await saver.deleteThread(runId).catch(() => {});
+        };
         const config = { configurable: { thread_id: runId }, signal: controller.signal };
 
         try {
@@ -340,6 +374,7 @@ export class WorkflowRunner {
             finishWorkflowRun(s, runId, "succeeded", null, { from: ["running"] }),
           );
           span.set({ "ai.status": done ? "succeeded" : "cancelled" });
+          await cleanUp();
           return { status: done ? "succeeded" : "cancelled" };
         } catch (err) {
           if (controller.signal.aborted) {
@@ -349,9 +384,14 @@ export class WorkflowRunner {
                 from: ["running", "cancelled"],
               }),
             );
+            await cleanUp();
             return { status: "cancelled", errorCode: "RUN_CANCELLED" };
           }
-          const code = isAiError(err) ? err.code : "WORKFLOW_FAILED";
+          const code = isAiError(err)
+            ? err.code
+            : err instanceof WorkflowError
+              ? err.code
+              : "WORKFLOW_FAILED";
           await scoped((s) => finishWorkflowRun(s, runId, "failed", code, { from: ["running"] }));
           span.set({ "ai.status": "failed", "ai.error_code": code });
           return { status: "failed", errorCode: code };

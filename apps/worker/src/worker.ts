@@ -1,9 +1,18 @@
+import {
+  createAiRuntime,
+  PROMPTS_DIR,
+  type LlmProvider,
+  type ModelConfig,
+  type ModelPrice,
+} from "@ii/ai";
 import { createDatabase } from "@ii/database";
 import { startHealthServer, type HealthServer } from "@ii/shared/health-server";
 import { createStorage, type StorageConfig } from "@ii/storage";
 import { JOB_NAMES, JOB_QUEUE_OPTIONS, JOBS } from "@ii/validation";
-import { PgBoss } from "pg-boss";
+import { sql } from "drizzle-orm";
+import { fromDrizzle, PgBoss } from "pg-boss";
 import type { Logger } from "pino";
+import { processCvParse, processWorkflowRun, processWorkflowRunFailed } from "./jobs/ai";
 import { processCandidateFilesDelete } from "./jobs/candidate-files-delete";
 import { processCvExtract, processCvExtractFailed } from "./jobs/cv-extract";
 import { handlePing, SYSTEM_PING } from "./jobs/ping";
@@ -24,6 +33,13 @@ export async function startWorker(options: {
   storage: StorageConfig;
   healthPort: number;
   logger: Logger;
+  /** AI provider and models. Without it, AI jobs aren't consumed and wait in their queues. */
+  ai?: {
+    provider: LlmProvider;
+    models: ModelConfig;
+    prices?: Readonly<Record<string, ModelPrice>>;
+    cancelPollMs?: number;
+  };
 }): Promise<RunningWorker> {
   const { logger } = options;
 
@@ -69,8 +85,39 @@ export async function startWorker(options: {
     for (const job of jobs) results.push(await processCandidateFilesDelete(deps, job));
     return results;
   });
-  // `cv.parse` is registered by spec 04 task 12 (AI gateway). Until then its jobs wait
-  // (retained 90 days, see JOB_QUEUE_OPTIONS).
+  if (options.ai) {
+    const ai = createAiRuntime({
+      db: database.db,
+      provider: options.ai.provider,
+      models: options.ai.models,
+      prices: options.ai.prices,
+      promptsDir: PROMPTS_DIR,
+      cancelPollMs: options.ai.cancelPollMs,
+      // Same transaction as the run row: the job exists only if the run does.
+      enqueue: async (scope, payload) => {
+        await boss.send(JOBS.aiWorkflowRun, payload, { db: fromDrizzle(scope.tx, sql) });
+      },
+    });
+    const aiDeps = { db: database.db, ai, logger };
+    await boss.work(JOBS.aiWorkflowRun, async (jobs) => {
+      const results = [];
+      for (const job of jobs) results.push(await processWorkflowRun(aiDeps, job));
+      return results;
+    });
+    await boss.work(JOBS.aiWorkflowRunFailed, async (jobs) => {
+      const results = [];
+      for (const job of jobs) results.push(await processWorkflowRunFailed(aiDeps, job));
+      return results;
+    });
+    await boss.work(JOBS.cvParse, { includeMetadata: true }, async (jobs) => {
+      const results = [];
+      for (const job of jobs) results.push(await processCvParse(aiDeps, job));
+      return results;
+    });
+  } else {
+    // No AI configured: `cv.parse` and workflow jobs wait in their queues (see JOB_QUEUE_OPTIONS).
+    logger.warn("AI is not configured (OPENAI_API_KEY): AI jobs will wait");
+  }
 
   const ping = async () => {
     await database.pool.query("select 1");

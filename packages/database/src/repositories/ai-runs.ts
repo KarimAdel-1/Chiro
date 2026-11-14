@@ -387,3 +387,50 @@ export async function workflowRunSummary(
     costUsd: Number(r.cost_usd),
   }));
 }
+
+/* ---------------------------------------------------------------------------- by input */
+
+/** The newest run of `type` whose `input_ref[key]` equals `value` (screens show its status). */
+export async function latestWorkflowRunFor(
+  scope: Scope,
+  type: string,
+  key: string,
+  value: string,
+): Promise<WorkflowRun | null> {
+  const [row] = await scope.tx
+    .select()
+    .from(workflowRuns)
+    .where(
+      and(
+        runIn(scope),
+        eq(workflowRuns.type, type),
+        sql`${workflowRuns.inputRef} ->> ${key} = ${value}`,
+      ),
+    )
+    .orderBy(sql`${workflowRuns.createdAt} DESC`)
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * Delete runs whose `input_ref[key]` is one of `values`, with their checkpoints (FK cascade).
+ * Used when a candidate is deleted: their parse runs' checkpoints hold CV text (spec §8, the
+ * deletion cascade). Ledger rows stay, with the run link cleared.
+ */
+export async function deleteWorkflowRunsForInput(
+  scope: Scope,
+  key: string,
+  values: string[],
+): Promise<number> {
+  if (values.length === 0) return 0;
+  const rows = await scope.tx
+    .delete(workflowRuns)
+    .where(
+      and(
+        runIn(scope),
+        sql`${workflowRuns.inputRef} ->> ${key} IN (SELECT jsonb_array_elements_text(${JSON.stringify(values)}::jsonb))`,
+      ),
+    )
+    .returning({ id: workflowRuns.id });
+  return rows.length;
+}

@@ -132,3 +132,13 @@ export const CandidateProfileData = z.object({
   claims: z.array(ProfileFact).max(30).default([]),
 });
 export type CandidateProfileData = z.infer<typeof CandidateProfileData>;
+
+/**
+ * A recruiter's reviewed profile (Req 8.8): stored as a new version. `basedOnVersion` is the
+ * version they edited, so a save over someone else's newer version is refused.
+ */
+export const ReviewProfileInput = z.strictObject({
+  basedOnVersion: z.number().int().min(1),
+  profile: CandidateProfileData,
+});
+export type ReviewProfileInput = z.infer<typeof ReviewProfileInput>;
