@@ -451,3 +451,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - The coverage panels said "AI generated" for any stored coverage, which would have labelled hand-written seed content as AI (Req 7.2). They now say "Seeded" for a seeded plan.
   - The screenshot scripts found "their" interview through the "Open briefing" link, which picks the soonest interview; with seeded interviews that could be the seeded one, and the script would then add its test questions to the seeded plan. They now find it by its note.
 - **Verification:** `pnpm lint`, `pnpm typecheck` 11/11; `pnpm test` 10/10; CI-mode `pnpm test:integration` 6/6 (web 315 with the new seed test); format, licences (158), `pnpm eval --fixtures` (6 suites); `pnpm db:seed` twice (second run +0); `pnpm test:e2e` 7 passed. CI confirmation follows the push.
+
+### 2026-11-15 · Spec 05 exit gate passed in CI
+
+- CI run 19 on `18f67d0` passed every job: lint, typecheck, unit, licences and fixture evals; integration on PostgreSQL + SeaweedFS; and the Playwright E2E with the new `interview-prep.spec.ts` (new workspace journey, seeded plan with gaps, claims and a citation on every question, an interviewer who sees only their assigned interview, a hiring manager who sees no plan content, and the phone layout). Checked through the GitHub MCP server.
+- Spec 05 in numbers: tasks 0–13 done except 12.4 (one live eval run per prep agent, paid, waiting for approval); 9 commits; 3 agents, 2 workflows, 14 route/method pairs, 6 eval suites in total.
