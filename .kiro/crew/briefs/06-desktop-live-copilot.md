@@ -1,5 +1,9 @@
 # Crew task: write spec 06 — Desktop app and live copilot (Phase 3)
 
+## Where to work (read this first)
+
+The repository is at **`D:\kivra-crew\06-desktop-live-copilot`**: a git worktree of the Kivra repo on branch `kirocrew/spec-06-desktop-live-copilot`. **Every path in this brief is relative to that folder.** Read from it, write the spec there, and run `git` with `-C D:\kivra-crew\06-desktop-live-copilot`. It is not empty: it has `docs/`, `.kiro/`, `apps/`, `packages/`. Don't use `D:\kivra-crew` itself or any other folder, and don't touch `D:\kivra-crew\05-interview-prep` (another task works there).
+
 ## Goal
 
 Write the Kiro spec for roadmap Phase 3 ("Desktop app + live copilot") of Kivra, in `.kiro/specs/06-desktop-live-copilot/`: `requirements.md`, `design.md`, `tasks.md`. **Write documents only. Don't change any code, config, migration or other spec.**

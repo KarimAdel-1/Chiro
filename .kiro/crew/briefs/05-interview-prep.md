@@ -1,5 +1,9 @@
 # Crew task: write spec 05 — Interview prep (Phase 2)
 
+## Where to work (read this first)
+
+The repository is at **`D:\kivra-crew\05-interview-prep`**: a git worktree of the Kivra repo on branch `kirocrew/spec-05-interview-prep`. **Every path in this brief is relative to that folder.** Read from it, write the spec there, and run `git` with `-C D:\kivra-crew\05-interview-prep`. It is not empty: it has `docs/`, `.kiro/`, `apps/`, `packages/`. Don't use `D:\kivra-crew` itself or any other folder, and don't touch `D:\kivra-crew\06-desktop-live-copilot` (another task works there).
+
 ## Goal
 
 Write the Kiro spec for roadmap Phase 2 ("Prep") of Kivra, in `.kiro/specs/05-interview-prep/`:
