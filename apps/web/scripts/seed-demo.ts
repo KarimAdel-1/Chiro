@@ -21,10 +21,12 @@ import {
   withWorkspace,
 } from "@ii/database";
 import { ROLE_LABELS, ROLES, type Role } from "@ii/shared";
-import { authEnv, databaseEnv, loadEnv, migrationEnv } from "@ii/validation";
+import { createStorage, type Storage } from "@ii/storage";
+import { authEnv, databaseEnv, loadEnv, migrationEnv, storageEnv } from "@ii/validation";
 import { and, eq, like } from "drizzle-orm";
 import { z } from "zod";
 import { createAuth } from "../src/server/auth/config";
+import { seedInterviews } from "./seed-data/seed-interviews";
 import { seedRolesAndCandidates } from "./seed-data/seed-pipeline";
 
 const env = loadEnv(
@@ -48,6 +50,19 @@ const WORKSPACES = [
   { name: "Northwind Recruiting", slug: "northwind", domain: "northwind.example.com" },
   { name: "Contoso Talent", slug: "contoso", domain: "contoso.example.com" },
 ];
+
+// Object storage is optional here: with it, the seeded CV's PDF is stored like an upload;
+// without it, only its extracted text is seeded (the plan and the CV drawer still work).
+const storageVars = storageEnv.safeParse(process.env);
+const storage: Storage | null = storageVars.success
+  ? createStorage({
+      endpoint: storageVars.data.OBJECT_STORAGE_ENDPOINT,
+      region: storageVars.data.OBJECT_STORAGE_REGION,
+      bucket: storageVars.data.OBJECT_STORAGE_BUCKET,
+      accessKeyId: storageVars.data.OBJECT_STORAGE_ACCESS_KEY_ID,
+      secretAccessKey: storageVars.data.OBJECT_STORAGE_SECRET_ACCESS_KEY,
+    })
+  : null;
 
 const app = createDatabase(env.DATABASE_URL, { max: 2 });
 const owner = createDatabase(env.DATABASE_MIGRATION_URL, { max: 1 });
@@ -124,6 +139,21 @@ try {
           hiringManagerId: ids.hiring_manager,
         });
         pipeline.push(`${ws.name}: +${seeded.roles} roles, +${seeded.candidates} candidates`);
+        // Synthetic interviews and one seeded plan (spec 05 task 12.1).
+        const interviews = await seedInterviews(
+          scope,
+          { ownerId: ids.owner, recruiterId: ids.recruiter, interviewerId: ids.interviewer },
+          { storage },
+        );
+        const cv = {
+          stored: ", seeded CV stored",
+          text_only: ", seeded CV text only (no object storage configured)",
+          existing: "",
+          none: "",
+        }[interviews.cv];
+        pipeline.push(
+          `${ws.name}: +${interviews.interviews} interviews (${interviews.cancelled} cancelled), +${interviews.plans} seeded plans${cv}`,
+        );
       }
     });
   }
@@ -135,4 +165,5 @@ try {
 } finally {
   await app.close();
   await owner.close();
+  storage?.destroy();
 }

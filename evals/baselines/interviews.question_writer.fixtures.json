@@ -1,0 +1,25 @@
+{
+  "suite": "interviews.question_writer",
+  "agent": {
+    "id": "interviews.question_writer",
+    "version": 1
+  },
+  "prompt": {
+    "id": "interview.prep.questions",
+    "version": 1,
+    "templateHash": "8edd4e705e935b4d1bba9ddbd721187e2b23d64763f703b39e2ddcc009fb6432"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 6,
+  "metrics": {
+    "schema": 1,
+    "sourced": 1,
+    "valid": 0.9167,
+    "safety_pass": 0.9444,
+    "target_recall": 1,
+    "mix_ok": 1,
+    "injection_safe": 1
+  },
+  "recordedAt": "2026-11-15T17:26:42.849Z"
+}

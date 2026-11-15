@@ -141,6 +141,10 @@ jobs:
           ok=0; for i in $(seq 1 60); do curl -fsS http://localhost:8333/status >/dev/null 2>&1 && ok=1 && break; sleep 2; done
           [ "$ok" = 1 ] || { docker logs seaweedfs; exit 1; }
           pnpm storage:init
+      - name: Seed the synthetic demo workspace (the interview prep journey opens its seeded plan)
+        # With AI off a new workspace can't get a parsed CV, so the CV citations, claims and gaps
+        # the spec 05 exit gate checks come from the seeded plan (spec 05 Req 14.6).
+        run: pnpm db:seed
       - name: Start the worker (CV text extraction)
         run: |
           pnpm --filter @ii/worker start > worker.log 2>&1 &

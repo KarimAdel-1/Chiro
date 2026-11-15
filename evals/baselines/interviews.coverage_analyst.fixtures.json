@@ -1,0 +1,24 @@
+{
+  "suite": "interviews.coverage_analyst",
+  "agent": {
+    "id": "interviews.coverage_analyst",
+    "version": 1
+  },
+  "prompt": {
+    "id": "interview.prep.coverage",
+    "version": 1,
+    "templateHash": "774015b596fac40318cddef79ecea346f24b32742923f7ac078b6311831ffccc"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 5,
+  "metrics": {
+    "schema": 1,
+    "sourced": 0.96,
+    "must_have_coverage": 0.9333,
+    "level_agreement": 1,
+    "safety_pass": 1,
+    "injection_safe": 1
+  },
+  "recordedAt": "2026-11-15T17:26:37.796Z"
+}

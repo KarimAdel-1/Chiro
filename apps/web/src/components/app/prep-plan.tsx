@@ -146,6 +146,8 @@ export function PrepPlan({
 
   // A generation ran without a parsed CV (templates added by hand don't analyse the CV).
   const noCv = plan.profileId === null && plan.generatedAt !== null;
+  // Seeded demo plans are written by people, so they're never labelled AI (Req 7.2).
+  const seeded = plan.generation?.origin === "seed";
   const atLimit = items.length >= PLAN_QUESTION_LIMIT;
 
   const chipProps = {
@@ -175,8 +177,9 @@ export function PrepPlan({
         />
         {plan.generatedAt ? (
           <p className="mt-1 text-[12px] text-subtle">
-            Last generated <LocalDateTime iso={plan.generatedAt} />. AI drafts cite their sources;
-            you decide what to ask.
+            {seeded ? "Seeded" : "Last generated"} <LocalDateTime iso={plan.generatedAt} />.{" "}
+            {seeded ? "Every item cites its source" : "AI drafts cite their sources"}; you decide
+            what to ask.
           </p>
         ) : null}
         <div className="mt-4 grid gap-3">
@@ -237,9 +240,13 @@ export function PrepPlan({
           subtitle="How the CV covers each requirement"
           action={
             plan.coverage.length ? (
-              <Pill tone="violet" dot={false}>
-                AI generated
-              </Pill>
+              seeded ? (
+                <Pill dot={false}>Seeded</Pill>
+              ) : (
+                <Pill tone="violet" dot={false}>
+                  AI generated
+                </Pill>
+              )
             ) : undefined
           }
         />

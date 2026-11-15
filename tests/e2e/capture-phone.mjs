@@ -69,8 +69,9 @@ await shot("assistant-history", `${ws}/assistant`, async () => {
   await page.getByRole("button", { name: "History" }).click();
   await page.waitForTimeout(700);
 });
-// Spec 05: schedule an interview through the dialog (seeded interviews come with task 12), shoot
-// the dialog and the prep page, then delete the interview again.
+// Spec 05: schedule an interview through the dialog, shoot the dialog and its prep page (manual
+// path), then delete the interview again. The seeded plan (task 12, `pnpm db:seed`) is shot as it
+// is: `prep-seeded` and `prep-seeded-cv`.
 const MARK = "Created by the screenshot script; deleted when it ends.";
 const workspaceId = (
   await (await page.request.get(`${base}/api/v1/workspaces`)).json()
@@ -96,9 +97,16 @@ await shot("schedule-dialog", candidatePath, async () => {
 });
 await page.getByRole("dialog").getByRole("button", { name: "Schedule", exact: true }).click();
 await page.getByRole("dialog").waitFor({ state: "detached", timeout: 90000 });
-await page.goto(`${base}${ws}/interviews`, { waitUntil: "load", timeout: 90000 });
-await page.waitForTimeout(1500);
-const prepPath = await page.getByRole("link", { name: "Open briefing" }).getAttribute("href");
+const interviews = (
+  await (await page.request.get(`${base}/api/v1/workspaces/${workspaceId}/interviews`)).json()
+).items;
+const scripted = interviews.find((i) => i.note === MARK);
+const seeded = interviews.find(
+  (i) => i.note !== MARK && i.candidateName === "Maya Okafor" && i.roundType === "technical",
+);
+if (!scripted) errors.push("the scheduled interview isn't in the list");
+if (!seeded) errors.push("no seeded interview: run `pnpm db:seed`");
+const prepPath = `${ws}/interviews/${scripted?.id}`;
 await shot("interviews-scheduled", `${ws}/interviews`);
 await shot("prep", prepPath);
 await shot("prep-questions", prepPath, async () => {
@@ -118,6 +126,18 @@ await shot("prep-source", prepPath, async () => {
   await chip.click();
   await page.waitForTimeout(1200);
 });
+if (seeded) {
+  const seededPath = `${ws}/interviews/${seeded.id}`;
+  await shot("prep-seeded", seededPath, async () => {
+    await page.getByRole("heading", { name: "Claims to verify" }).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+  });
+  await shot("prep-seeded-cv", seededPath, async () => {
+    await page.locator('button:has-text("CV: ")').first().click();
+    await page.locator("mark").first().waitFor({ timeout: 60000 });
+    await page.waitForTimeout(800);
+  });
+}
 await cleanup();
 await shot("account-menu", ws, async () => {
   await page.click('button[aria-haspopup="menu"]');

@@ -79,9 +79,13 @@ export function CvCoverage({
     <div className="mt-4">
       {analysed ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Pill tone="violet" dot={false}>
-            AI generated
-          </Pill>
+          {view.origin === "seed" ? (
+            <Pill dot={false}>Seeded</Pill>
+          ) : (
+            <Pill tone="violet" dot={false}>
+              AI generated
+            </Pill>
+          )}
           <span className="text-[12px] text-subtle">Cites the CV line it relies on</span>
         </div>
       ) : null}

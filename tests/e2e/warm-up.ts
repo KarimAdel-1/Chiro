@@ -117,6 +117,30 @@ export default async function warmUp(): Promise<void> {
   ]) {
     await call(p, { cookie });
   }
+  // Interview prep journey (spec 05 task 13): the Interviews board and the prep page (an unknown
+  // ID still compiles the page before it answers 404), and every interview and plan route.
+  for (const p of [`${ws}/interviews`, `${ws}/interviews/${none}`]) {
+    await call(p, { cookie });
+  }
+  const iv = `${api}/interviews/${none}`;
+  for (const p of [
+    `${api}/interviews`,
+    iv,
+    `${iv}/cancel`,
+    `${iv}/cv`,
+    `${iv}/plan`,
+    `${iv}/plan/generate`,
+    `${iv}/plan/items`,
+    `${iv}/plan/items/${none}`,
+    `${iv}/plan/order`,
+    `${iv}/plan/templates`,
+    `${api}/applications/${none}/cv-analysis`,
+  ]) {
+    await call(p, { method: "POST", cookie, body: "{}" });
+  }
+  await call(`${api}/interviews`, { cookie });
+  await call(`${iv}/plan`, { cookie });
+
   for (const p of [
     `${api}/roles/${roleId ?? none}/requirements`,
     `${api}/roles/${roleId ?? none}/rubric/versions`,

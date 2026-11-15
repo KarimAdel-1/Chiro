@@ -561,6 +561,7 @@ export async function getCvAnalysis(
     visible: true,
     requirements: requirements.map((r) => ({ id: r.id, text: r.text, priority: r.priority })),
     coverage: latest?.coverage ?? [],
+    origin: latest?.generation?.origin ?? (latest ? "ai" : null),
     generatedAt: latest?.generatedAt?.toISOString() ?? null,
     prepStatus: await analysisStatusFor(scope, applicationId, analysis),
   };

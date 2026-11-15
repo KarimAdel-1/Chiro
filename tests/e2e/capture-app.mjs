@@ -51,9 +51,10 @@ const rolePath = await page
 pages.splice(2, 0, ["candidate", candidatePath]);
 pages.push(["role", rolePath], ["role-rubric", `${rolePath}?tab=rubric`]);
 
-// Spec 05: the schedule dialog and the prep page need an interview. Seeded interviews come with
-// spec 05 task 12, so this schedules one through the dialog and deletes it at the end. (Scheduling
-// locks the role's published rubric version; that lock stays, as it would for a real interview.)
+// Spec 05: the schedule dialog and the manual prep path need an interview of their own, so this
+// schedules one through the dialog and deletes it at the end. (Scheduling locks the role's
+// published rubric version; that lock stays, as it would for a real interview.) The seeded plan
+// (spec 05 task 12, `pnpm db:seed`) is shot as it is: `prep-seeded` and `prep-seeded-cv`.
 const MARK = "Created by the screenshot script; deleted when it ends.";
 const workspaceId = (
   await (await page.request.get(`${base}/api/v1/workspaces`)).json()
@@ -80,10 +81,19 @@ await page.getByLabel("Note (optional)").fill(MARK);
 await page.screenshot({ path: `${outDir}/schedule-dialog.png` });
 await page.getByRole("dialog").getByRole("button", { name: "Schedule", exact: true }).click();
 await page.getByRole("dialog").waitFor({ state: "detached", timeout: 90000 });
-await page.goto(`${base}${ws}/interviews`, { waitUntil: "load", timeout: 90000 });
-await page.waitForTimeout(1500);
-const prepPath = await page.getByRole("link", { name: "Open briefing" }).getAttribute("href");
+const interviews = (
+  await (await page.request.get(`${base}/api/v1/workspaces/${workspaceId}/interviews`)).json()
+).items;
+const scripted = interviews.find((i) => i.note === MARK);
+const seeded = interviews.find(
+  (i) => i.note !== MARK && i.candidateName === "Maya Okafor" && i.roundType === "technical",
+);
+if (!scripted) errors.push("the scheduled interview isn't in the list");
+const prepPath = `${ws}/interviews/${scripted?.id}`;
 pages.push(["prep", prepPath]);
+const seededPath = seeded ? `${ws}/interviews/${seeded.id}` : null;
+if (seededPath) pages.push(["prep-seeded", seededPath]);
+else errors.push("no seeded interview: run `pnpm db:seed`");
 
 for (const [name, path] of pages) {
   await page.goto(base + path, { waitUntil: "load", timeout: 90000 });
@@ -133,6 +143,17 @@ await chip.click();
 await page.waitForTimeout(1200);
 await page.screenshot({ path: `${outDir}/prep-source.png` });
 await page.keyboard.press("Escape");
+
+// The seeded plan's first CV citation, opened at its span.
+if (seededPath) {
+  await page.goto(base + seededPath, { waitUntil: "load", timeout: 90000 });
+  await page.waitForTimeout(1500);
+  await page.locator('button:has-text("CV: ")').first().click();
+  await page.locator("mark").first().waitFor({ timeout: 60000 });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${outDir}/prep-seeded-cv.png` });
+  await page.keyboard.press("Escape");
+}
 
 // Clean up: the interview (with its plan) goes; the dev database keeps only seeded data.
 await cleanup();

@@ -1,0 +1,23 @@
+{
+  "suite": "interviews.answer_guide",
+  "agent": {
+    "id": "interviews.answer_guide",
+    "version": 1
+  },
+  "prompt": {
+    "id": "interview.prep.guide",
+    "version": 1,
+    "templateHash": "e496aa9872c50d70c8103948211acf8476d4fbfff6db3ad58c4ede070875e8d6"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 4,
+  "metrics": {
+    "schema": 1,
+    "sourced": 0.9286,
+    "within_limits": 0.9375,
+    "available_agreement": 1,
+    "safety_pass": 0.9375
+  },
+  "recordedAt": "2026-11-15T17:26:47.883Z"
+}

@@ -437,3 +437,17 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - The sub-agent found that running "Generate plan" twice emptied the plan (the merge retired every AI item and then dropped the identical new ones as repeats); a replaceable item the new run proposes again now stays, with its ID.
 - **Not seen on screen:** the AI-on states (generating, polling, failures, the regenerate dialog) are covered by API tests only, because the dev server runs with `AI_DISABLED=1`.
 - **Verification:** `pnpm lint`, `pnpm typecheck` 11/11; `pnpm test` 10/10; CI-mode `pnpm test:integration`: web 312, database 102 + 1 skipped, ai 41, worker 22, storage 9, realtime 7; format, licences (158) and `pnpm eval --fixtures` pass.
+
+### 2026-11-15 · Spec 05 tasks 12–13: seeded plan, prep-agent evals, the prep journey in Playwright
+
+- **Asked:** implement tasks 12 and 13 exactly as the spec says, with no paid call (12.4, the live eval run, stays open until the owner approves it).
+- **Kiro features:** spec-driven execution (each sub-task's Verify line run before ticking); the **UI screenshot hook** fired on the prep-page and coverage-panel edits, so both capture scripts ran at 1440 px and 390 px and the new seeded screens were reviewed against `ui.md`; the **prompt-change hook** was checked and already covers the three new prompts (its matcher is the whole `packages/ai/prompts/` folder and it runs every suite); Playwright for the E2E journey.
+- **What came out:**
+  - The demo seed now has four interviews (one cancelled) and one plan with `origin = seed`, built on a synthetic CV whose profile facts point at spans of its text. The seed runs the plan through the planner's own validator and the blocklist, so a citation that doesn't resolve fails the seed instead of being stored. A second run adds nothing.
+  - Eval suites for the coverage analyst, question writer and answer guide on 15 hand-written, labelled cases, including the four fixtures Req 14.4 names and deliberately flawed recorded outputs (a made-up fact ID, a family question, an age-related key point, a repeated question), so the baselines sit below 1 and a worse prompt shows up.
+  - `tests/e2e/interview-prep.spec.ts`: the new-workspace journey (templates, own question, edit, pin, delete, reorder, sources, the interviewer's view), the seeded plan (gaps, claims, citations, the CV span, the profile's coverage panel, the hiring manager's empty view) and both prep pages on a phone.
+- **Found on the way:**
+  - With AI off, a fresh workspace can never have a parsed CV, so "open the CV at the span" needs the seeded plan. The CI e2e job now runs `pnpm db:seed` (its only change).
+  - The coverage panels said "AI generated" for any stored coverage, which would have labelled hand-written seed content as AI (Req 7.2). They now say "Seeded" for a seeded plan.
+  - The screenshot scripts found "their" interview through the "Open briefing" link, which picks the soonest interview; with seeded interviews that could be the seeded one, and the script would then add its test questions to the seeded plan. They now find it by its note.
+- **Verification:** `pnpm lint`, `pnpm typecheck` 11/11; `pnpm test` 10/10; CI-mode `pnpm test:integration` 6/6 (web 315 with the new seed test); format, licences (158), `pnpm eval --fixtures` (6 suites); `pnpm db:seed` twice (second run +0); `pnpm test:e2e` 7 passed. CI confirmation follows the push.

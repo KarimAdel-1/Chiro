@@ -95,6 +95,8 @@ export type CvAnalysisView =
       /** The role's requirements, in the role's order, so the panel can name each one. */
       requirements: { id: string; text: string; priority: RequirementPriority }[];
       coverage: CoverageEntry[];
+      /** Who wrote the coverage: an AI run, or the demo seed (never labelled AI). */
+      origin: "ai" | "seed" | null;
       generatedAt: string | null;
       prepStatus: PrepStatusView;
     }
