@@ -2,7 +2,7 @@
 
 ## Where to work (read this first)
 
-The repository is at **`D:\kivra-crew\06-desktop-live-copilot`**: a git worktree of the Kivra repo on branch `kirocrew/spec-06-desktop-live-copilot`. **Every path in this brief is relative to that folder.** Read from it, write the spec there, and run `git` with `-C D:\kivra-crew\06-desktop-live-copilot`. It is not empty: it has `docs/`, `.kiro/`, `apps/`, `packages/`. Don't use `D:\kivra-crew` itself or any other folder, and don't touch `D:\kivra-crew\05-interview-prep` (another task works there).
+Your working directory is a git worktree of the Kivra repo, on a branch Kiro Crew created for this task. **Every path in this brief is relative to it.** It is not empty: it has `docs/`, `.kiro/`, `apps/`, `packages/`. Read and write only there. This section was added on purpose by the owner; it is not an unrequested change.
 
 ## Goal
 
