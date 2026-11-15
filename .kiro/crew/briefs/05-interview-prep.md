@@ -30,6 +30,23 @@ Exit gate (docs/product/spec.md §12): "Plan shows gaps, claims to verify, quest
 - Tenant isolation and RBAC for every new table and route (cross-workspace test per resource type), audit events, deletion cascade from candidate deletion.
 - Fake-provider tests and hand-written labelled eval fixtures for the planner; no paid calls.
 
+- **Added by the owner (15 Nov 2026), read them in spec.md §5:** FR-406 (the interviewer picks how many questions, default 8, range 3–20, and the technical/behavioural mix; "Generate more" keeps pinned and edited questions) and FR-407 ("What a good answer includes": 3–4 key points per planned question, each with a source). See also agents.md "Answer guide" and ADR-026.
+
+## Lessons from the spec 06 review (avoid these)
+
+Spec 06 was written by an earlier run and reviewed against the code. Check every name you use against the code with search before writing it. These were wrong there:
+
+- Tables are `job_requirements` and `rubric_competencies` (not `requirements` / `competencies`); see `packages/database/src/schema.ts`.
+- CV fact IDs look like `f_[a-z0-9]{8,}` (`packages/validation/src/api/candidates.ts`, `ProfileFact`), not UUIDs. Reuse that schema.
+- API routes go through `withApi` and live under `/api/v1/workspaces/[workspaceId]/…` (`apps/web/src/server/api/with-api.ts`); request bodies are capped at 1 MB.
+- Error codes are the existing UPPER_SNAKE `DomainError` codes in `packages/shared/src/errors.ts`; add new ones there in the same style.
+- AI work runs as a workflow: the web app starts it with `WorkflowRunner` from `@ii/ai/start` (see `apps/web/src/server/ai.ts` and `packages/ai/src/workflows/rubric-draft.ts`); the worker executes it; checkpoints use `RlsCheckpointSaver` with `thread_id = run.id`; budgets and the ledger hang off the run.
+- Agent registry entries need the fields in `packages/ai/src/registry/agents.ts` (`retry.maxAttempts` ≥ 1, permissions from `PERMISSIONS_LIST`); prompts live in `packages/ai/prompts/<id>/v<N>.md`.
+- Quotes are checked with `locateQuote` / `checkGrounding` in `packages/ai/src/safety/`.
+- AI features must be off when `aiConfigured()` is false (`AI_DISABLED=1` in E2E and CI), so plan how E2E proves the plan without paid calls (fake provider or seeded plan).
+- The Interviews screen has demo types in `apps/web/src/lib/demo/app-data.ts` (`Interview.status`: `scheduled | live | awaiting_review | completed`); map real data into it rather than inventing new statuses (ui.md).
+- Spec 06 is now merged at `.kiro/specs/06-desktop-live-copilot/`: align with its names for interviews and sessions, and own the `interviews` / `interview_participants` / `interview_plans` tables it depends on.
+
 Out of scope: the desktop app, live copilot, session capture (spec 06); ratings, reports, score (spec 03); question bank FR-405 is P1 (mention as out of scope unless trivially needed for planned questions).
 
 ## Format rules

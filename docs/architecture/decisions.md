@@ -193,3 +193,41 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 - Packages: `@opentelemetry/sdk-trace` 3.1.1 (it replaces `sdk-trace-base`, whose latest release peers on an older `@opentelemetry/api`), `exporter-trace-otlp-http` 0.301.2, `resources` 3.1.1, `context-async-hooks` 3.1.1; all Apache-2.0, all passed the licence gate.
 
 **Why:** content in traces would be one more place where CV and transcript text is stored, with its own retention and deletion problem (candidate deletion must cascade, spec §10). Debugging needs IDs, which lead back to the content in the database under RLS. Revisit only with a retention-aware content sink.
+
+## ADR-024 — OCR fallback for CVs through a vision model · Accepted
+
+**Date:** 15 November 2026.
+**Context:** CV text comes from pdf.js (PDF) and the DOCX reader. Scanned or photographed CVs have no text layer and fail with `no_text`; some PDFs have a text layer that comes out garbled (fonts without a character map) or in the wrong order (two-column layouts). The owner wants CV reading to be reliable ("it will not fail").
+**Decision:**
+
+- After normal extraction, a **quality check in code** decides whether the text is usable: enough characters for the page count, mostly letters and digits, recognisable words. If not, the worker runs the **OCR fallback**.
+- OCR renders each page to an image in the worker and sends it to a vision-capable model **through the AI gateway** (new tier `vision`, configured by env like the others), with the Responses API `input_image` content item. The model returns the page's text in reading order; the output is validated, and spans point into the OCR text, which is stored as the document's text like extracted text.
+- Budget-capped per document and per workspace; counted in the `llm_usage` ledger; the prompt says the page is data, never instructions (prompt injection in an image).
+- Only files that fail the quality check are sent. If OCR also fails, the CV shows "Couldn't read the file" with the reason, as today.
+  **Why:** a vision model reads scans, photos and odd layouts well, and it fits the gateway, budgets and ledger we already have. Local Tesseract (Apache-2.0) was the alternative: no data leaves the server, but it needs a native binary in the Docker image and handles photos and columns worse.
+  **Consequences:** page images of some CVs go to OpenAI under the same no-training, no-retention terms as the text (spec §10). The CV test set gains real-world formats (two-column, Canva-style, scanned, photographed), all synthetic.
+
+## ADR-025 — Practice interviews with a voice simulated candidate · Accepted
+
+**Date:** 15 November 2026.
+**Context:** judges get a web link and test logins, and many won't install the Windows desktop app, so they would never see the live copilot. The owner also wants inexperienced interviewers to be able to rehearse. Decision: a real product feature, practice interviews, which is also the judges' demo (spec M17).
+**Decision:**
+
+- Runs **in the browser** (web app), no install. The interviewer speaks; speech-to-text uses the same realtime transcription and short-lived token path as the desktop app (ADR-009). The simulated candidate's answers come from a `simulated-candidate` agent through the gateway and are spoken with text-to-speech (`client.audio.speech.create`, model and voice from env), streamed back to the browser.
+- The transcript goes through the **same copilot engine** (a `TranscriptSource` for practice), so suggestions, coverage, key points, term explanations and contradictions behave as in a real interview; afterwards the same assessment agents draft the review.
+- Personas and their CVs are **fictional and synthetic**, labelled "Simulated candidate" everywhere. A real candidate's CV can't be used as a persona.
+- Practice data lives apart from hiring data (own tables or a `practice` flag enforced in queries), never appears in pipelines, lists, comparisons, scores or fairness reports, and is deleted after 7 days by default.
+- Per-session and per-workspace daily spend caps, a session time limit; voice failure falls back to text, model failure to a scripted persona.
+  **Why:** the most convincing demo is a judge in the interviewer's seat. As a feature it trains interviewers without risking a real candidate. It doesn't break "no AI interviewer": the AI plays the candidate and never interviews real people.
+  **Consequences:** text-to-speech and transcription costs per practice minute; more moving parts on judging day, mitigated by the caps and fallbacks.
+
+## ADR-026 — Agents draft everything; people confirm the ratings that count · Accepted
+
+**Date:** 15 November 2026.
+**Context:** the owner asked whether agents should produce the final score and ranking, so that interviewers without deep technical knowledge can rely on them. Discussed and settled: keep human confirmation, and make it easier.
+**Decision:**
+
+- Agents draft every verdict, rating and the draft score, from all available sources (rubric, requirements, CV, transcript, question bank, company policy). The interviewer confirms: accept, or change with a reason.
+- The score the hiring team sees is computed in code from **confirmed** ratings (agents.md §3). Kivra doesn't rank candidates or name a preferred one; users may sort.
+- To keep confirmation quick but real: each rating shows its quotes and the rubric anchor it matched; "Accept all" is available once every rating has been opened at least once, and opens are recorded (FR-611). "What a good answer includes" and term explanations help interviewers judge answers outside their own expertise (FR-407, FR-522, FR-523).
+  **Why:** EU AI Act (AI in hiring is high-risk and requires human oversight), GDPR Article 22 (decisions based solely on automated processing) and bias-audit rules such as NYC Local Law 144; an LLM-produced number isn't reproducible; and human-confirmed, explainable scoring is the product's main trust message.

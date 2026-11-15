@@ -69,6 +69,7 @@ Authorization: every record has a `workspace_id`; deny by default; check members
 | M9  | Privacy, candidate notice and consent, audit, retention                                          | P0   |
 | M15 | Company hiring policy: competency weights, must-haves, knock-outs, languages, custom rules       | P0   |
 | M16 | Assessment agents: answer evaluation, CV consistency, communication & language, candidate score  | P0   |
+| M17 | Practice interviews with a simulated candidate (voice), also the judges' demo                    | P0   |
 | M10 | Manual upload of recordings made outside the app (v1 batch flow)                                 | P1   |
 | M13 | Browser-capture fallback for users who can't install the desktop app                             | P1   |
 | M14 | macOS desktop build                                                                              | P1   |
@@ -177,6 +178,7 @@ Priority: P0 = MVP, P1 = after MVP, P2 = future.
 - FR-306 P0 Candidate timeline: interviews, reports, ratings, stage changes, notes.
 - FR-307 P1 Candidate search and filters; duplicate detection.
 - FR-308 P1 Bulk CV import.
+- FR-309 P0 CV reading never silently fails: a PDF without usable text (scanned or photographed, or text that comes out garbled) is read with an OCR fallback through the AI gateway (a vision-capable model, budget-capped; ADR-024). Facts from OCR text keep their source spans like any other. Only if OCR also fails does the CV show "Couldn't read the file", with the reason.
 
 ### M4 Interview prep
 
@@ -185,6 +187,8 @@ Priority: P0 = MVP, P1 = after MVP, P2 = future.
 - FR-403 P0 Every plan item cites its source (CV span, requirement, previous report).
 - FR-404 P0 Interviewer can edit, reorder, pin and delete planned questions.
 - FR-405 P1 Question bank per workspace/role.
+- FR-406 P0 The interviewer chooses how many questions the plan proposes (default 8, range 3–20) and the mix (e.g. technical / behavioural share), and can ask for more without losing pinned or edited questions.
+- FR-407 P0 Every planned question carries "What a good answer includes": 3–4 key points from the requirements, rubric anchors and the question bank's expected answer when there is one, so an interviewer can follow an answer without knowing the technology. Key points cite their source like any plan item.
 
 ### M5 Desktop interview app
 
@@ -223,6 +227,13 @@ _Later_
 - FR-519 P1 macOS build; browser-capture fallback; auto-update and signed installers; IT-friendly deployment packages.
 - FR-520 P1 Multiple interviewers in one session; elapsed time and time-budget hints per section.
 
+_Interviewer support (added 15 Nov 2026)_
+
+- FR-521 P0 Contradictions within the interview: the copilot keeps a running list of the candidate's factual claims (employers, dates and durations, roles, team sizes, technologies, project scope) and compares each new claim with earlier ones and with the CV. A clash shows a neutral clarification suggestion with both quotes and both timestamps. Wording is "to clarify" / "doesn't match", never "inconsistent", "lie" or anything about honesty; opinions and feelings are not claims.
+- FR-522 P0 Suggested questions carry "What a good answer includes" (3–4 key points), like planned questions (FR-407).
+- FR-523 P0 Term explanations: the interviewer can tap a technical term in a question, a key point or the transcript and get a one-line plain explanation. Interviewer-only, never stored with the candidate's record, never an input to assessment.
+- FR-524 P0 The interviewer can tick or untick a coverage item by hand; manual changes are stored separately from the AI's and win. Must-haves are listed first, with a quiet "not covered yet" reminder after about two-thirds of the planned time.
+
 ### M6 Ratings
 
 - FR-601 P0 Rating scale is rubric-defined behavioral levels (default: Not assessed, Below, Partially meets, Meets, Exceeds).
@@ -235,6 +246,8 @@ _Later_
 - FR-608 P0 Communication assessment uses transcript content only (clarity, structure, relevance, explaining complex ideas, answering the question asked). Accent, tone, pitch, pace, pauses and fluency are never inputs.
 - FR-609 P0 Language proficiency is assessed only when the role defines a required language and level, and only against that level.
 - FR-610 P0 CV consistency check: per CV claim, supported / contradicted / not discussed, with both quotes, neutrally worded.
+- FR-611 P0 Confirming proposed ratings: each proposed rating shows its supporting and contradictory quotes and the rubric anchor it matched. "Accept all" is allowed only after the interviewer has opened every rating at least once; the system records which ratings were opened. This keeps the human check real without making the interviewer judge from scratch (ADR-026).
+- FR-612 P0 The report has a "Points to clarify" section: contradictions within the interview (FR-521) and against the CV, each with both quotes and timestamps, neutrally worded, for the next round.
 
 ### M7 Reports
 
@@ -281,6 +294,17 @@ _Later_
 
 - FR-1601 P0 Agents as listed in [agents.md](agents.md), each a versioned registry entry with its own prompt, tier, tools, budget and output schema.
 - FR-1602 P0 Every agent output is a draft until a person confirms it; agent outputs and human decisions are stored and shown separately.
+
+### M17 Practice interviews (simulated candidate)
+
+A real product feature (interviewer training and rehearsal) and the judges' demo. The AI plays a **fictional** candidate; it never interviews real people (ADR-025).
+
+- FR-1701 P0 A user can start a practice interview for a role from the web app: pick a simulated-candidate persona (fictional name, synthetic CV, seniority, strengths and gaps), then interview it **by voice** in the browser: the interviewer speaks, the candidate answers with an AI voice. Text input is the fallback when there's no microphone.
+- FR-1702 P0 The practice interview runs through the same copilot as a real one: transcript, coverage, suggestions with sources, "What a good answer includes", term explanations, contradictions. Afterwards the same assessment agents draft the review, so the user sees the whole flow.
+- FR-1703 P0 Personas can include deliberate weak spots chosen by the user: a vague answer, a claim that contradicts the CV, a statement that contradicts an earlier answer, a requirement the candidate doesn't know. Persona and CV are synthetic and labelled "Simulated candidate" everywhere; no real person's CV can be used as a persona.
+- FR-1704 P0 Practice data is separate from real hiring data: practice interviews never appear in pipelines, candidate lists, comparisons, scores or fairness reports, and are deleted after the workspace's practice retention period (default 7 days).
+- FR-1705 P0 Cost and reliability: a per-session spend cap and a per-workspace daily cap; a time limit per session; if voice fails, the session continues in text; if the model fails, a scripted persona fallback keeps the demo going. The judges' demo account has its own caps.
+- FR-1706 P0 No consent gate is needed (no real candidate), but the interviewer's own microphone audio is processed only for the session and never kept beyond the practice retention period.
 
 ---
 
@@ -525,16 +549,16 @@ Validation rejects unknown IDs, made-up segment IDs, quotes that don't match the
 
 ## 12. Roadmap (hackathon)
 
-| Phase                        | Scope                                                                                                                                                                                                                                                | Exit gate                                                                                                                                  |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0 Foundation                 | Monorepo, auth, workspaces, RBAC, DB, audit base, private storage, CI                                                                                                                                                                                | Create a workspace, invite a member, tenant-isolation test passes                                                                          |
-| 1a AI engine                 | `packages/ai` per `.kiro/specs/02-ai-engine`: gateway, model router, budgets, usage ledger, agent/prompt/tool registries, LangGraph runtime with RLS checkpoints, safety layer, RAG, tracing, evaluation harness                                     | Sample multi-agent workflow runs checkpointed, resumable, within budget, traced and tenant-isolated                                        |
-| 1 Roles & candidates         | Roles, requirements, rubric editor + versions, candidates, CV upload + parsing, applications, pipeline                                                                                                                                               | Role + rubric + candidate with a parsed CV in a pipeline                                                                                   |
-| 2 Prep                       | Interview scheduling, interview plan generation with sources                                                                                                                                                                                         | Plan shows gaps, claims to verify, questions with citations                                                                                |
-| 3 Desktop app + live copilot | Capture spike; Electron app (Windows): sign-in, briefing, consent gate, both capture modes, local recording + chunked upload, session record sync; realtime server, streaming STT, transcript, coverage, suggestions, actions; dashboard live status | Live mock interview produces cited suggestions within the latency target; recording and session details appear on the dashboard afterwards |
-| 4 Ratings & reports          | Assessment agents per `.kiro/specs/03-assessment-agents`: answer review, CV consistency, proposed ratings (incl. communication/language), policy checks, 0–100 score, report, human confirmation and approval                                        | Approved report with confirmed ratings, every claim cited                                                                                  |
-| 5 Selection                  | Comparison grid, weighted view, decisions                                                                                                                                                                                                            | Two candidates compared; human decision recorded                                                                                           |
-| 6 Hardening & demo           | Security tests, deletion, a11y, seed data, demo script, Kiro write-up                                                                                                                                                                                | Clean-setup demo runs end to end                                                                                                           |
+| Phase                        | Scope                                                                                                                                                                                                                                                                                                                           | Exit gate                                                                                                                                                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 Foundation                 | Monorepo, auth, workspaces, RBAC, DB, audit base, private storage, CI                                                                                                                                                                                                                                                           | Create a workspace, invite a member, tenant-isolation test passes                                                                                                                                                     |
+| 1a AI engine                 | `packages/ai` per `.kiro/specs/02-ai-engine`: gateway, model router, budgets, usage ledger, agent/prompt/tool registries, LangGraph runtime with RLS checkpoints, safety layer, RAG, tracing, evaluation harness                                                                                                                | Sample multi-agent workflow runs checkpointed, resumable, within budget, traced and tenant-isolated                                                                                                                   |
+| 1 Roles & candidates         | Roles, requirements, rubric editor + versions, candidates, CV upload + parsing, applications, pipeline                                                                                                                                                                                                                          | Role + rubric + candidate with a parsed CV in a pipeline                                                                                                                                                              |
+| 2 Prep                       | Interview scheduling, interview plan generation with sources                                                                                                                                                                                                                                                                    | Plan shows gaps, claims to verify, questions with citations                                                                                                                                                           |
+| 3 Desktop app + live copilot | Capture spike; Electron app (Windows): sign-in, briefing, consent gate, both capture modes, local recording + chunked upload, session record sync; realtime server, streaming STT, transcript, coverage, suggestions, actions; dashboard live status; practice interviews with a voice simulated candidate in the browser (M17) | Live mock interview produces cited suggestions within the latency target; recording and session details appear on the dashboard afterwards; a judge can run a voice practice interview in the browser with no install |
+| 4 Ratings & reports          | Assessment agents per `.kiro/specs/03-assessment-agents`: answer review, CV consistency, proposed ratings (incl. communication/language), policy checks, 0–100 score, report, human confirmation and approval                                                                                                                   | Approved report with confirmed ratings, every claim cited                                                                                                                                                             |
+| 5 Selection                  | Comparison grid, weighted view, decisions                                                                                                                                                                                                                                                                                       | Two candidates compared; human decision recorded                                                                                                                                                                      |
+| 6 Hardening & demo           | Security tests, deletion, a11y, seed data, demo script, Kiro write-up                                                                                                                                                                                                                                                           | Clean-setup demo runs end to end                                                                                                                                                                                      |
 
 Cut first if time runs short: PDF export, client orgs, SSO, manual recording upload, multi-interviewer sessions, macOS build, browser-capture fallback, batch re-transcription (use the live transcript).
 
@@ -551,6 +575,8 @@ Cut first if time runs short: PDF export, client orgs, SSO, manual recording upl
 7. **2:50–3:00** Trust: humans decide, everything is cited, consent and audit built in.
 
 Keep a pre-recorded fallback audio fixture that can be "played into" the live mode if the venue network or providers fail. Label it as synthetic.
+
+**Judges try it themselves:** the test account opens a practice interview (M17) in the browser, with no install: the judge interviews a simulated candidate by voice and sees the copilot, then the drafted review. The demo account has its own spend caps and a scripted fallback persona.
 
 ---
 

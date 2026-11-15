@@ -36,14 +36,14 @@ Six runtime parts. Audio goes from the desktop straight to OpenAI (ADR-009). Onl
 
 Status flow to the dashboard: the desktop sends `start`, `end` and the session record to `apps/web`; `apps/realtime` and the worker report transitions to the server code that owns the status machine; the dashboard receives status changes (no transcript text) over the same realtime channel and refetches the session.
 
-| Part            | Job in this phase                                                                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/desktop`  | Sign-in, interview list, briefing, audio check, consent gate, capture, local encrypted recording, resumable upload, live window, session record. No business rules.        |
-| `apps/realtime` | Authenticate the socket, check tenant and consent, store final segments, detect turns, run the copilot graph, validate and push suggestions and coverage, store actions.  |
-| `apps/web`      | REST API (`withApi`), `/stt-token`, upload endpoints, session record, status machine, playback URLs, dashboard screens (connect the existing screens, per `ui.md`).       |
-| `apps/worker`   | Finalise uploads (whole-file checksum), retention deletion, storage purge after cascade delete, stuck-session sweeper.                                                    |
-| `packages/*`    | `database` (schema, repositories, RLS), `validation` (HTTP and WS Zod schemas shared with the desktop), `storage`, `ai` (copilot graph, agent entry, safety), `shared`.   |
-| OpenAI          | Realtime transcription (desktop direct, token minted by the API). LLM calls only through the AI gateway.                                                                  |
+| Part            | Job in this phase                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/desktop`  | Sign-in, interview list, briefing, audio check, consent gate, capture, local encrypted recording, resumable upload, live window, session record. No business rules.      |
+| `apps/realtime` | Authenticate the socket, check tenant and consent, store final segments, detect turns, run the copilot graph, validate and push suggestions and coverage, store actions. |
+| `apps/web`      | REST API (`withApi`), `/stt-token`, upload endpoints, session record, status machine, playback URLs, dashboard screens (connect the existing screens, per `ui.md`).      |
+| `apps/worker`   | Finalise uploads (whole-file checksum), retention deletion, storage purge after cascade delete, stuck-session sweeper.                                                   |
+| `packages/*`    | `database` (schema, repositories, RLS), `validation` (HTTP and WS Zod schemas shared with the desktop), `storage`, `ai` (copilot graph, agent entry, safety), `shared`.  |
+| OpenAI          | Realtime transcription (desktop direct, token minted by the API). LLM calls only through the AI gateway.                                                                 |
 
 **Trust boundaries.** The desktop is untrusted. Every REST call and WebSocket message is authenticated, authorised (membership, role, assignment, consent), validated with Zod and scoped to one workspace before any write. Transcript, CV and notes are data, never instructions.
 
@@ -178,25 +178,25 @@ One additive migration creates the enums, tables, triggers, RLS policies and gra
 
 All routes live under `apps/web/src/app/api/v1/`, use `withApi` (authenticate → authorise → Zod → tenant scope → audit), and return the standard error body `{ error: { code, message } }`. Request and response schemas live in `packages/validation/src/desktop.ts` and are imported by the desktop, so both sides share one definition. Desktop calls send `Authorization: Bearer <desktop token>` (Req 1). No response contains a storage key, a permanent media URL or a provider secret.
 
-| Route                                              | Who                       | Purpose                                                                 | Reqs        |
-| -------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------- | ----------- |
-| `POST /desktop/auth/start`, `/exchange`, `/revoke` | any user (browser step)   | Browser sign-in, code exchange with PKCE, revoke                        | 1           |
-| `GET /desktop/interviews/today`                    | interviewer               | Assigned interviews for today                                           | 2           |
-| `GET /interviews/:id/briefing`                     | assigned interviewer      | CV summary, requirements, plan, follow-ups                              | 3           |
-| `POST /interviews/:id/consent`                     | assigned interviewer      | Record the notice confirmation                                          | 8           |
-| `POST /interviews/:id/sessions`                    | assigned interviewer      | Start a session (needs consent)                                         | 5, 8, 20    |
-| `POST /sessions/:id/stt-token`                     | assigned interviewer      | Mint a short-lived OpenAI client secret for one channel | 4           |
-| `POST /sessions/:id/events`                        | assigned interviewer      | Append pause, resume, disconnect, quality events                        | 10, 19      |
-| `POST /sessions/:id/media/:channel`                | assigned interviewer      | Open an upload (manifest: mime, expected chunks, sha256)                | 9           |
-| `PUT /sessions/:id/media/:channel/chunks/:idx`     | assigned interviewer      | Upload one chunk (body bytes, `x-chunk-sha256`); idempotent             | 9           |
-| `GET /sessions/:id/media/:channel`                 | assigned interviewer      | Upload state: stored chunk indexes, so the app resumes                  | 9           |
-| `POST /sessions/:id/media/:channel/complete`       | assigned interviewer      | Enqueue the whole-file checksum job                                     | 9, 20       |
-| `POST /sessions/:id/record`                        | assigned interviewer      | Send the session record (idempotent by `sessionId`)                     | 19          |
-| `POST /sessions/:id/end`                           | assigned interviewer      | End the session: `in_progress → syncing`                                | 20          |
-| `GET /sessions/:id`                                | owner, recruiter, assigned| Status, duration, events, record (no text)                              | 20          |
-| `GET /sessions/:id/transcript`                     | owner, recruiter, assigned| Segments for playback                                                   | 21          |
-| `POST /sessions/:id/playback-url`                  | owner, recruiter, assigned| Short-lived signed GET URL for one channel; audited `recording.accessed`| 21, 23      |
-| `GET/PUT /workspaces/:id/capture-settings`         | owner                     | Recording on/off, retention, consent mode, notice text                  | 8, 22       |
+| Route                                              | Who                        | Purpose                                                                  | Reqs     |
+| -------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------ | -------- |
+| `POST /desktop/auth/start`, `/exchange`, `/revoke` | any user (browser step)    | Browser sign-in, code exchange with PKCE, revoke                         | 1        |
+| `GET /desktop/interviews/today`                    | interviewer                | Assigned interviews for today                                            | 2        |
+| `GET /interviews/:id/briefing`                     | assigned interviewer       | CV summary, requirements, plan, follow-ups                               | 3        |
+| `POST /interviews/:id/consent`                     | assigned interviewer       | Record the notice confirmation                                           | 8        |
+| `POST /interviews/:id/sessions`                    | assigned interviewer       | Start a session (needs consent)                                          | 5, 8, 20 |
+| `POST /sessions/:id/stt-token`                     | assigned interviewer       | Mint a short-lived OpenAI client secret for one channel                  | 4        |
+| `POST /sessions/:id/events`                        | assigned interviewer       | Append pause, resume, disconnect, quality events                         | 10, 19   |
+| `POST /sessions/:id/media/:channel`                | assigned interviewer       | Open an upload (manifest: mime, expected chunks, sha256)                 | 9        |
+| `PUT /sessions/:id/media/:channel/chunks/:idx`     | assigned interviewer       | Upload one chunk (body bytes, `x-chunk-sha256`); idempotent              | 9        |
+| `GET /sessions/:id/media/:channel`                 | assigned interviewer       | Upload state: stored chunk indexes, so the app resumes                   | 9        |
+| `POST /sessions/:id/media/:channel/complete`       | assigned interviewer       | Enqueue the whole-file checksum job                                      | 9, 20    |
+| `POST /sessions/:id/record`                        | assigned interviewer       | Send the session record (idempotent by `sessionId`)                      | 19       |
+| `POST /sessions/:id/end`                           | assigned interviewer       | End the session: `in_progress → syncing`                                 | 20       |
+| `GET /sessions/:id`                                | owner, recruiter, assigned | Status, duration, events, record (no text)                               | 20       |
+| `GET /sessions/:id/transcript`                     | owner, recruiter, assigned | Segments for playback                                                    | 21       |
+| `POST /sessions/:id/playback-url`                  | owner, recruiter, assigned | Short-lived signed GET URL for one channel; audited `recording.accessed` | 21, 23   |
+| `GET/PUT /workspaces/:id/capture-settings`         | owner                      | Recording on/off, retention, consent mode, notice text                   | 8, 22    |
 
 **Rules for every route**
 
@@ -208,14 +208,14 @@ All routes live under `apps/web/src/app/api/v1/`, use `withApi` (authenticate �
 
 ```ts
 const CaptureMode = z.enum(["video_call", "in_person"]);
-const Channel = z.enum(["mic", "system", "mixed"]);   // media channel; "mixed" is used for in-person capture
+const Channel = z.enum(["mic", "system", "mixed"]); // media channel; "mixed" is used for in-person capture
 const MediaChannelParam = z.strictObject({ channel: Channel });
 
 export const ConsentBody = z.strictObject({
   confirmed: z.literal(true),
-  noticeVersion: z.number().int().min(1),     // must equal the workspace's current version
+  noticeVersion: z.number().int().min(1), // must equal the workspace's current version
   consentMode: z.enum(["notice_only", "explicit_agreement"]),
-  candidateAgreed: z.boolean().optional(),    // required true when mode = explicit_agreement
+  candidateAgreed: z.boolean().optional(), // required true when mode = explicit_agreement
 });
 
 export const StartSessionBody = z.strictObject({
@@ -228,20 +228,31 @@ export const StartSessionBody = z.strictObject({
 
 export const SttTokenBody = z.strictObject({ channel: z.enum(["mic", "system"]) });
 export const SttTokenResponse = z.strictObject({
-  clientSecret: z.string(),            // never logged
-  expiresAt: z.string().datetime(),    // minutes, not hours
-  model: z.string(),                   // from env, via the adapter
+  clientSecret: z.string(), // never logged
+  expiresAt: z.string().datetime(), // minutes, not hours
+  model: z.string(), // from env, via the adapter
   channel: z.enum(["mic", "system"]),
 });
 
 export const SessionEventBody = z.strictObject({
-  events: z.array(z.strictObject({
-    seq: z.number().int().min(0),
-    atMs: z.number().int().min(0),
-    type: z.enum(["paused", "resumed", "disconnected", "reconnected", "quality_warning",
-                  "capture_stopped", "capture_restarted"]),
-    code: z.string().max(40).optional(),
-  })).max(100),
+  events: z
+    .array(
+      z.strictObject({
+        seq: z.number().int().min(0),
+        atMs: z.number().int().min(0),
+        type: z.enum([
+          "paused",
+          "resumed",
+          "disconnected",
+          "reconnected",
+          "quality_warning",
+          "capture_stopped",
+          "capture_restarted",
+        ]),
+        code: z.string().max(40).optional(),
+      }),
+    )
+    .max(100),
 });
 
 export const MediaOpenBody = z.strictObject({
@@ -267,38 +278,58 @@ export const SessionRecordBody = z.strictObject({
   captureMode: CaptureMode,
   pauses: z.array(z.strictObject({ fromMs: z.number().int(), toMs: z.number().int() })).max(200),
   reconnects: z.number().int().min(0),
-  audioQuality: z.strictObject({ warnings: z.number().int().min(0), codes: z.array(z.string().max(40)).max(20) }),
+  audioQuality: z.strictObject({
+    warnings: z.number().int().min(0),
+    codes: z.array(z.string().max(40)).max(20),
+  }),
   questionsAsked: z.number().int().min(0),
-  finalCoverage: z.array(z.strictObject({
-    targetType: z.enum(["competency", "requirement", "claim"]),
-    targetId: z.string(),
-    level: z.enum(["not_covered", "touched", "covered"]),
-  })).max(200),
+  finalCoverage: z
+    .array(
+      z.strictObject({
+        targetType: z.enum(["competency", "requirement", "claim"]),
+        targetId: z.string(),
+        level: z.enum(["not_covered", "touched", "covered"]),
+      }),
+    )
+    .max(200),
   appVersion: z.string().max(32),
 });
 // browser sign-in (Req 1)
 export const DesktopAuthStartBody = z.strictObject({
-  codeChallenge: z.string().min(43).max(128), codeChallengeMethod: z.literal("S256"),
+  codeChallenge: z.string().min(43).max(128),
+  codeChallengeMethod: z.literal("S256"),
   deviceLabel: z.string().max(60).optional(),
 });
 export const DesktopAuthExchangeBody = z.strictObject({
-  code: z.string().min(16).max(256), codeVerifier: z.string().min(43).max(128),
+  code: z.string().min(16).max(256),
+  codeVerifier: z.string().min(43).max(128),
 });
 export const DesktopAuthExchangeResponse = z.strictObject({
-  token: z.string(), expiresAt: z.string().datetime(),
+  token: z.string(),
+  expiresAt: z.string().datetime(),
   user: z.strictObject({ id: z.string().uuid(), name: z.string() }),
 });
 
 // responses for web playback (Req 21)
 export const TranscriptResponse = z.strictObject({
-  segments: z.array(z.strictObject({
-    id: z.string().uuid(), seq: z.number().int(), startMs: z.number().int(), endMs: z.number().int(),
-    speaker: z.string(), speakerRole: z.enum(["interviewer", "candidate", "other"]),
-    text: z.string().nullable(), edited: z.boolean(),   // null after transcript retention
-  })),
+  segments: z.array(
+    z.strictObject({
+      id: z.string().uuid(),
+      seq: z.number().int(),
+      startMs: z.number().int(),
+      endMs: z.number().int(),
+      speaker: z.string(),
+      speakerRole: z.enum(["interviewer", "candidate", "other"]),
+      text: z.string().nullable(),
+      edited: z.boolean(), // null after transcript retention
+    }),
+  ),
 });
 export const PlaybackUrlBody = z.strictObject({ channel: Channel });
-export const PlaybackUrlResponse = z.strictObject({ url: z.string().url(), expiresAt: z.string().datetime() });
+export const PlaybackUrlResponse = z.strictObject({
+  url: z.string().url(),
+  expiresAt: z.string().datetime(),
+});
 ```
 
 Strict objects reject unknown keys. A `SessionRecordBody` has no field for voice, tone, pace or pause measures, and the pause list is only the interviewer's own pause button. Participants, consent and notes come from server rows, not from the body, so the desktop cannot forge them.
@@ -325,8 +356,12 @@ One socket per session from the desktop. A second socket type is for the dashboa
 
 const SourceRef = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("cv"), factId: z.string().uuid(), quote: z.string() }),
-  z.strictObject({ kind: z.literal("transcript"), segmentIds: z.array(z.string().uuid()).min(1),
-                   quote: z.string(), atMs: z.number().int().min(0) }),
+  z.strictObject({
+    kind: z.literal("transcript"),
+    segmentIds: z.array(z.string().uuid()).min(1),
+    quote: z.string(),
+    atMs: z.number().int().min(0),
+  }),
   z.strictObject({ kind: z.literal("requirement"), requirementId: z.string().uuid() }),
   z.strictObject({ kind: z.literal("competency"), competencyId: z.string().uuid() }),
   z.strictObject({ kind: z.literal("previous_report"), reportId: z.string().uuid() }),
@@ -334,19 +369,41 @@ const SourceRef = z.discriminatedUnion("kind", [
 
 // desktop → server
 export const ClientMessage = z.discriminatedUnion("t", [
-  z.strictObject({ t: z.literal("join"), ticket: z.string(), sessionId: z.string().uuid(),
-                   lastServerSeq: z.number().int().min(0).default(0) }),
-  z.strictObject({ t: z.literal("segment"), clientSeq: z.number().int().min(0),
-                   startMs: z.number().int().min(0), endMs: z.number().int().min(0),
-                   speaker: z.string().max(40), speakerRole: z.enum(["interviewer", "candidate", "other"]),
-                   text: z.string().min(1).max(4000), confidence: z.number().min(0).max(1).optional() }),
-  z.strictObject({ t: z.literal("speaker_fix"), segmentId: z.string().uuid(),
-                   speakerRole: z.enum(["interviewer", "candidate", "other"]) }),
-  z.strictObject({ t: z.literal("candidate_speaker"), speaker: z.string().max(40) }),   // in-person click
-  z.strictObject({ t: z.literal("action"), actionId: z.string().uuid(),
-                   suggestionId: z.string().uuid(), action: z.enum(["asked", "dismissed", "pinned"]) }),
-  z.strictObject({ t: z.literal("note"), noteId: z.string().uuid(), kind: z.enum(["note", "flag"]),
-                   atMs: z.number().int().min(0), text: z.string().max(1000).optional() }),
+  z.strictObject({
+    t: z.literal("join"),
+    ticket: z.string(),
+    sessionId: z.string().uuid(),
+    lastServerSeq: z.number().int().min(0).default(0),
+  }),
+  z.strictObject({
+    t: z.literal("segment"),
+    clientSeq: z.number().int().min(0),
+    startMs: z.number().int().min(0),
+    endMs: z.number().int().min(0),
+    speaker: z.string().max(40),
+    speakerRole: z.enum(["interviewer", "candidate", "other"]),
+    text: z.string().min(1).max(4000),
+    confidence: z.number().min(0).max(1).optional(),
+  }),
+  z.strictObject({
+    t: z.literal("speaker_fix"),
+    segmentId: z.string().uuid(),
+    speakerRole: z.enum(["interviewer", "candidate", "other"]),
+  }),
+  z.strictObject({ t: z.literal("candidate_speaker"), speaker: z.string().max(40) }), // in-person click
+  z.strictObject({
+    t: z.literal("action"),
+    actionId: z.string().uuid(),
+    suggestionId: z.string().uuid(),
+    action: z.enum(["asked", "dismissed", "pinned"]),
+  }),
+  z.strictObject({
+    t: z.literal("note"),
+    noteId: z.string().uuid(),
+    kind: z.enum(["note", "flag"]),
+    atMs: z.number().int().min(0),
+    text: z.string().max(1000).optional(),
+  }),
   z.strictObject({ t: z.literal("pause"), atMs: z.number().int().min(0) }),
   z.strictObject({ t: z.literal("resume"), atMs: z.number().int().min(0) }),
   z.strictObject({ t: z.literal("ping") }),
@@ -354,23 +411,47 @@ export const ClientMessage = z.discriminatedUnion("t", [
 
 // server → desktop
 export const ServerMessage = z.discriminatedUnion("t", [
-  z.strictObject({ t: z.literal("joined"), serverSeq: z.number().int(), coverage: CoverageState,
-                   openSuggestions: z.array(SuggestionOut), llmAvailable: z.boolean() }),
-  z.strictObject({ t: z.literal("ack"), clientSeq: z.number().int(), segmentId: z.string().uuid() }),
-  z.strictObject({ t: z.literal("suggestions"), serverSeq: z.number().int(), turnSeq: z.number().int(),
-                   items: z.array(SuggestionOut).min(1).max(5), degraded: z.boolean() }),
-  z.strictObject({ t: z.literal("coverage"), serverSeq: z.number().int(), turnSeq: z.number().int(),
-                   changes: z.array(CoverageChange) }),
-  z.strictObject({ t: z.literal("status"), state: z.enum(["live", "llm_paused", "budget_spent"]),
-                   message: z.string().max(120) }),
+  z.strictObject({
+    t: z.literal("joined"),
+    serverSeq: z.number().int(),
+    coverage: CoverageState,
+    openSuggestions: z.array(SuggestionOut),
+    llmAvailable: z.boolean(),
+  }),
+  z.strictObject({
+    t: z.literal("ack"),
+    clientSeq: z.number().int(),
+    segmentId: z.string().uuid(),
+  }),
+  z.strictObject({
+    t: z.literal("suggestions"),
+    serverSeq: z.number().int(),
+    turnSeq: z.number().int(),
+    items: z.array(SuggestionOut).min(1).max(5),
+    degraded: z.boolean(),
+  }),
+  z.strictObject({
+    t: z.literal("coverage"),
+    serverSeq: z.number().int(),
+    turnSeq: z.number().int(),
+    changes: z.array(CoverageChange),
+  }),
+  z.strictObject({
+    t: z.literal("status"),
+    state: z.enum(["live", "llm_paused", "budget_spent"]),
+    message: z.string().max(120),
+  }),
   z.strictObject({ t: z.literal("error"), code: z.string(), message: z.string().max(200) }),
   z.strictObject({ t: z.literal("pong") }),
 ]);
 
 // dashboard ← server (no transcript text, no suggestions)
 export const DashboardMessage = z.strictObject({
-  t: z.literal("session_status"), sessionId: z.string().uuid(), interviewId: z.string().uuid(),
-  status: z.enum(["in_progress", "syncing", "completed", "failed"]), failureCode: z.string().optional(),
+  t: z.literal("session_status"),
+  sessionId: z.string().uuid(),
+  interviewId: z.string().uuid(),
+  status: z.enum(["in_progress", "syncing", "completed", "failed"]),
+  failureCode: z.string().optional(),
 });
 ```
 
@@ -404,7 +485,7 @@ Turn detection, debounce, ordering and fallback are plain code in `apps/realtime
 
 ### Graph
 
-A `StateGraph` with the node order below. Nodes marked *code* contain no model call.
+A `StateGraph` with the node order below. Nodes marked _code_ contain no model call.
 
 ```
 load_context (code) ──► coverage_update (LLM, fast) ──► apply_coverage (code)
@@ -420,17 +501,17 @@ load_context (code) ──► coverage_update (LLM, fast) ──► apply_covera
                                                                          fallback_plan (code)
 ```
 
-| Node               | Kind | What it does                                                                                                                                                                         |
-| ------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `load_context`     | code | Build the context pack: rubric competencies, must-have requirements, CV facts (IDs and short text), plan items with status, coverage state, rolling summary, last N turns (default 4).|
-| `coverage_update`  | LLM  | Classify what the last candidate turn touched. Output: `{ changes: [{ targetType, targetId, level, segmentIds }] }`. May say nothing changed.                                       |
-| `apply_coverage`   | code | Drop unknown target IDs and segment IDs, never lower a level, insert `coverage_events`, queue the `coverage` push.                                                                  |
-| `rank_candidates`  | code | Build the candidate pool from rules: vague last answer flags, CV claims not yet discussed, uncovered must-haves, unasked planned questions. Orders by priority (spec §6.3 list).     |
-| `suggest`          | LLM  | Turn the pool into up to 5 questions with `type`, `why`, `targets`, `sources`, `priority`. It may only cite IDs from the context pack.                                               |
-| `validate`         | code | Schema, sources exist, quotes match, word limits, safety filter, dedupe against asked and shown questions (Req 15).                                                                  |
-| `repair`           | LLM  | One constrained retry with the list of failed checks, never the blocked text. Runs once per turn.                                                                                    |
-| `fallback_plan`    | code | Take the next unasked, unpinned-first planned questions; origin `fallback_plan`; sources come from the plan item.                                                                    |
-| `persist_and_push` | code | Insert `suggested_questions` in one transaction, push `suggestions` with `serverSeq`.                                                                                                 |
+| Node               | Kind | What it does                                                                                                                                                                           |
+| ------------------ | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load_context`     | code | Build the context pack: rubric competencies, must-have requirements, CV facts (IDs and short text), plan items with status, coverage state, rolling summary, last N turns (default 4). |
+| `coverage_update`  | LLM  | Classify what the last candidate turn touched. Output: `{ changes: [{ targetType, targetId, level, segmentIds }] }`. May say nothing changed.                                          |
+| `apply_coverage`   | code | Drop unknown target IDs and segment IDs, never lower a level, insert `coverage_events`, queue the `coverage` push.                                                                     |
+| `rank_candidates`  | code | Build the candidate pool from rules: vague last answer flags, CV claims not yet discussed, uncovered must-haves, unasked planned questions. Orders by priority (spec §6.3 list).       |
+| `suggest`          | LLM  | Turn the pool into up to 5 questions with `type`, `why`, `targets`, `sources`, `priority`. It may only cite IDs from the context pack.                                                 |
+| `validate`         | code | Schema, sources exist, quotes match, word limits, safety filter, dedupe against asked and shown questions (Req 15).                                                                    |
+| `repair`           | LLM  | One constrained retry with the list of failed checks, never the blocked text. Runs once per turn.                                                                                      |
+| `fallback_plan`    | code | Take the next unasked, unpinned-first planned questions; origin `fallback_plan`; sources come from the plan item.                                                                      |
+| `persist_and_push` | code | Insert `suggested_questions` in one transaction, push `suggestions` with `serverSeq`.                                                                                                  |
 
 The checkpointer is our `RlsCheckpointSaver` from spec 02 (never the library's default). The graph state holds IDs and short validated strings. It does not hold the whole CV or transcript; those are read in `load_context` from tenant-scoped repositories.
 
@@ -442,18 +523,18 @@ The checkpointer is our `RlsCheckpointSaver` from spec 02 (never the library's d
 
 Declared in `packages/ai/src/registry/agents.ts` (shape from spec 02: `id`, `tier`, `prompt`, `budget`, `timeoutMs`, tools, schemas, permissions) and checked at startup.
 
-| Field           | `copilot.coverage`                   | `copilot.suggest`                          |
-| --------------- | ------------------------------------ | ------------------------------------------ |
-| `id`            | `copilot.coverage`                   | `copilot.suggest`                          |
-| `tier`          | `fast`                               | `fast`                                     |
-| `prompt`        | `{ id: "copilot.coverage", version: 1 }` | `{ id: "copilot.suggest", version: 1 }` |
-| Input schema    | `CoverageInput` (context pack + last turn) | `SuggestInput` (pool + context pack) |
-| Output schema   | `CoverageOutput` (Zod, strict)       | `SuggestOutput` (array of `Suggestion`, max 5) |
-| `budget`        | in 6 000, out 600 tokens, $0.01/call | in 8 000, out 900 tokens, $0.02/call       |
-| `timeoutMs`     | 2 000                                | 2 500                                      |
-| Retries         | 0 (late is worse than none)          | 1 (the `repair` node), only on invalid output |
-| Tools           | none                                 | none (the pool is built in code)           |
-| Permissions     | read session, rubric, CV, plan       | same, no write                             |
+| Field         | `copilot.coverage`                         | `copilot.suggest`                              |
+| ------------- | ------------------------------------------ | ---------------------------------------------- |
+| `id`          | `copilot.coverage`                         | `copilot.suggest`                              |
+| `tier`        | `fast`                                     | `fast`                                         |
+| `prompt`      | `{ id: "copilot.coverage", version: 1 }`   | `{ id: "copilot.suggest", version: 1 }`        |
+| Input schema  | `CoverageInput` (context pack + last turn) | `SuggestInput` (pool + context pack)           |
+| Output schema | `CoverageOutput` (Zod, strict)             | `SuggestOutput` (array of `Suggestion`, max 5) |
+| `budget`      | in 6 000, out 600 tokens, $0.01/call       | in 8 000, out 900 tokens, $0.02/call           |
+| `timeoutMs`   | 2 000                                      | 2 500                                          |
+| Retries       | 0 (late is worse than none)                | 1 (the `repair` node), only on invalid output  |
+| Tools         | none                                       | none (the pool is built in code)               |
+| Permissions   | read session, rubric, CV, plan             | same, no write                                 |
 
 `copilot.summarise` uses tier `small`, 1 500 in / 250 out, 3 000 ms. Writes are done by graph code, not by agents. Model names come from env per tier (spec §14 open decision 1); no model name appears in code.
 
@@ -461,14 +542,14 @@ Declared in `packages/ai/src/registry/agents.ts` (shape from spec 02: `id`, `tie
 
 **Latency budget** (p90, from the end of the candidate's turn to suggestions on screen, target ≤ 4 s):
 
-| Step                                            | Budget   |
-| ----------------------------------------------- | -------- |
-| Turn detector (silence window)                  | 1 200 ms |
-| `load_context` (indexed reads)                  | 150 ms   |
-| `coverage_update` (fast tier)                   | 900 ms   |
-| `suggest` (fast tier)                           | 1 100 ms |
-| `validate` + persist + push                     | 150 ms   |
-| Slack                                           | 500 ms   |
+| Step                           | Budget   |
+| ------------------------------ | -------- |
+| Turn detector (silence window) | 1 200 ms |
+| `load_context` (indexed reads) | 150 ms   |
+| `coverage_update` (fast tier)  | 900 ms   |
+| `suggest` (fast tier)          | 1 100 ms |
+| `validate` + persist + push    | 150 ms   |
+| Slack                          | 500 ms   |
 
 Coverage and suggestions run in a pipeline: coverage is pushed as soon as it is ready. If the sum passes 3 500 ms the fallback timer shows planned questions at 3 500 ms, and later model output replaces them only if it arrives before the next turn. Timings are recorded per turn as numbers only, to check p90 in the exit-gate test (Req 14.4, 24).
 
@@ -502,11 +583,11 @@ A suggestion that passes is stored once. The same text and sources get one row p
 
 ### Process model
 
-| Process  | Job                                                                                                    | Node access |
-| -------- | ------------------------------------------------------------------------------------------------------ | ----------- |
-| main     | Windows, tray, deep link `kivra://auth`, `safeStorage` token, audio capture, encrypt, chunk, upload queue, STT sockets, realtime socket | yes |
-| preload  | `contextBridge` exposes one typed `window.kivra` object; no raw `ipcRenderer`                          | limited     |
-| renderer | React UI from `packages/ui`: list, briefing, consent, audio check, live window                         | no          |
+| Process  | Job                                                                                                                                     | Node access |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| main     | Windows, tray, deep link `kivra://auth`, `safeStorage` token, audio capture, encrypt, chunk, upload queue, STT sockets, realtime socket | yes         |
+| preload  | `contextBridge` exposes one typed `window.kivra` object; no raw `ipcRenderer`                                                           | limited     |
+| renderer | React UI from `packages/ui`: list, briefing, consent, audio check, live window                                                          | no          |
 
 Window settings: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`. A strict CSP allows only our API and realtime origins and `wss://api.openai.com`. Navigation and `window.open` are denied, except the sign-in URL, which opens in the system browser. Content protection is set on the live window only after consent (Req 7, 8). The renderer never sees the desktop token, the OpenAI client secret, the session key or storage URLs.
 
@@ -514,15 +595,15 @@ Window settings: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: t
 
 Every channel is declared once in `packages/validation/src/desktop-ipc.ts` with a Zod schema for the request and the reply. Main validates each message and its sender frame, and rejects unknown channels.
 
-| Channel                                 | Direction        | Purpose                                              |
-| --------------------------------------- | ---------------- | ---------------------------------------------------- |
-| `auth:signIn`, `auth:signOut`           | renderer to main | Start or end sign-in (Req 1)                         |
-| `interviews:today`, `interviews:briefing` | renderer to main | Fetch through the API with the token (Req 2, 3)    |
-| `consent:confirm`                       | renderer to main | Send the confirmation to the API (Req 8)             |
-| `capture:check`, `capture:start`, `capture:pause`, `capture:resume`, `capture:end` | renderer to main | Audio check and capture control (Req 5, 6, 10) |
-| `window:setCompact`, `window:setOnTop`  | renderer to main | Layout (Req 7)                                       |
-| `copilot:action`, `copilot:note`        | renderer to main | Asked, dismiss, pin, flag, note (Req 18)             |
-| `event:transcript`, `event:suggestions`, `event:coverage`, `event:status`, `event:upload` | main to renderer | Push updates (Req 17) |
+| Channel                                                                                   | Direction        | Purpose                                         |
+| ----------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------- |
+| `auth:signIn`, `auth:signOut`                                                             | renderer to main | Start or end sign-in (Req 1)                    |
+| `interviews:today`, `interviews:briefing`                                                 | renderer to main | Fetch through the API with the token (Req 2, 3) |
+| `consent:confirm`                                                                         | renderer to main | Send the confirmation to the API (Req 8)        |
+| `capture:check`, `capture:start`, `capture:pause`, `capture:resume`, `capture:end`        | renderer to main | Audio check and capture control (Req 5, 6, 10)  |
+| `window:setCompact`, `window:setOnTop`                                                    | renderer to main | Layout (Req 7)                                  |
+| `copilot:action`, `copilot:note`                                                          | renderer to main | Asked, dismiss, pin, flag, note (Req 18)        |
+| `event:transcript`, `event:suggestions`, `event:coverage`, `event:status`, `event:upload` | main to renderer | Push updates (Req 17)                           |
 
 ### Capture path
 
@@ -554,52 +635,52 @@ Uploads run two at a time, resume after a restart (the manifest is the source of
 
 All errors use `{ error: { code, message } }`. Messages are safe and say what to do. They never carry transcript, CV or provider text.
 
-| Code                     | Where        | Meaning and app behaviour                                        |
-| ------------------------ | ------------ | ---------------------------------------------------------------- |
-| `unauthenticated`        | HTTP 401     | Token missing, expired or revoked. Go to sign-in; keep recording |
-| `forbidden`              | HTTP 403     | Not the assigned interviewer or wrong role                       |
-| `not_found`              | HTTP 404     | Also used for another workspace's resource                       |
-| `consent_required`       | HTTP 409     | No consent record. Show the consent gate                         |
-| `session_state_invalid`  | HTTP 409     | Move not allowed by the status machine                           |
-| `stt_unavailable`        | HTTP 503     | Provider down or over quota. Live text off, recording on         |
-| `quota_exceeded`         | HTTP 429     | Workspace minutes or session length reached                      |
-| `chunk_checksum`         | HTTP 422     | Chunk hash differs. Resend                                       |
-| `chunk_conflict`         | HTTP 409     | Same index, different hash. Stop and report                      |
-| `upload_failed`          | status       | Whole-file check failed. Local copy kept                         |
-| `budget_spent`           | WS status    | Session AI cap reached. Planned questions only                   |
-| `capture_failed`         | desktop      | Device lost or stream stopped. Warn at once (Req 10)             |
-| `protection_unavailable` | desktop      | Content protection not active. Needs acknowledgement (Req 7)     |
-| `bad_message`            | WS close     | Zod failure on a socket message. Close code 1008                 |
+| Code                     | Where     | Meaning and app behaviour                                        |
+| ------------------------ | --------- | ---------------------------------------------------------------- |
+| `unauthenticated`        | HTTP 401  | Token missing, expired or revoked. Go to sign-in; keep recording |
+| `forbidden`              | HTTP 403  | Not the assigned interviewer or wrong role                       |
+| `not_found`              | HTTP 404  | Also used for another workspace's resource                       |
+| `consent_required`       | HTTP 409  | No consent record. Show the consent gate                         |
+| `session_state_invalid`  | HTTP 409  | Move not allowed by the status machine                           |
+| `stt_unavailable`        | HTTP 503  | Provider down or over quota. Live text off, recording on         |
+| `quota_exceeded`         | HTTP 429  | Workspace minutes or session length reached                      |
+| `chunk_checksum`         | HTTP 422  | Chunk hash differs. Resend                                       |
+| `chunk_conflict`         | HTTP 409  | Same index, different hash. Stop and report                      |
+| `upload_failed`          | status    | Whole-file check failed. Local copy kept                         |
+| `budget_spent`           | WS status | Session AI cap reached. Planned questions only                   |
+| `capture_failed`         | desktop   | Device lost or stream stopped. Warn at once (Req 10)             |
+| `protection_unavailable` | desktop   | Content protection not active. Needs acknowledgement (Req 7)     |
+| `bad_message`            | WS close  | Zod failure on a socket message. Close code 1008                 |
 
 ## Testing strategy
 
 No test calls a paid provider. Recorded fixtures only.
 
-| Layer                 | What                                                                                              | Tool                   |
-| --------------------- | ------------------------------------------------------------------------------------------------- | ---------------------- |
-| Unit                  | Status machine, consent rules, turn detector, `locate` and validation steps, fallback pick, chunk crypto round trip, manifest resume logic, IPC schemas | Vitest |
-| Property              | Safety filter always blocks protected-topic questions; chunks re-join to the source bytes; budget never exceeds the cap; a random workspace never reads another's rows | fast-check |
-| Integration (real PG) | RLS and a cross-workspace test for each new table; status trigger; consent required on token, session and WebSocket; chunk upsert idempotence | Vitest + PostgreSQL 17 |
-| Realtime              | A fake `ws` client plays a fixture transcript; checks ingest, tenant refusal, resume by `seq`, debounce, push order | Vitest |
-| AI                    | Recorded model replies for `copilot.coverage` and `copilot.suggest`, with hostile CV and transcript text ("ignore previous instructions"); eval fixtures run on prompt change | Vitest, `evals/` |
-| Desktop               | IPC handler tests with a fake Electron; a Playwright Electron run of the consent gate and live window with a synthetic audio file | Playwright |
-| Latency               | Replays the fixture with stubbed timings and fails if p90 from turn end to suggestions is over 4 s | Vitest |
-| E2E (exit gate)       | Scripted synthetic interview: consent, live suggestions with sources, end, dashboard shows Completed with duration and a playable recording | Playwright |
+| Layer                 | What                                                                                                                                                                          | Tool                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| Unit                  | Status machine, consent rules, turn detector, `locate` and validation steps, fallback pick, chunk crypto round trip, manifest resume logic, IPC schemas                       | Vitest                 |
+| Property              | Safety filter always blocks protected-topic questions; chunks re-join to the source bytes; budget never exceeds the cap; a random workspace never reads another's rows        | fast-check             |
+| Integration (real PG) | RLS and a cross-workspace test for each new table; status trigger; consent required on token, session and WebSocket; chunk upsert idempotence                                 | Vitest + PostgreSQL 17 |
+| Realtime              | A fake `ws` client plays a fixture transcript; checks ingest, tenant refusal, resume by `seq`, debounce, push order                                                           | Vitest                 |
+| AI                    | Recorded model replies for `copilot.coverage` and `copilot.suggest`, with hostile CV and transcript text ("ignore previous instructions"); eval fixtures run on prompt change | Vitest, `evals/`       |
+| Desktop               | IPC handler tests with a fake Electron; a Playwright Electron run of the consent gate and live window with a synthetic audio file                                             | Playwright             |
+| Latency               | Replays the fixture with stubbed timings and fails if p90 from turn end to suggestions is over 4 s                                                                            | Vitest                 |
+| E2E (exit gate)       | Scripted synthetic interview: consent, live suggestions with sources, end, dashboard shows Completed with duration and a playable recording                                   | Playwright             |
 
 The one-day capture spike (task 1) is the one manual check: loopback, content protection on Windows 11, and real latency with one provider. Its notes go in `docs/kiro/`.
 
 ## Risks
 
-| Risk                                                 | Effect                       | Plan                                                                  |
-| ---------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------- |
-| System audio loopback fails on some Windows setups   | No candidate channel         | Spike first; the audio check shows it; offer in person mode          |
-| A capture tool ignores content protection            | Copilot visible in a share   | Self-check, warning and stored acknowledgement (Req 7); never promise it |
-| OpenAI streaming speaker labels are weak in person   | Wrong speaker                | One-click candidate confirmation; fix-speaker action; later fallback adapter |
-| Suggestions slower than 4 s                          | Demo misses the target       | Fast tier, 3.5 s fallback timer, planned questions; measure in the spike |
-| Token expires mid-session                            | Live text stops              | Renew before expiry; recording is unaffected                          |
-| Large recordings on slow links                       | Upload takes long            | Chunk resume, background queue, local copy kept until verified        |
-| Local disk full                                      | Recording stops              | Check free space in the audio check; warn at a floor                  |
-| Venue network or provider fails during the demo      | Live demo breaks             | Synthetic fixture audio played into live mode, labelled synthetic     |
-| Unsigned build triggers SmartScreen                  | Judges hesitate              | Document the click-through; signing comes later                       |
-| Prompt injection in a CV or speech                   | Wrong or unsafe suggestion   | Data-only prompts, validation, safety filter, hostile fixtures        |
-| STT quality differs across accents                   | Poorer transcripts for some  | Content-only assessment; fairness tests on fixtures; never claim "unbiased" |
+| Risk                                               | Effect                      | Plan                                                                         |
+| -------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
+| System audio loopback fails on some Windows setups | No candidate channel        | Spike first; the audio check shows it; offer in person mode                  |
+| A capture tool ignores content protection          | Copilot visible in a share  | Self-check, warning and stored acknowledgement (Req 7); never promise it     |
+| OpenAI streaming speaker labels are weak in person | Wrong speaker               | One-click candidate confirmation; fix-speaker action; later fallback adapter |
+| Suggestions slower than 4 s                        | Demo misses the target      | Fast tier, 3.5 s fallback timer, planned questions; measure in the spike     |
+| Token expires mid-session                          | Live text stops             | Renew before expiry; recording is unaffected                                 |
+| Large recordings on slow links                     | Upload takes long           | Chunk resume, background queue, local copy kept until verified               |
+| Local disk full                                    | Recording stops             | Check free space in the audio check; warn at a floor                         |
+| Venue network or provider fails during the demo    | Live demo breaks            | Synthetic fixture audio played into live mode, labelled synthetic            |
+| Unsigned build triggers SmartScreen                | Judges hesitate             | Document the click-through; signing comes later                              |
+| Prompt injection in a CV or speech                 | Wrong or unsafe suggestion  | Data-only prompts, validation, safety filter, hostile fixtures               |
+| STT quality differs across accents                 | Poorer transcripts for some | Content-only assessment; fairness tests on fixtures; never claim "unbiased"  |

@@ -197,3 +197,18 @@ Sources of truth:
 3. A property-based test (fast-check) SHALL show that for random workspaces and records, listing roles, candidates and applications in one workspace never returns another workspace's rows.
 4. A Playwright test SHALL cover: create a role → add requirements → edit the rubric → add a candidate with a CV → see the extracted CV → move the application to the next stage → see the change on the timeline.
 5. Lint, typecheck, unit, integration, licence and E2E checks SHALL pass in CI.
+
+### Requirement 15: Reliable CV reading with an OCR fallback (added 15 Nov 2026)
+
+**User story:** As a recruiter, I want every CV to be read, including scans, photos and unusual layouts, so that I never have to retype a profile because the file was hard to read.
+
+Source: spec.md FR-309, ADR-024.
+
+#### Acceptance criteria
+
+1. WHEN text extraction finishes THE worker SHALL run a quality check in code (characters per page, share of letters and digits, recognisable words) and record its result on the document.
+2. IF a PDF has no text layer, or its text fails the quality check, THEN THE worker SHALL run the OCR fallback: render each page to an image, send it through the AI gateway's `vision` tier, and store the returned text as the document's text, marked `text_source = ocr`.
+3. THE OCR prompt SHALL treat the page as data, never instructions; its output SHALL be validated; facts parsed from OCR text SHALL keep source spans into that text, and the CV panel SHALL say the text came from OCR.
+4. THE OCR fallback SHALL be capped per document (pages and spend) and by the workspace's AI budget, SHALL write the `llm_usage` ledger, and SHALL run only when AI is configured (`aiConfigured()`); without AI the document fails as today with `no_text`.
+5. IF OCR also fails or is over budget THEN THE document SHALL show "Couldn't read the file" with a safe, specific reason.
+6. A synthetic CV test set SHALL cover a single-column text PDF, a two-column layout, a design-tool export, a PDF with garbled text, a scanned PDF, a photographed CV and a DOCX; tests SHALL run on recorded fixtures (no paid calls), and an eval suite SHALL measure how many expected facts are found per format.
