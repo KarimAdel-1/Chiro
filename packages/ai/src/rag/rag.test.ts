@@ -45,6 +45,13 @@ describe("chunkText (Req 9.2)", () => {
     for (const c of chunks.slice(0, -1)) expect(c.text.endsWith(".")).toBe(true);
   });
 
+  it("never returns the same chunk twice when windows differ only in whitespace", () => {
+    // Found by the property below in CI (seed 337236993): two overlapping windows trimmed to the
+    // same "# Heading", so the chunk was returned twice.
+    const text = "     \n\n# Heading\n\n    \n\n";
+    const chunks = chunkText(text, { maxChars: 23, overlapChars: 11 });
+    expect(chunks.map((c) => [c.location.charStart, c.location.charEnd])).toEqual([[7, 16]]);
+  });
   it("rejects bad options", () => {
     expect(() => chunkText("x", { maxChars: 5 })).toThrow(RangeError);
     expect(() => chunkText("x", { maxChars: 100, overlapChars: 60 })).toThrow(RangeError);

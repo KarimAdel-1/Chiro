@@ -93,10 +93,22 @@ export function chunkText(text: string, opts: ChunkOptions = {}): TextChunk[] {
     i = next;
   }
 
-  const chunks: TextChunk[] = [];
+  // Trimming can make neighbouring windows identical, or make one start where the previous one
+  // did (windows that differ only in whitespace). Keep each chunk adding new text, with strictly
+  // increasing starts: drop a window with nothing past the previous chunk's end, and let a window
+  // that starts at the same place but reaches further replace the previous one.
+  const kept: Range[] = [];
   for (const r of ranges) {
     const t = trimRange(text, r);
     if (!t) continue;
+    const prev = kept.at(-1);
+    if (prev && t.end <= prev.end) continue;
+    if (prev && t.start <= prev.start) kept.pop();
+    kept.push(t);
+  }
+
+  const chunks: TextChunk[] = [];
+  for (const t of kept) {
     const heading = headings.filter((h) => h.at <= t.start).at(-1)?.title;
     const page = hasPages ? 1 + (text.slice(0, t.start).match(/\f/g)?.length ?? 0) : undefined;
     chunks.push({
