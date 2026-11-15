@@ -38,4 +38,5 @@ export * from "./safety/locate";
 export * from "./workflows/specs";
 export * from "./workflows/rubric-draft";
 export * from "./workflows/cv-parse";
+export * from "./workflows/interview-prep-validate";
 export * from "./workflows/runtime";

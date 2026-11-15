@@ -16,6 +16,7 @@ import {
   hasAiProfileForDocument,
   latestWorkflowRunFor,
   deleteWorkflowRunsForInput,
+  planRefsForCandidate,
   recordAudit,
   updateCandidate,
   type Candidate,
@@ -300,6 +301,10 @@ export async function removeCandidate(
   // (deletion cascade, spec.md §8). Ledger rows stay, with the run link cleared.
   const documentIds = (await listDocuments(scope, candidateId)).map((d) => d.id);
   await deleteWorkflowRunsForInput(scope, "documentId", documentIds);
+  // Prep and CV-analysis runs (spec 05 Req 12.3) carry `applicationId`; their checkpoints hold CV
+  // facts and question text. Deleted here, before the interviews and plans cascade.
+  const { applicationIds } = await planRefsForCandidate(scope, candidateId);
+  await deleteWorkflowRunsForInput(scope, "applicationId", applicationIds);
   if (!(await deleteCandidate(scope, candidateId))) throw errors.notFound("Candidate");
   await recordAudit(scope, {
     action: "candidate.deleted",

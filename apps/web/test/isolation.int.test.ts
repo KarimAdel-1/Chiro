@@ -17,6 +17,12 @@ import {
   listRoles,
   listRubricVersions,
   listStages,
+  getAnalysisPlan,
+  getPlanForInterview,
+  listInterviews,
+  listParticipants,
+  listPlanItems,
+  schema,
   withWorkspace,
 } from "@ii/database";
 import { can, CV_MIME, type Permission } from "@ii/shared";
@@ -50,7 +56,19 @@ import * as workspace from "@/app/api/v1/workspaces/[workspaceId]/route";
 import type { RouteHandler } from "@/server/api/with-api";
 import { setMailerForTests } from "@/server/email";
 import { MemoryMailer } from "@/server/email/mailer";
+import * as cvAnalysis from "@/app/api/v1/workspaces/[workspaceId]/applications/[applicationId]/cv-analysis/route";
+import * as interviewCancel from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/cancel/route";
+import * as interviewCv from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/cv/route";
+import * as planGenerate from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/plan/generate/route";
+import * as planItem from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/plan/items/[itemId]/route";
+import * as planItems from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/plan/items/route";
+import * as planOrder from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/plan/order/route";
+import * as plan from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/plan/route";
+import * as planTemplates from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/plan/templates/route";
+import * as interview from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/route";
+import * as interviews from "@/app/api/v1/workspaces/[workspaceId]/interviews/route";
 import { call, makeWorkspace, newUser, type TestUser, type WorkspaceFixture } from "./helpers";
+import { makeCandidate, makeRole, scheduleAs } from "./interview-fixtures";
 
 /**
  * Task 7 / Req 8.5: tenant isolation for EVERY workspace-scoped endpoint.
@@ -72,6 +90,14 @@ let bCandidateId: string;
 let bApplicationId: string;
 let bStageId: string;
 let bDocumentId: string;
+// Spec 05: B's interview (on a role with a published rubric), its plan item and requirement, and
+// A's own application and interview (for B's IDs sent inside the body of A's requests).
+let bInterviewApplicationId: string;
+let bInterviewId: string;
+let bItemId: string;
+let bInterviewRequirementId: string;
+let aApplicationId: string;
+let aInterviewId: string;
 
 type Ids = {
   workspaceId: string;
@@ -83,6 +109,15 @@ type Ids = {
   applicationId: string;
   stageId: string;
   documentId: string;
+  interviewApplicationId: string;
+  interviewId: string;
+  itemId: string;
+  interviewRequirementId: string;
+  /** B's interviewer (a user ID), for "B's ID inside the body". */
+  interviewerUserId: string;
+  /** A's own application and interview: always A's, whatever workspace the request names. */
+  aApplicationId: string;
+  aInterviewId: string;
 };
 
 const competency = (name: string) => ({
@@ -102,7 +137,11 @@ type Endpoint = {
   hasResource?: boolean;
   /** Extra request headers (raw-body uploads set their content type here). */
   headers?: Record<string, string>;
+  /** Request path with a query string (routes whose input travels in the query). */
+  path?: string;
 };
+
+const later = () => new Date(Date.now() + 2 * 86_400_000).toISOString();
 
 const endpoints: Endpoint[] = [
   {
@@ -394,6 +433,205 @@ const endpoints: Endpoint[] = [
     }),
     hasResource: true,
   },
+  // Spec 05 tasks 5–7: interviews, plans, CV route, generation starts and CV analysis.
+  {
+    route: "workspaces/[workspaceId]/interviews/route.ts",
+    method: "GET",
+    handler: interviews.GET,
+    permission: "interviews.read",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/route.ts",
+    method: "POST",
+    handler: interviews.POST,
+    permission: "interviews.manage",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    body: (i) => ({
+      applicationId: i.interviewApplicationId,
+      roundType: "technical",
+      scheduledAt: later(),
+      interviewerIds: [i.interviewerUserId],
+    }),
+    hasResource: true,
+  },
+  {
+    // B's interviewer inside the body of a request on A's own application.
+    route: "workspaces/[workspaceId]/interviews/route.ts",
+    method: "POST",
+    handler: interviews.POST,
+    permission: "interviews.manage",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    body: (i) => ({
+      applicationId: i.aApplicationId,
+      roundType: "technical",
+      scheduledAt: later(),
+      interviewerIds: [i.interviewerUserId],
+    }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/route.ts",
+    method: "GET",
+    handler: interview.GET,
+    permission: "interviews.read",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/route.ts",
+    method: "PATCH",
+    handler: interview.PATCH,
+    permission: "interviews.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    body: () => ({ plannedDurationMin: 30, note: "Taken over" }),
+    hasResource: true,
+  },
+  {
+    // B's interviewer inside the body of a request on A's own interview.
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/route.ts",
+    method: "PATCH",
+    handler: interview.PATCH,
+    permission: "interviews.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.aInterviewId }),
+    body: (i) => ({ interviewerIds: [i.interviewerUserId] }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/route.ts",
+    method: "DELETE",
+    handler: interview.DELETE,
+    permission: "interviews.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/cancel/route.ts",
+    method: "POST",
+    handler: interviewCancel.POST,
+    permission: "interviews.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/cv/route.ts",
+    method: "GET",
+    handler: interviewCv.GET,
+    permission: "interviews.read",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/plan/route.ts",
+    method: "GET",
+    handler: plan.GET,
+    permission: "interviews.read",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    hasResource: true,
+  },
+  {
+    // AI is off in this file: refused after the visibility check, so B's interview is a 404.
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/plan/generate/route.ts",
+    method: "POST",
+    handler: planGenerate.POST,
+    permission: "plans.edit",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    body: () => ({ mode: "generate" }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/plan/templates/route.ts",
+    method: "POST",
+    handler: planTemplates.POST,
+    permission: "plans.edit",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    body: () => ({ revision: 2 }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/plan/items/route.ts",
+    method: "POST",
+    handler: planItems.POST,
+    permission: "plans.edit",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    body: (i) => ({
+      revision: 2,
+      question: "Intruder question?",
+      kind: "technical",
+      targetType: "requirement",
+      targetId: i.interviewRequirementId,
+    }),
+    hasResource: true,
+  },
+  {
+    // B's requirement as the target of a question on A's own interview.
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/plan/items/route.ts",
+    method: "POST",
+    handler: planItems.POST,
+    permission: "plans.edit",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.aInterviewId }),
+    body: (i) => ({
+      revision: 1,
+      question: "Intruder question?",
+      kind: "technical",
+      targetType: "requirement",
+      targetId: i.interviewRequirementId,
+    }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/plan/items/[itemId]/route.ts",
+    method: "PATCH",
+    handler: planItem.PATCH,
+    permission: "plans.edit",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId, itemId: i.itemId }),
+    body: () => ({ revision: 2, question: "Taken over?", pinned: true }),
+    hasResource: true,
+  },
+  {
+    // B's plan item through A's own interview.
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/plan/items/[itemId]/route.ts",
+    method: "PATCH",
+    handler: planItem.PATCH,
+    permission: "plans.edit",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.aInterviewId, itemId: i.itemId }),
+    body: () => ({ revision: 1, pinned: true }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/plan/items/[itemId]/route.ts",
+    method: "DELETE",
+    handler: planItem.DELETE,
+    permission: "plans.edit",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId, itemId: i.itemId }),
+    path: "/api/v1/test?revision=2",
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/plan/order/route.ts",
+    method: "PUT",
+    handler: planOrder.PUT,
+    permission: "plans.edit",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    body: (i) => ({ revision: 2, itemIds: [i.itemId] }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/applications/[applicationId]/cv-analysis/route.ts",
+    method: "GET",
+    handler: cvAnalysis.GET,
+    permission: "interviews.read",
+    params: (i) => ({ workspaceId: i.workspaceId, applicationId: i.interviewApplicationId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/applications/[applicationId]/cv-analysis/route.ts",
+    method: "POST",
+    handler: cvAnalysis.POST,
+    permission: "interviews.manage",
+    params: (i) => ({ workspaceId: i.workspaceId, applicationId: i.interviewApplicationId }),
+    hasResource: true,
+  },
 ];
 
 /** Everything about B that an attack could change. */
@@ -416,6 +654,29 @@ async function snapshotB() {
     stageChanges: (await listStageChanges(s, [bApplicationId])).length,
     documents: (await listDocuments(s, bCandidateId)).map((d) => `${d.id}:${d.status}`),
     notes: (await listNotes(s, [bApplicationId])).length,
+    interviews: (
+      await listInterviews(s, { kind: "all" }, { includeCancelled: true, limit: 500 })
+    ).map(
+      (i) =>
+        `${i.id}:${i.status}:${i.scheduledAt.toISOString()}:${i.plannedDurationMin}:${i.roundType}:${i.note}`,
+    ),
+    participants: (await listParticipants(s, [bInterviewId])).map((p) => p.userId).sort(),
+    plan: await (async () => {
+      const p = await getPlanForInterview(s, bInterviewId);
+      if (!p) return null;
+      const items = await listPlanItems(s, p.id, { includeDeleted: true });
+      return {
+        revision: p.revision,
+        profileId: p.profileId,
+        startErrorCode: p.startErrorCode,
+        items: items.map(
+          (i) =>
+            `${i.id}:${i.position}:${i.question}:${i.pinned}:${i.kind}:${i.deletedAt !== null}`,
+        ),
+      };
+    })(),
+    analysis: (await getAnalysisPlan(s, bInterviewApplicationId))?.revision ?? null,
+    runs: (await s.tx.select().from(schema.workflowRuns)).map((r) => `${r.id}:${r.status}`).sort(),
   }));
 }
 
@@ -426,6 +687,7 @@ function run(ep: Endpoint, as: TestUser, ids: Ids) {
     params: ep.params(ids),
     body: ep.body?.(ids),
     headers: ep.headers,
+    path: ep.path,
   });
 }
 
@@ -494,6 +756,37 @@ beforeAll(async () => {
         })
       ).id,
   );
+
+  // Spec 05: B's interview on a second role with a published rubric, with one plan item (so
+  // B's plan is at revision 2), and A's own application and interview for body-ID checks.
+  const bInterviewRole = await makeRole(B, { title: "B interview role" });
+  bInterviewRequirementId = bInterviewRole.mustId;
+  bInterviewApplicationId = (
+    await makeCandidate(app.db, B, bInterviewRole.roleId, { name: "B Interviewee" })
+  ).applicationId;
+  const bScheduled = await scheduleAs(B.members.owner, B, bInterviewApplicationId, [
+    B.members.interviewer.userId,
+  ]);
+  bInterviewId = bScheduled.body.interview.id;
+  const bItem = await call(planItems.POST, {
+    as: B.members.owner,
+    method: "POST",
+    params: { workspaceId: B.id, interviewId: bInterviewId },
+    body: {
+      revision: 1,
+      question: "B's planned question?",
+      kind: "technical",
+      targetType: "requirement",
+      targetId: bInterviewRequirementId,
+    },
+  });
+  bItemId = bItem.body.item.id;
+  const aRole = await makeRole(A, { title: "A interview role" });
+  aApplicationId = (await makeCandidate(app.db, A, aRole.roleId, { cv: false, name: "A Cand" }))
+    .applicationId;
+  aInterviewId = (
+    await scheduleAs(A.members.owner, A, aApplicationId, [A.members.interviewer.userId])
+  ).body.interview.id;
 });
 
 afterAll(async () => {
@@ -510,6 +803,13 @@ const bIds = (): Ids => ({
   applicationId: bApplicationId,
   stageId: bStageId,
   documentId: bDocumentId,
+  interviewApplicationId: bInterviewApplicationId,
+  interviewId: bInterviewId,
+  itemId: bItemId,
+  interviewRequirementId: bInterviewRequirementId,
+  interviewerUserId: B.members.interviewer.userId,
+  aApplicationId,
+  aInterviewId,
 });
 
 describe("tenant isolation", () => {

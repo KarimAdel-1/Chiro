@@ -273,6 +273,15 @@ export class WorkflowRunner {
     const prepared = await scoped(async (s) => {
       const run = await getWorkflowRun(s, runId);
       if (!run) return null;
+      // A workflow this process can start but not run (registered without its graph): end the
+      // run with a safe code instead of failing the job until it's dead-lettered, so the screen
+      // shows `failed` at once and its reservation is released.
+      if (this.workflows.has(run.type) && !this.workflows.get(run.type)!.build) {
+        const ended = await finishWorkflowRun(s, runId, "failed", "WORKFLOW_UNAVAILABLE", {
+          from: ["queued", "running"],
+        });
+        return ended ? ("unavailable" as const) : null;
+      }
       // A retry of a crashed job finds the run still `running` and continues it.
       const running = await updateWorkflowRunStatus(s, runId, "running", {
         from: ["queued", "running"],
@@ -285,6 +294,7 @@ export class WorkflowRunner {
       };
     });
     if (!prepared) return { status: "skipped" };
+    if (prepared === "unavailable") return { status: "failed", errorCode: "WORKFLOW_UNAVAILABLE" };
     const { run, spentMicros, resume } = prepared;
     const def = this.definition(run.type);
     const build = def.build;

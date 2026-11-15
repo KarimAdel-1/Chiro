@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./migrate": "./src/migrate.ts",
     "./testing": "./src/testing/index.ts",
+    "./testing/interviews": "./src/testing/interview-fixtures.ts",
     "./testing/global-setup": "./src/testing/global-setup.ts"
   },
   "scripts": {

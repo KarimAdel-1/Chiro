@@ -7,11 +7,25 @@ import { auditEvents, type AuditEvent } from "../schema";
  * Metadata must never contain secrets, tokens, URLs or candidate content.
  */
 
-const FORBIDDEN_METADATA_KEY = /token|secret|password|key|url|cookie|authorization|transcript|cv/i;
+const FORBIDDEN_IN_KEY = /token|secret|password|cookie|authorization|transcript/i;
+/** Short words matched as whole words of the key, so `rubricVersionId` isn't read as "cv". */
+const FORBIDDEN_WORDS = new Set(["key", "keys", "url", "urls", "cv", "cvs"]);
+
+function isForbiddenKey(k: string): boolean {
+  if (FORBIDDEN_IN_KEY.test(k)) return true;
+  const words = k
+    .split(/[_\-\s.]+|(?<=[a-z0-9])(?=[A-Z])/)
+    .map((w) => w.toLowerCase())
+    .filter(Boolean);
+  if (words.some((w) => FORBIDDEN_WORDS.has(w))) return true;
+  // Run-together lower-case keys ("apikey", "signedurl", "cvtext").
+  const lower = k.toLowerCase();
+  return /(key|keys|url|urls)$/.test(lower) || /^cvs?($|[^a-z])|^cvtext/.test(lower);
+}
 
 export function assertSafeMetadata(metadata: Record<string, unknown>): void {
   for (const [k, v] of Object.entries(metadata)) {
-    if (FORBIDDEN_METADATA_KEY.test(k)) {
+    if (isForbiddenKey(k)) {
       throw new Error(`Audit metadata key "${k}" is not allowed`);
     }
     if (v !== null && typeof v === "object" && !Array.isArray(v)) {

@@ -1,6 +1,14 @@
-import { isAiError, type AiRuntime } from "@ii/ai";
-import { updateDocument, withWorkspace, type Database } from "@ii/database";
-import { DocumentJobPayload, WorkflowJobPayload } from "@ii/validation";
+import { AiError, isAiError, type AiRuntime } from "@ii/ai";
+import {
+  getInterview,
+  getPlanForInterview,
+  latestWorkflowRunFor,
+  setPlanStartError,
+  updateDocument,
+  withWorkspace,
+  type Database,
+} from "@ii/database";
+import { DocumentJobPayload, InterviewJobPayload, WorkflowJobPayload } from "@ii/validation";
 import type { Job } from "pg-boss";
 import type { Logger } from "pino";
 
@@ -10,6 +18,8 @@ import type { Logger } from "pino";
  *   so the job itself only fails (and retries) on infrastructure errors.
  * - `ai.workflow.run.failed`: the dead letter queue; the run is marked failed, releasing its budget.
  * - `cv.parse`: start the `cv.parse` workflow for an extracted document (idempotent by document).
+ * - `interview.prep.start`: start the `interview.prep` workflow for a newly scheduled interview
+ *   (spec 05 Req 4.1), the runs the scheduling transaction can't start itself.
  * Logs carry IDs and codes only.
  */
 
@@ -77,5 +87,89 @@ export async function processCvParse(deps: AiJobDeps, job: JobInfo) {
       return { outcome: "refused" as const, code };
     }
     throw err;
+  }
+}
+
+/** Why a start was refused, as a safe code on the plan (`start_error_code`). */
+function startErrorCode(err: unknown): string {
+  if (isAiError(err, "BUDGET_EXCEEDED")) return "ai_budget_exceeded";
+  if (isAiError(err, "CONCURRENCY_LIMIT")) return "ai_busy";
+  return "ai_start_failed";
+}
+
+/**
+ * `interview.prep.start` (spec 05 design "Specs and start paths"): start the plan for a newly
+ * scheduled interview, once. Idempotent: skipped when the interview is gone or no longer
+ * `scheduled`, when its plan already has a persisted generation, or while a run (for example one
+ * a person started) is active; the run's idempotency key makes a retried start return the same
+ * run. Busy before the last attempt → retry with backoff. A budget refusal, or any refusal on the
+ * last attempt, is recorded on the plan as `start_error_code` so the screen shows `failed` with a
+ * safe code instead of waiting forever; a later successful start clears it.
+ */
+export async function processInterviewPrepStart(deps: AiJobDeps, job: JobInfo) {
+  const parsed = InterviewJobPayload.safeParse(job.data);
+  if (!parsed.success) return { outcome: "invalid_payload" as const };
+  const { workspaceId, interviewId } = parsed.data;
+  const state = await withWorkspace(deps.db, system(workspaceId), async (s) => {
+    const interview = await getInterview(s, interviewId, { kind: "all" });
+    const plan = interview ? await getPlanForInterview(s, interviewId) : null;
+    const run = await latestWorkflowRunFor(s, "interview.prep", "interviewId", interviewId);
+    return { interview, plan, run };
+  });
+  const { interview, plan, run } = state;
+  const skip = (reason: string) => {
+    deps.logger.info({ jobId: job.id, interviewId, reason }, "interview.prep.start skipped");
+    return { outcome: "skipped" as const, reason };
+  };
+  if (!interview || !plan) return skip("gone");
+  if (interview.status !== "scheduled") return skip("not_scheduled");
+  if (plan.generation || plan.generatedAt) return skip("generated");
+  if (
+    run &&
+    (run.status === "queued" || run.status === "running" || run.status === "awaiting_human")
+  ) {
+    return skip("run_active");
+  }
+  try {
+    const started = await deps.ai.runner.start(
+      system(workspaceId),
+      "interview.prep",
+      {
+        interviewId,
+        applicationId: interview.applicationId,
+        mode: "generate",
+        questionCount: plan.questionCount,
+        mixTechnicalPct: plan.mixTechnicalPct,
+      },
+      { idempotencyKey: `interview.prep:${interviewId}:scheduled` },
+    );
+    if (plan.startErrorCode !== null) {
+      await withWorkspace(deps.db, system(workspaceId), (s) => setPlanStartError(s, plan.id, null));
+    }
+    deps.logger.info(
+      { jobId: job.id, interviewId, runId: started.run.id, created: started.created },
+      "interview.prep started",
+    );
+    return {
+      outcome: started.created ? ("started" as const) : ("exists" as const),
+      runId: started.run.id,
+    };
+  } catch (err) {
+    const lastAttempt = job.retryCount >= job.retryLimit;
+    const budget = isAiError(err, "BUDGET_EXCEEDED");
+    // Busy, or an unexpected error: let pg-boss retry, unless this was the last attempt.
+    if (!budget && !lastAttempt) throw err;
+    const code = startErrorCode(err);
+    await withWorkspace(deps.db, system(workspaceId), (s) => setPlanStartError(s, plan.id, code));
+    deps.logger.warn(
+      {
+        jobId: job.id,
+        interviewId,
+        code,
+        error: err instanceof AiError ? err.code : (err as { name?: string })?.name,
+      },
+      "interview.prep not started",
+    );
+    return { outcome: "refused" as const, code };
   }
 }

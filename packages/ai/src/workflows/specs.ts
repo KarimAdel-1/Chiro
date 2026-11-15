@@ -20,6 +20,30 @@ export const WORKFLOW_SPECS = {
     budgetUsd: 0.2,
     maxConcurrency: 1,
   },
+  /**
+   * Spec 05 Req 4: the interview plan (coverage, claims, gaps, questions, key points). Input is
+   * IDs and settings only; `applicationId` lets candidate deletion find the run.
+   */
+  "interview.prep": {
+    type: "interview.prep",
+    input: z.strictObject({
+      interviewId: z.uuid(),
+      applicationId: z.uuid(),
+      mode: z.enum(["generate", "more", "regenerate"]),
+      /** Target live questions after this run. */
+      questionCount: z.int().min(3).max(20),
+      mixTechnicalPct: z.int().min(0).max(100).multipleOf(10),
+    }),
+    budgetUsd: 0.3,
+    maxConcurrency: 2,
+  },
+  /** Spec 05 Req 11.2: CV coverage of an application without scheduling an interview. */
+  "interview.cv_analysis": {
+    type: "interview.cv_analysis",
+    input: z.strictObject({ applicationId: z.uuid() }),
+    budgetUsd: 0.1,
+    maxConcurrency: 2,
+  },
 } as const;
 
 export type WorkflowType = keyof typeof WORKFLOW_SPECS;

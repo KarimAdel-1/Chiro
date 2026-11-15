@@ -12,7 +12,7 @@ import { WorkflowRunner, type EnqueueWorkflowJob } from "../runtime/runner";
 import { SafetyFilter } from "../safety/classifier";
 import { cvParseWorkflow, cvParserAgent } from "./cv-parse";
 import { rubricDraftWorkflow, rubricDrafterAgent } from "./rubric-draft";
-import { DEFAULT_AI_LIMITS } from "./specs";
+import { DEFAULT_AI_LIMITS, WORKFLOW_SPECS } from "./specs";
 
 /**
  * The AI runtime a worker process uses: gateway, registries, executor, safety filter and the
@@ -50,7 +50,15 @@ export function createAiRuntime(opts: {
   const safety = new SafetyFilter({ gateway, prompts });
   const runner = new WorkflowRunner({
     db: opts.db,
-    workflows: [rubricDraftWorkflow({ executor, safety }), cvParseWorkflow({ executor })],
+    workflows: [
+      rubricDraftWorkflow({ executor, safety }),
+      cvParseWorkflow({ executor }),
+      // Spec 05: registered so the worker can start their runs (`interview.prep.start`). Their
+      // graphs come with spec 05 task 10; until then a run of either ends `failed` with
+      // `WORKFLOW_UNAVAILABLE` (see WorkflowRunner.execute), and the plan stays usable by hand.
+      WORKFLOW_SPECS["interview.prep"],
+      WORKFLOW_SPECS["interview.cv_analysis"],
+    ],
     enqueue: opts.enqueue,
     defaultLimits: opts.defaultLimits ?? DEFAULT_AI_LIMITS,
     cancelPollMs: opts.cancelPollMs,

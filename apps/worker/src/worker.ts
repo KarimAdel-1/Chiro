@@ -12,7 +12,12 @@ import { JOB_NAMES, JOB_QUEUE_OPTIONS, JOBS } from "@ii/validation";
 import { sql } from "drizzle-orm";
 import { fromDrizzle, PgBoss } from "pg-boss";
 import type { Logger } from "pino";
-import { processCvParse, processWorkflowRun, processWorkflowRunFailed } from "./jobs/ai";
+import {
+  processCvParse,
+  processInterviewPrepStart,
+  processWorkflowRun,
+  processWorkflowRunFailed,
+} from "./jobs/ai";
 import { processCandidateFilesDelete } from "./jobs/candidate-files-delete";
 import { processCvExtract, processCvExtractFailed } from "./jobs/cv-extract";
 import { handlePing, SYSTEM_PING } from "./jobs/ping";
@@ -114,8 +119,14 @@ export async function startWorker(options: {
       for (const job of jobs) results.push(await processCvParse(aiDeps, job));
       return results;
     });
+    await boss.work(JOBS.interviewPrepStart, { includeMetadata: true }, async (jobs) => {
+      const results = [];
+      for (const job of jobs) results.push(await processInterviewPrepStart(aiDeps, job));
+      return results;
+    });
   } else {
-    // No AI configured: `cv.parse` and workflow jobs wait in their queues (see JOB_QUEUE_OPTIONS).
+    // No AI configured: `cv.parse`, `interview.prep.start` and workflow jobs wait in their
+    // queues (see JOB_QUEUE_OPTIONS); the web app doesn't enqueue prep starts with AI off.
     logger.warn("AI is off (no OPENAI_API_KEY, or AI_DISABLED=1): AI jobs will wait");
   }
 

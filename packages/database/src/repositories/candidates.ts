@@ -594,6 +594,18 @@ export async function latestProfile(
   return row ?? null;
 }
 
+/** One profile version by ID (the one a prep plan read, spec 05 Req 15.2). */
+export async function getProfile(
+  scope: Scope,
+  profileId: string,
+): Promise<CandidateProfile | null> {
+  const [row] = await scope.tx
+    .select()
+    .from(candidateProfiles)
+    .where(and(pw(scope), eq(candidateProfiles.id, profileId)));
+  return row ?? null;
+}
+
 export async function listProfileVersions(scope: Scope, candidateId: string) {
   return scope.tx
     .select({
