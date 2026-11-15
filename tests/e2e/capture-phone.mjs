@@ -51,6 +51,11 @@ await shot("candidates", `${ws}/candidates`);
 await shot("candidates-drawer", `${ws}/candidates`, async () => {
   await page.locator("text=Maya Okafor >> visible=true").first().click();
   await page.waitForTimeout(1200);
+  await page
+    .getByText("Loading…")
+    .first()
+    .waitFor({ state: "detached", timeout: 60000 })
+    .catch(() => {});
 });
 await shot("candidate", candidatePath);
 await shot("roles", `${ws}/roles`);
@@ -64,6 +69,56 @@ await shot("assistant-history", `${ws}/assistant`, async () => {
   await page.getByRole("button", { name: "History" }).click();
   await page.waitForTimeout(700);
 });
+// Spec 05: schedule an interview through the dialog (seeded interviews come with task 12), shoot
+// the dialog and the prep page, then delete the interview again.
+const MARK = "Created by the screenshot script; deleted when it ends.";
+const workspaceId = (
+  await (await page.request.get(`${base}/api/v1/workspaces`)).json()
+).workspaces.find((w) => `/app/${w.slug}` === ws)?.workspaceId;
+/** Delete the interviews this script created (also those left by a run that crashed). */
+async function cleanup() {
+  const list = await (
+    await page.request.get(`${base}/api/v1/workspaces/${workspaceId}/interviews`)
+  ).json();
+  for (const i of list.items ?? []) {
+    if (i.note !== MARK) continue;
+    const res = await page.request.delete(
+      `${base}/api/v1/workspaces/${workspaceId}/interviews/${i.id}`,
+    );
+    if (res.status() !== 204) errors.push(`cleanup: DELETE interview returned ${res.status()}`);
+  }
+}
+await cleanup();
+await shot("schedule-dialog", candidatePath, async () => {
+  await page.getByRole("button", { name: "Schedule", exact: true }).first().click();
+  await page.waitForTimeout(900);
+  await page.getByLabel("Note (optional)").fill(MARK);
+});
+await page.getByRole("dialog").getByRole("button", { name: "Schedule", exact: true }).click();
+await page.getByRole("dialog").waitFor({ state: "detached", timeout: 90000 });
+await page.goto(`${base}${ws}/interviews`, { waitUntil: "load", timeout: 90000 });
+await page.waitForTimeout(1500);
+const prepPath = await page.getByRole("link", { name: "Open briefing" }).getAttribute("href");
+await shot("interviews-scheduled", `${ws}/interviews`);
+await shot("prep", prepPath);
+await shot("prep-questions", prepPath, async () => {
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith("/plan") && r.request().method() === "GET", {
+      timeout: 90000,
+    }),
+    page.getByRole("button", { name: "Add template questions" }).click(),
+  ]);
+  await page.waitForTimeout(1200);
+  await page.getByRole("heading", { name: "Questions" }).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(600);
+});
+await shot("prep-source", prepPath, async () => {
+  const chip = page.locator('button:has-text("CV: "), button:has-text("Requirement: ")').first();
+  await chip.scrollIntoViewIfNeeded();
+  await chip.click();
+  await page.waitForTimeout(1200);
+});
+await cleanup();
 await shot("account-menu", ws, async () => {
   await page.click('button[aria-haspopup="menu"]');
   await page.waitForTimeout(500);

@@ -165,6 +165,8 @@ export type CancelInterview = z.infer<typeof CancelInterview>;
 export const InterviewListQuery = z.strictObject({
   status: InterviewStatus.optional(),
   roleId: z.uuid().optional(),
+  /** One application's interviews (the candidate drawer's "Next interview"). */
+  applicationId: z.uuid().optional(),
   from: z.iso.datetime({ offset: true }).optional(),
   to: z.iso.datetime({ offset: true }).optional(),
   cursor: z.string().max(200).optional(),

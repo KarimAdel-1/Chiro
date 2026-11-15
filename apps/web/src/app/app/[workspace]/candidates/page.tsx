@@ -7,8 +7,10 @@ import { CandidatesTable } from "@/components/app/candidates-table";
 import { BigStat, Columns, PageIntro } from "@/components/app/kit";
 import { PermissionDenied } from "@/components/app/permission-denied";
 import { RatioCard } from "@/components/app/widgets";
+import { aiEnabled } from "@/server/ai";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { applicationWeeks, listCandidates } from "@/server/services/candidates";
+import { getScheduleOptions } from "@/server/services/interviews";
 import { listStagesView } from "@/server/services/pipeline";
 import { listRoleCards } from "@/server/services/roles";
 
@@ -30,7 +32,7 @@ export default async function CandidatesPage({
   const parsed = CandidateListQuery.safeParse(await searchParams);
   const query = parsed.success ? parsed.data : CandidateListQuery.parse({});
 
-  const { list, stages, roles, weeks } = await withPageWorkspace(
+  const { list, stages, roles, weeks, scheduleOptions } = await withPageWorkspace(
     workspace,
     user,
     async (scope) => ({
@@ -38,6 +40,9 @@ export default async function CandidatesPage({
       stages: await listStagesView(scope),
       roles: await listRoleCards(scope, workspace.role),
       weeks: await applicationWeeks(scope, workspace.role),
+      scheduleOptions: can(workspace.role, "interviews.manage")
+        ? await getScheduleOptions(scope)
+        : null,
     }),
   );
 
@@ -100,6 +105,8 @@ export default async function CandidatesPage({
         filters={{ q: query.q, role: query.role, stage: query.stage, page: query.page }}
         roleFilter={roleFilter ? { id: roleFilter.id, title: roleFilter.title } : null}
         canMove={can(workspace.role, "pipeline.move")}
+        schedule={scheduleOptions ? { options: scheduleOptions, currentUserId: user.id } : null}
+        aiEnabled={aiEnabled()}
       />
     </Columns>
   );

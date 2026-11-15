@@ -5,7 +5,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ApplicationsPanel, NoteForm } from "@/components/app/candidate-actions";
+import { CandidateInterviews } from "@/components/app/candidate-interviews";
+import { CvCoverage } from "@/components/app/cv-coverage";
 import { CvPanel } from "@/components/app/cv-panel";
+import { LocalDateTime } from "@/components/app/local-time";
+import { ScheduleInterviewButton } from "@/components/app/schedule-interview";
 import { ProfileReview } from "@/components/app/profile-review";
 import { Panel, PanelHeader, Pill, RoundButton, ScoreChip, Tag } from "@/components/app/kit";
 import { PermissionDenied } from "@/components/app/permission-denied";
@@ -13,11 +17,14 @@ import { StageStepper } from "@/components/app/stage-stepper";
 import { TimelineList } from "@/components/app/timeline-list";
 import { Icon } from "@/components/icons";
 import { Avatar } from "@/components/marketing/animated/kit";
+import type { CvAnalysisView } from "@/lib/views/interviews";
 import { periodLabel } from "@/lib/views/profile";
 import { NOT_SCORED } from "@/lib/views/score";
 import { aiEnabled } from "@/server/ai";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getCandidateDetail } from "@/server/services/candidates";
+import { getScheduleOptions, listApplicationInterviews } from "@/server/services/interviews";
+import { getCvAnalysis } from "@/server/services/plans";
 import { listStagesView } from "@/server/services/pipeline";
 import { getRoleDetail } from "@/server/services/roles";
 import { getCandidateTimeline } from "@/server/services/timeline";
@@ -43,6 +50,8 @@ const load = cache(async (slug: string, candidateId: string) => {
         [...candidate.applications].sort((a, b) =>
           b.stageChangedAt.localeCompare(a.stageChangedAt),
         )[0] ?? null;
+      const appIds = candidate.applications.map((a) => a.id);
+      const canSchedule = can(workspace.role, "interviews.manage");
       return {
         denied: false as const,
         userId: user.id,
@@ -52,6 +61,18 @@ const load = cache(async (slug: string, candidateId: string) => {
         role: primary ? await getRoleDetail(scope, workspace.role, primary.roleId) : null,
         stages: await listStagesView(scope),
         events: await getCandidateTimeline(scope, workspace.role, candidateId),
+        interviews: can(workspace.role, "interviews.read")
+          ? await listApplicationInterviews(scope, workspace.role, appIds)
+          : [],
+        // One transaction client: one query at a time.
+        analyses: await (async () => {
+          const out: Record<string, CvAnalysisView> = {};
+          for (const a of candidate.applications) {
+            out[a.id] = await getCvAnalysis(scope, workspace.role, a.id);
+          }
+          return out;
+        })(),
+        scheduleOptions: canSchedule ? await getScheduleOptions(scope) : null,
       };
     });
   } catch (err) {
@@ -91,7 +112,18 @@ export default async function CandidatePage({ params }: { params: Params }) {
   const { workspace: slug, candidateId } = await params;
   const data = await load(slug, candidateId);
   if (data.denied) return <PermissionDenied what="candidates" />;
-  const { candidate: c, primary, role, stages, events, workspace, userId } = data;
+  const {
+    candidate: c,
+    primary,
+    role,
+    stages,
+    events,
+    workspace,
+    userId,
+    interviews,
+    analyses,
+    scheduleOptions,
+  } = data;
   const base = `/app/${slug}`;
   const profile = c.profile;
   const facts = profile?.data;
@@ -121,6 +153,17 @@ export default async function CandidatePage({ params }: { params: Params }) {
   const currentStage = primary
     ? { ...primary.stage, position: stages.find((s) => s.id === primary.stage.id)?.position ?? 0 }
     : null;
+  // The next scheduled interview that hasn't ended yet (Req 10.7).
+  const nextInterview =
+    interviews.find(
+      (i) =>
+        i.status === "scheduled" && Date.parse(i.scheduledAt) + i.plannedDurationMin * 60_000 > now,
+    ) ?? null;
+  // Applications that can get an interview: an active stage (Req 2.8).
+  const schedulable = c.applications
+    .filter((a) => a.stage.kind === "active")
+    .map((a) => ({ id: a.id, candidateName: c.fullName, roleTitle: a.roleTitle }));
+  const canAnalyse = can(workspace.role, "interviews.manage");
 
   return (
     <div className="mx-auto grid max-w-[1180px] grid-cols-[minmax(0,1fr)] gap-4">
@@ -180,16 +223,28 @@ export default async function CandidatePage({ params }: { params: Params }) {
             </div>
             <div>
               <dt className="text-[12px] text-subtle">Next interview</dt>
-              <dd className="mt-1 font-medium">Not scheduled</dd>
+              <dd className="mt-1 font-medium">
+                {nextInterview ? (
+                  <Link href={`${base}/interviews/${nextInterview.id}`} className="hover:underline">
+                    {nextInterview.roundLabel} · <LocalDateTime iso={nextInterview.scheduledAt} />
+                  </Link>
+                ) : (
+                  "Not scheduled"
+                )}
+              </dd>
             </div>
           </dl>
           <div className="flex w-full gap-2 sm:w-auto [&>*]:flex-1 [&>*]:justify-center sm:[&>*]:flex-none">
-            <Link
-              href={`${base}/interviews`}
-              className="flex h-10 items-center gap-2 rounded-full border border-line bg-white px-4 text-[13px] font-medium hover:bg-surface"
-            >
-              <Icon name="calendar" className="h-4 w-4" /> Schedule
-            </Link>
+            {scheduleOptions && schedulable.length ? (
+              <ScheduleInterviewButton
+                workspaceId={workspace.workspaceId}
+                options={scheduleOptions}
+                applications={schedulable}
+                currentUserId={userId}
+                label="Schedule"
+                variant="secondary"
+              />
+            ) : null}
             {c.email ? (
               <a
                 href={`mailto:${c.email}`}
@@ -320,6 +375,7 @@ export default async function CandidatePage({ params }: { params: Params }) {
             applications={c.applications}
             stages={stages}
             canMove={canMove}
+            schedule={scheduleOptions ? { options: scheduleOptions, currentUserId: userId } : null}
           />
 
           <Panel className="p-5 sm:p-6">
@@ -332,21 +388,14 @@ export default async function CandidatePage({ params }: { params: Params }) {
                 <p className="text-[12px] text-subtle">{role ? role.title : "No role yet"}</p>
               </div>
             </div>
-            {role?.requirements.length ? (
-              <>
-                <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px] xl:grid-cols-3">
-                  {role.requirements.map((r) => (
-                    <li key={r.id} className="flex min-w-0 items-center gap-2 text-subtle">
-                      <span className="h-4 w-4 shrink-0 rounded-full border border-dashed border-line-strong" />
-                      <span className="truncate">{r.text}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-5 rounded-2xl border border-dashed border-line p-4 text-[12.5px] text-subtle">
-                  Not analysed yet. Interview prep compares the CV with each requirement and cites
-                  the CV line it relies on.
-                </p>
-              </>
+            {primary && analyses[primary.id] ? (
+              <CvCoverage
+                workspaceId={workspace.workspaceId}
+                applicationId={primary.id}
+                initial={analyses[primary.id]!}
+                canAnalyse={canAnalyse}
+                aiEnabled={aiEnabled()}
+              />
             ) : (
               <p className="mt-4 text-[13px] text-subtle">
                 {role
@@ -354,6 +403,20 @@ export default async function CandidatePage({ params }: { params: Params }) {
                   : "Apply the candidate to a role first."}
               </p>
             )}
+            {c.applications
+              .filter((a) => a.id !== primary?.id)
+              .map((a) => (
+                <div key={a.id} className="mt-6 border-t border-line/70 pt-5">
+                  <p className="text-[13px] font-medium">{a.roleTitle}</p>
+                  <CvCoverage
+                    workspaceId={workspace.workspaceId}
+                    applicationId={a.id}
+                    initial={analyses[a.id] ?? null}
+                    canAnalyse={canAnalyse}
+                    aiEnabled={aiEnabled()}
+                  />
+                </div>
+              ))}
           </Panel>
 
           <Panel className="p-5 sm:p-6">
@@ -368,8 +431,8 @@ export default async function CandidatePage({ params }: { params: Params }) {
           </Panel>
 
           <Panel className="p-5 sm:p-6">
-            <PanelHeader title="Interviews" />
-            <p className="mt-3 text-[13px] text-subtle">No interviews scheduled.</p>
+            <PanelHeader title="Interviews" subtitle="Every round, cancelled ones included" />
+            <CandidateInterviews base={base} interviews={interviews} />
           </Panel>
 
           <Panel className="p-5 sm:p-6">

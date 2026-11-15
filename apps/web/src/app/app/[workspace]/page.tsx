@@ -1,3 +1,4 @@
+import { can } from "@ii/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AskCopilot } from "@/components/app/ask-copilot";
@@ -11,14 +12,18 @@ import {
   Priority,
   RoundButton,
 } from "@/components/app/kit";
-import { GaugeCard, PipelineMix, ScheduleWidget } from "@/components/app/widgets";
+import { GaugeCard, PipelineMix } from "@/components/app/widgets";
 import { Icon } from "@/components/icons";
 import { Avatar } from "@/components/marketing/animated/kit";
 import { cx } from "@/components/ui";
-import { CANDIDATES, INTERVIEWS, REPORTS, ROLES, candidateById } from "@/lib/demo/app-data";
-import { weekStrip } from "@/lib/demo/dates";
+import { InterviewSchedule } from "@/components/app/interview-schedule";
+import { LocalDateTime } from "@/components/app/local-time";
+import { prepLabel } from "@/components/app/prep-status";
+import { CANDIDATES, REPORTS, ROLES } from "@/lib/demo/app-data";
 import { candidateSearch } from "@/lib/links";
-import { requireWorkspace } from "@/server/auth/session";
+import { toBoardInterviews } from "@/lib/views/interviews";
+import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
+import { getScheduleOptions, listInterviewsFor } from "@/server/services/interviews";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -35,21 +40,36 @@ export default async function DashboardPage({
   const openRoles = ROLES.filter((r) => r.status === "open");
   const count = (roleId: string, stages: string[]) =>
     CANDIDATES.filter((c) => c.roleId === roleId && stages.includes(c.stage)).length;
-  const awaiting =
-    INTERVIEWS.filter((i) => i.status === "awaiting_review").length +
-    REPORTS.filter((r) => r.status !== "approved").length;
-
-  const schedule = INTERVIEWS.map((i) => ({
-    dayOffset: i.dayOffset,
-    time: i.time,
-    kind: i.kind.includes("Screening")
-      ? "Screening"
-      : i.kind.includes("Final")
-        ? "Final"
-        : "Technical",
-    title: `${i.kind} with ${candidateById(i.candidateId)!.name}`,
-    href: `${base}/interviews`,
+  // Interviews from real rows (spec 05 Req 10.7); every workspace role can read its interviews.
+  const now = Date.now();
+  const iv = can(workspace.role, "interviews.read")
+    ? await withPageWorkspace(workspace, user, async (scope) => {
+        const upcoming = await listInterviewsFor(scope, workspace.role, {
+          status: "scheduled",
+          from: new Date(now - 24 * 60 * 60 * 1000).toISOString(),
+        });
+        const all = await listInterviewsFor(scope, workspace.role, {});
+        return {
+          upcoming: upcoming.items,
+          board: toBoardInterviews(all.items),
+          kinds: (await getScheduleOptions(scope)).roundTypes.map((r) => r.label),
+        };
+      })
+    : { upcoming: [], board: [], kinds: [] };
+  const toReview = iv.board.filter(
+    (i) => i.status === "awaiting_review" || i.status === "failed",
+  ).length;
+  const awaiting = toReview + REPORTS.filter((r) => r.status !== "approved").length;
+  const schedule = iv.upcoming.map((v) => ({
+    id: v.id,
+    scheduledAt: v.scheduledAt,
+    kind: v.roundLabel,
+    title: `${v.roundLabel} with ${v.candidateName}`,
+    href: `${base}/interviews/${v.id}`,
   }));
+  const next =
+    iv.upcoming.find((v) => Date.parse(v.scheduledAt) + v.plannedDurationMin * 60_000 > now) ??
+    null;
 
   const columns = [
     { label: "Applied", short: "Applied", stages: ["applied", "screening"] },
@@ -67,13 +87,22 @@ export default async function DashboardPage({
       href: `${base}/reports/r1`,
       icon: "reports" as const,
     },
-    {
-      who: "Daniel Reyes",
-      what: "Prepare today's technical interview",
-      meta: "Briefing ready · 14:00",
-      href: `${base}/interviews`,
-      icon: "interviews" as const,
-    },
+    ...(next
+      ? [
+          {
+            who: next.candidateName,
+            what: `Prepare the ${next.roundLabel.toLowerCase()} interview`,
+            meta: (
+              <>
+                {next.prepStatus ? `${prepLabel(next.prepStatus)} · ` : ""}
+                <LocalDateTime iso={next.scheduledAt} />
+              </>
+            ),
+            href: `${base}/interviews/${next.id}`,
+            icon: "interviews" as const,
+          },
+        ]
+      : []),
     {
       who: "Amara Diallo",
       what: "Confirm proposed ratings",
@@ -112,12 +141,7 @@ export default async function DashboardPage({
             <AskCopilot base={base} />
           </Priority>
           <Priority rank={1}>
-            <ScheduleWidget
-              days={weekStrip()}
-              items={schedule}
-              kinds={["Screening", "Technical", "Final"]}
-              href={`${base}/interviews`}
-            />
+            <InterviewSchedule entries={schedule} kinds={iv.kinds} href={`${base}/interviews`} />
           </Priority>
         </>
       }

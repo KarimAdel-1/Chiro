@@ -11,8 +11,14 @@ import { AgentExecutor } from "../runtime/executor";
 import { WorkflowRunner, type EnqueueWorkflowJob } from "../runtime/runner";
 import { SafetyFilter } from "../safety/classifier";
 import { cvParseWorkflow, cvParserAgent } from "./cv-parse";
+import {
+  cvAnalysisWorkflow,
+  interviewPrepWorkflow,
+  PREP_AGENTS,
+  type PolicyLoader,
+} from "./interview-prep";
 import { rubricDraftWorkflow, rubricDrafterAgent } from "./rubric-draft";
-import { DEFAULT_AI_LIMITS, WORKFLOW_SPECS } from "./specs";
+import { DEFAULT_AI_LIMITS } from "./specs";
 
 /**
  * The AI runtime a worker process uses: gateway, registries, executor, safety filter and the
@@ -37,10 +43,15 @@ export function createAiRuntime(opts: {
   prices?: ConstructorParameters<typeof ModelRouter>[1];
   defaultLimits?: AiLimitValues;
   cancelPollMs?: number;
+  /** The planner's company-policy loader (Req 16); default none. Tests inject a fake one. */
+  loadPolicy?: PolicyLoader;
 }): AiRuntime {
   const prompts = loadPromptRegistry(opts.promptsDir);
   const tools = new ToolRegistry();
-  const agents = new AgentRegistry([rubricDrafterAgent, cvParserAgent], { prompts, tools });
+  const agents = new AgentRegistry([rubricDrafterAgent, cvParserAgent, ...PREP_AGENTS], {
+    prompts,
+    tools,
+  });
   const gateway = new AiGateway({
     provider: opts.provider,
     router: new ModelRouter(opts.models, opts.prices),
@@ -53,11 +64,10 @@ export function createAiRuntime(opts: {
     workflows: [
       rubricDraftWorkflow({ executor, safety }),
       cvParseWorkflow({ executor }),
-      // Spec 05: registered so the worker can start their runs (`interview.prep.start`). Their
-      // graphs come with spec 05 task 10; until then a run of either ends `failed` with
-      // `WORKFLOW_UNAVAILABLE` (see WorkflowRunner.execute), and the plan stays usable by hand.
-      WORKFLOW_SPECS["interview.prep"],
-      WORKFLOW_SPECS["interview.cv_analysis"],
+      // Spec 05: the plan and the coverage-only analysis. No policy loader until spec 03 builds
+      // `hiring_policies` (must-haves come from the requirements, Req 16.3).
+      interviewPrepWorkflow({ executor, safety, loadPolicy: opts.loadPolicy }),
+      cvAnalysisWorkflow({ executor, safety, loadPolicy: opts.loadPolicy }),
     ],
     enqueue: opts.enqueue,
     defaultLimits: opts.defaultLimits ?? DEFAULT_AI_LIMITS,

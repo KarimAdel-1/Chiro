@@ -16,6 +16,7 @@ import {
 } from "@ii/database";
 import type {} from "@ii/database/testing/global-setup";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { z } from "zod";
 import type { ModelConfig } from "../config/models";
 import { isAiError } from "../errors";
 import { AiGateway } from "../gateway/gateway";
@@ -333,6 +334,37 @@ describe("WorkflowRunner", () => {
     ).rejects.toMatchObject({ code: "WORKFLOW_INPUT_INVALID" });
     await expect(runner.start(A, "no.such", {}, { idempotencyKey: "x" })).rejects.toMatchObject({
       code: "WORKFLOW_NOT_FOUND",
+    });
+  });
+
+  it("ends a run of a workflow registered without a graph as WORKFLOW_UNAVAILABLE, budget released", async () => {
+    const runner = new WorkflowRunner({
+      db,
+      workflows: [
+        {
+          type: "sample.startonly",
+          input: z.strictObject({ documentId: z.uuid() }),
+          budgetUsd: 0.2,
+          maxConcurrency: 1,
+        },
+      ],
+      enqueue: async () => {},
+      defaultLimits: DEFAULT_LIMITS,
+    });
+    const { run } = await runner.start(
+      A,
+      "sample.startonly",
+      { documentId: A.documentId },
+      { idempotencyKey: randomUUID() },
+    );
+    expect(await runner.execute(A, run.id)).toEqual({
+      status: "failed",
+      errorCode: "WORKFLOW_UNAVAILABLE",
+    });
+    expect(await runOf(A, run.id)).toMatchObject({
+      status: "failed",
+      errorCode: "WORKFLOW_UNAVAILABLE",
+      reservedCostUsd: 0,
     });
   });
 

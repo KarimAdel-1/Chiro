@@ -3,44 +3,45 @@
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
-import { INTERVIEWS, type Interview, candidateById, roleById } from "@/lib/demo/app-data";
-import { candidateSearch } from "@/lib/links";
+import { BOARD_TABS, type Interview } from "@/lib/views/interviews";
 import { Icon } from "../icons";
 import { Avatar } from "../marketing/animated/kit";
 import { EASE_OUT } from "../motion/reveal";
 import { cx } from "../ui";
 import { Pill } from "./kit";
+import { dayKey, dayLabel, formatTime, useTimeZone } from "./local-time";
+import { PrepStatusPill } from "./prep-status";
 
-const TABS = [
-  { id: "upcoming", label: "Upcoming", test: (i: Interview) => i.status === "scheduled" },
-  {
-    id: "review",
-    label: "Awaiting review",
-    test: (i: Interview) => i.status === "awaiting_review",
-  },
-  { id: "done", label: "Completed", test: (i: Interview) => i.status === "completed" },
-] as const;
-
-/** Interviews grouped by day, with tabs (Upcoming / Awaiting review / Completed). */
+/**
+ * Interviews grouped by day, with tabs (Upcoming / Awaiting review / Completed). Rows come from
+ * the page (real interviews mapped by `toBoardStatus`); cancelled interviews aren't on the board.
+ */
 export function InterviewBoard({
   base,
-  dayLabels,
+  interviews,
+  showUnassigned,
 }: {
   base: string;
-  dayLabels: Record<number, string>;
+  interviews: Interview[];
+  /** Owners and recruiters see "No interviewer assigned" (Req 2.9). */
+  showUnassigned: boolean;
 }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("upcoming");
-  const t = TABS.find((x) => x.id === tab)!;
-  const list = INTERVIEWS.filter(t.test).sort(
-    (a, b) => a.dayOffset - b.dayOffset || a.time.localeCompare(b.time),
-  );
-  const days = [...new Set(list.map((i) => i.dayOffset))];
+  const [tab, setTab] = useState<(typeof BOARD_TABS)[number]["id"]>("upcoming");
+  const tz = useTimeZone();
+  const now = new Date();
+  const inTab = (t: (typeof BOARD_TABS)[number], i: Interview) =>
+    (t.statuses as readonly string[]).includes(i.status);
+  const t = BOARD_TABS.find((x) => x.id === tab)!;
+  const list = interviews
+    .filter((i) => inTab(t, i))
+    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
+  const days = [...new Set(list.map((i) => dayKey(new Date(i.scheduledAt), tz)))];
 
   return (
     <div className="rounded-[24px] border border-white/90 bg-white/55 p-3 backdrop-blur-xl sm:p-4">
       <div className="flex gap-1.5 overflow-x-auto px-1 pb-3 [scrollbar-width:none] sm:flex-wrap">
-        {TABS.map((x) => {
-          const n = INTERVIEWS.filter(x.test).length;
+        {BOARD_TABS.map((x) => {
+          const n = interviews.filter((i) => inTab(x, i)).length;
           return (
             <button
               key={x.id}
@@ -82,20 +83,29 @@ export function InterviewBoard({
           transition={{ duration: 0.3, ease: EASE_OUT }}
           className="grid gap-4"
         >
-          {days.map((d) => (
-            <section key={d}>
-              <h3 className="px-2 pb-2 text-[12.5px] text-subtle">{dayLabels[d]}</h3>
-              <ul className="grid gap-2">
-                {list
-                  .filter((i) => i.dayOffset === d)
-                  .map((i) => (
-                    <Row key={i.id} i={i} base={base} />
+          {days.map((d) => {
+            const rows = list.filter((i) => dayKey(new Date(i.scheduledAt), tz) === d);
+            return (
+              <section key={d}>
+                <h3 className="px-2 pb-2 text-[12.5px] text-subtle" suppressHydrationWarning>
+                  {dayLabel(rows[0]!.scheduledAt, now, tz)}
+                </h3>
+                <ul className="grid gap-2">
+                  {rows.map((i) => (
+                    <Row key={i.id} i={i} base={base} tz={tz} showUnassigned={showUnassigned} />
                   ))}
-              </ul>
-            </section>
-          ))}
+                </ul>
+              </section>
+            );
+          })}
           {list.length === 0 ? (
-            <p className="py-14 text-center text-[13px] text-subtle">Nothing here.</p>
+            <p className="py-14 text-center text-[13px] text-subtle">
+              {tab === "upcoming"
+                ? "No interviews scheduled."
+                : tab === "review"
+                  ? "Nothing to review. Interviews appear here after the session."
+                  : "No completed interviews yet."}
+            </p>
           ) : null}
         </motion.div>
       </AnimatePresence>
@@ -103,61 +113,109 @@ export function InterviewBoard({
   );
 }
 
-function Row({ i, base }: { i: Interview; base: string }) {
-  const c = candidateById(i.candidateId)!;
-  const role = roleById(i.roleId)!;
+function Row({
+  i,
+  base,
+  tz,
+  showUnassigned,
+}: {
+  i: Interview;
+  base: string;
+  tz: string | undefined;
+  showUnassigned: boolean;
+}) {
+  const briefing = `${base}/interviews/${i.id}`;
+  const who =
+    i.interviewers.length > 0
+      ? i.interviewers.join(", ")
+      : showUnassigned
+        ? "No interviewer assigned"
+        : null;
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[20px] bg-white/85 p-3 sm:flex-nowrap sm:pr-4">
       <div className="w-16 shrink-0 text-center">
-        <p className="text-[20px] leading-none font-light tracking-[-0.03em] tabular-nums">
-          {i.time}
+        <p
+          className="text-[20px] leading-none font-light tracking-[-0.03em] tabular-nums"
+          suppressHydrationWarning
+        >
+          {formatTime(i.scheduledAt, tz)}
         </p>
-        <p className="mt-1 text-[11px] text-subtle">{i.duration}</p>
+        <p className="mt-1 text-[11px] text-subtle">{i.durationMin} min</p>
       </div>
       <span className="hidden h-10 w-px bg-line sm:block" />
-      <Link href={candidateSearch(base, c.name)} className="flex min-w-0 flex-1 items-center gap-3">
-        <Avatar name={c.name} size={38} />
+      <Link href={briefing} className="flex min-w-0 flex-1 items-center gap-3">
+        <Avatar name={i.candidateName} size={38} />
         <span className="min-w-0">
-          <span className="block truncate text-[14px] font-medium">{c.name}</span>
+          <span className="block truncate text-[14px] font-medium">{i.candidateName}</span>
           <span className="block truncate text-[12px] text-subtle">
-            {i.kind} · {role.title}
+            {i.kind} · {i.roleTitle}
           </span>
         </span>
       </Link>
-      <span className="hidden items-center gap-1.5 text-[12px] text-muted md:flex">
-        <Icon name={i.mode === "In person" ? "team" : "video"} className="h-4 w-4" />
-        {i.mode}
-      </span>
-      <span className="hidden w-28 truncate text-[12px] text-muted lg:block">{i.interviewer}</span>
+      {i.mode ? (
+        <span className="hidden items-center gap-1.5 text-[12px] text-muted md:flex">
+          <Icon name={i.mode === "In person" ? "team" : "video"} className="h-4 w-4" />
+          {i.mode}
+        </span>
+      ) : null}
+      {who ? (
+        <span
+          className={cx(
+            "hidden w-32 truncate text-[12px] lg:block",
+            i.interviewers.length ? "text-muted" : "text-warning",
+          )}
+          title={who}
+        >
+          {who}
+        </span>
+      ) : null}
+      {i.prepStatus ? (
+        <span className="hidden xl:block">
+          <PrepStatusPill status={i.prepStatus} />
+        </span>
+      ) : null}
       <div className="flex w-full shrink-0 items-center gap-2 border-t border-line/60 pt-3 sm:w-auto sm:border-0 sm:pt-0 [&>*]:flex-1 [&>*]:justify-center sm:[&>*]:flex-none">
-        {i.status === "scheduled" ? (
+        {i.status === "scheduled" || i.status === "live" ? (
           <>
             <Link
-              href={candidateSearch(base, c.name)}
+              href={briefing}
               className="flex h-9 items-center rounded-full border border-line px-3.5 text-[12.5px] font-medium hover:bg-surface"
             >
               Briefing
             </Link>
-            {i.dayOffset === 0 ? (
-              <button
-                type="button"
-                className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white hover:bg-[#26262c]"
-              >
-                <Icon name="desktop" className="h-4 w-4" /> Start
-              </button>
-            ) : null}
-          </>
-        ) : i.status === "awaiting_review" ? (
-          <>
-            <Pill tone="violet" dot={false}>
-              Coverage {i.coverage}%
-            </Pill>
-            <Link
-              href={`${base}/reports/r1`}
-              className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white"
+            <button
+              type="button"
+              disabled
+              title="Available in the desktop app"
+              aria-label="Start: available in the desktop app"
+              className="flex h-9 cursor-not-allowed items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white opacity-50"
             >
-              Review <Icon name="arrowRight" className="h-3.5 w-3.5" />
-            </Link>
+              <Icon name="desktop" className="h-4 w-4" /> Start
+            </button>
+          </>
+        ) : i.status === "awaiting_review" || i.status === "failed" ? (
+          <>
+            {i.status === "failed" ? <Pill tone="red">Failed</Pill> : null}
+            {i.coverage !== undefined ? (
+              <Pill tone="violet" dot={false}>
+                Coverage {i.coverage}%
+              </Pill>
+            ) : null}
+            {i.reviewHref ? (
+              <Link
+                href={i.reviewHref}
+                className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white"
+              >
+                Review <Icon name="arrowRight" className="h-3.5 w-3.5" />
+              </Link>
+            ) : (
+              <Link
+                href={briefing}
+                className="flex h-9 items-center rounded-full border border-line px-3.5 text-[12.5px] font-medium hover:bg-surface"
+              >
+                Open
+              </Link>
+            )}
           </>
         ) : (
           <Pill tone="green">Done</Pill>

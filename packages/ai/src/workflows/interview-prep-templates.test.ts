@@ -26,6 +26,21 @@ const claims: ProfileFact[] = [
 ];
 
 describe("buildTemplateQuestions (Req 8.5)", () => {
+  it("says the CV lacks evidence only when the CV was compared", () => {
+    const { questions } = buildTemplateQuestions({
+      requirements,
+      coverage: [
+        {
+          requirementId: id(1),
+          level: "none",
+          note: "Not mentioned in the CV.",
+          sources: [{ kind: "requirement", requirementId: id(1) }],
+        },
+      ],
+      claims: [],
+    });
+    expect(questions[0]!.why).toBe("Must-have requirement without evidence in the CV.");
+  });
   it("builds one per uncovered must-have and one per CV claim, labelled template", () => {
     const { questions, blocked } = buildTemplateQuestions({ requirements, coverage: [], claims });
     expect(blocked).toBe(0);
@@ -47,6 +62,10 @@ describe("buildTemplateQuestions (Req 8.5)", () => {
       "This role needs “Production experience with PostgreSQL”. Can you walk me through a specific time you did this?",
     );
     expect(questions[0]!.sources).toEqual([{ kind: "requirement", requirementId: id(1) }]);
+    // No coverage yet: the reason doesn't claim the CV lacks evidence.
+    expect(questions[0]!.why).toBe(
+      "Must-have requirement; the CV hasn't been compared with it yet.",
+    );
     expect(questions[2]!.question).toContain("Your CV says “Led the migration of 40 services");
     expect(questions[2]!.sources).toEqual([
       {

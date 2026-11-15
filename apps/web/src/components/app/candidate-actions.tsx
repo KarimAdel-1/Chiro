@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api-client";
 import type { ApplicationView } from "@/lib/views/candidates";
+import type { ScheduleOptionsView } from "@/lib/views/interviews";
 import type { StageView } from "@/lib/views/roles";
 import { FormError, PrimaryButton, SecondaryButton, SelectInput, TextArea } from "./forms";
 import { Panel, PanelHeader, StageChip } from "./kit";
 import { MoveStageDialog } from "./move-stage";
+import { ScheduleInterviewDialog } from "./schedule-interview";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
@@ -24,6 +26,7 @@ export function ApplicationsPanel({
   applications,
   stages,
   canMove,
+  schedule = null,
 }: {
   base: string;
   workspaceId: string;
@@ -31,8 +34,11 @@ export function ApplicationsPanel({
   applications: ApplicationView[];
   stages: StageView[];
   canMove: boolean;
+  /** "Schedule interview" per application, for `interviews.manage` (spec 05 Req 10.3). */
+  schedule?: { options: ScheduleOptionsView; currentUserId: string } | null;
 }) {
   const [moving, setMoving] = useState<ApplicationView | null>(null);
+  const [scheduling, setScheduling] = useState<ApplicationView | null>(null);
   const position = (id: string) => stages.find((s) => s.id === id)?.position ?? 0;
   return (
     <Panel className="p-5 sm:p-6">
@@ -58,6 +64,11 @@ export function ApplicationsPanel({
               {canMove ? (
                 <SecondaryButton onClick={() => setMoving(a)}>Move stage</SecondaryButton>
               ) : null}
+              {schedule && a.stage.kind === "active" ? (
+                <SecondaryButton onClick={() => setScheduling(a)}>
+                  Schedule interview
+                </SecondaryButton>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -73,6 +84,17 @@ export function ApplicationsPanel({
           roleTitle={moving.roleTitle}
           currentStageId={moving.stage.id}
           stages={stages}
+        />
+      ) : null}
+      {scheduling && schedule ? (
+        <ScheduleInterviewDialog
+          key={scheduling.id}
+          open
+          onClose={() => setScheduling(null)}
+          workspaceId={workspaceId}
+          options={schedule.options}
+          applications={[{ id: scheduling.id, candidateName, roleTitle: scheduling.roleTitle }]}
+          currentUserId={schedule.currentUserId}
         />
       ) : null}
     </Panel>

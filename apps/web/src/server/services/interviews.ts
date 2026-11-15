@@ -15,6 +15,7 @@ import {
   insertInterview,
   insertPlan,
   listCompetencies,
+  listCandidateRows,
   listInterviews,
   listMembers,
   listParticipants,
@@ -49,10 +50,13 @@ import type {
   InterviewDetailView,
   InterviewListView,
   InterviewView,
+  SchedulableApplicationView,
+  ScheduleOptionsView,
 } from "@/lib/views/interviews";
 import { aiEnabled } from "../ai";
 import { enqueue } from "../jobs";
 import { requireVisibleApplication } from "./applications";
+import { visibleRoleIds } from "./visibility";
 import { canReadPlanAs, interviewViewer, requireInterview } from "./interview-access";
 import { prepStatusFor } from "./prep-status";
 
@@ -112,8 +116,17 @@ async function toViews(
   const labels = new Map((await listRoundTypes(scope)).map((r) => [r.key, r.label]));
   const readPlan = canReadPlanAs(role);
   const views: InterviewView[] = [];
+  // Names through the interview (D9): interviewers see only their interviews' candidate and role.
+  const candidateNames = new Map<string, string>();
+  const roleTitles = new Map<string, string>();
   // One transaction client: queries run one after another.
   for (const r of rows) {
+    if (!candidateNames.has(r.candidateId)) {
+      candidateNames.set(r.candidateId, (await getCandidate(scope, r.candidateId))?.fullName ?? "");
+    }
+    if (!roleTitles.has(r.roleId)) {
+      roleTitles.set(r.roleId, (await getRole(scope, r.roleId))?.title ?? "");
+    }
     let prepStatus: PrepStatusView | null = null;
     if (readPlan)
       prepStatus = await prepStatusFor(scope, r.id, await getPlanForInterview(scope, r.id));
@@ -121,7 +134,9 @@ async function toViews(
       id: r.id,
       applicationId: r.applicationId,
       candidateId: r.candidateId,
+      candidateName: candidateNames.get(r.candidateId) ?? "",
       roleId: r.roleId,
+      roleTitle: roleTitles.get(r.roleId) ?? "",
       rubricVersionId: r.rubricVersionId,
       roundType: r.roundType,
       roundLabel: labels.get(r.roundType) ?? r.roundType,
@@ -208,6 +223,7 @@ export async function listInterviewsFor(
   const rows = await listInterviews(scope, viewer, {
     status: query.status,
     roleId: query.roleId,
+    applicationIds: query.applicationId ? [query.applicationId] : undefined,
     from: query.from ? new Date(query.from) : undefined,
     to: query.to ? new Date(query.to) : undefined,
     after: query.cursor ? decodeCursor(query.cursor) : undefined,
@@ -243,6 +259,63 @@ export async function getInterviewDetail(
     },
   ]);
   return { interview: view!, planVisible: canReadPlan, context: context.view };
+}
+
+/**
+ * Every interview of these applications the viewer may see, cancelled ones included (the
+ * candidate profile's Interviews panel, Req 10.2), soonest first.
+ */
+export async function listApplicationInterviews(
+  scope: Scope,
+  role: Role,
+  applicationIds: string[],
+): Promise<InterviewView[]> {
+  if (applicationIds.length === 0) return [];
+  const rows = await listInterviews(scope, await interviewViewer(scope, role), {
+    applicationIds,
+    includeCancelled: true,
+    limit: 200,
+  });
+  return toViews(
+    scope,
+    role,
+    rows.map((r) => ({ ...r, roleId: r.jobRoleId })),
+  );
+}
+
+/** What the "Schedule interview" dialog offers (Req 2.1, D1, D2). */
+export async function getScheduleOptions(scope: Scope): Promise<ScheduleOptionsView> {
+  const roundTypes = await listRoundTypes(scope);
+  const members = await listMembers(scope);
+  return {
+    roundTypes: roundTypes.map((r) => ({
+      key: r.key,
+      label: r.label,
+      defaultDurationMin: r.defaultDurationMin,
+    })),
+    interviewers: members.flatMap((m) =>
+      m.role === "hiring_manager"
+        ? []
+        : [{ userId: m.userId, name: m.displayName ?? m.email, role: m.role }],
+    ),
+  };
+}
+
+/** Applications in an active stage on the viewer's roles: what can be scheduled (Req 2.8). */
+export async function listSchedulableApplications(
+  scope: Scope,
+  role: Role,
+): Promise<SchedulableApplicationView[]> {
+  const { rows } = await listCandidateRows(scope, {
+    visibleIds: await visibleRoleIds(scope, role),
+    limit: 500,
+    offset: 0,
+  });
+  return rows.flatMap((r) =>
+    r.applicationId && r.stageKind === "active"
+      ? [{ id: r.applicationId, candidateName: r.fullName, roleTitle: r.roleTitle ?? "" }]
+      : [],
+  );
 }
 
 /* ------------------------------------------------------------------------------- writes */

@@ -53,6 +53,7 @@ const REQUIREMENT_FRAME = {
   before: "This role needs",
   after: "Can you walk me through a specific time you did this?",
   why: "Must-have requirement without evidence in the CV.",
+  whyNotAnalysed: "Must-have requirement; the CV hasn't been compared with it yet.",
 };
 const CLAIM_FRAME = {
   before: "Your CV says",
@@ -131,7 +132,8 @@ export function buildTemplateQuestions(input: TemplateInput): TemplateResult {
       origin: "template",
       kind: "technical",
       question,
-      why: REQUIREMENT_FRAME.why,
+      // Without any coverage the CV hasn't been compared yet: don't claim it lacks evidence.
+      why: input.coverage.length === 0 ? REQUIREMENT_FRAME.whyNotAnalysed : REQUIREMENT_FRAME.why,
       keyPoints: [],
       targetType: "requirement",
       targetId: r.id,

@@ -21,7 +21,10 @@ export type InterviewView = {
   id: string;
   applicationId: string;
   candidateId: string;
+  /** Through the interview (D9): interviewers get no Candidates or Roles access. */
+  candidateName: string;
   roleId: string;
+  roleTitle: string;
   rubricVersionId: string;
   roundType: string;
   roundLabel: string;
@@ -89,8 +92,106 @@ export type InterviewCvView = {
 export type CvAnalysisView =
   | {
       visible: true;
+      /** The role's requirements, in the role's order, so the panel can name each one. */
+      requirements: { id: string; text: string; priority: RequirementPriority }[];
       coverage: CoverageEntry[];
       generatedAt: string | null;
       prepStatus: PrepStatusView;
     }
   | { visible: false };
+
+/* ------------------------------------------------------------------ scheduling (dialog) */
+
+export type ScheduleOptionsView = {
+  roundTypes: { key: string; label: string; defaultDurationMin: number }[];
+  /** Members who can be assigned (owners, recruiters, interviewers; D2). */
+  interviewers: { userId: string; name: string; role: "owner" | "recruiter" | "interviewer" }[];
+};
+
+export type SchedulableApplicationView = { id: string; candidateName: string; roleTitle: string };
+
+/* --------------------------------------------------------------------- the board (A7) */
+
+/** What the Interviews board shows per row. Spec 06 adds "In progress" / "Syncing" labels. */
+export type BoardStatus = "scheduled" | "live" | "awaiting_review" | "completed" | "failed";
+
+/**
+ * The one mapping from `interviews.status` to the board (design table, Req 10.2). Exhaustive:
+ * a new status fails the build here. `cancelled` is hidden from the board (`null`).
+ */
+export function toBoardStatus(
+  status: InterviewStatus,
+  opts: { reportApproved: boolean },
+): BoardStatus | null {
+  switch (status) {
+    case "scheduled":
+      return "scheduled";
+    case "in_progress":
+    case "syncing":
+      return "live";
+    case "completed":
+      return opts.reportApproved ? "completed" : "awaiting_review";
+    case "failed":
+      return "failed";
+    case "cancelled":
+      return null;
+    default: {
+      const never: never = status;
+      return never;
+    }
+  }
+}
+
+/** The board's tabs and which statuses each shows (Req 10.2). */
+export const BOARD_TABS = [
+  { id: "upcoming", label: "Upcoming", statuses: ["scheduled", "live"] },
+  { id: "review", label: "Awaiting review", statuses: ["awaiting_review", "failed"] },
+  { id: "done", label: "Completed", statuses: ["completed"] },
+] as const satisfies readonly { id: string; label: string; statuses: readonly BoardStatus[] }[];
+
+/** One board row (moved here from the demo data, spec 05 design "Shared contracts"). */
+export type Interview = {
+  id: string;
+  candidateId: string;
+  candidateName: string;
+  roleId: string;
+  roleTitle: string;
+  /** The round's label, e.g. "Technical". */
+  kind: string;
+  /** Empty means "No interviewer assigned" (Req 2.9). */
+  interviewers: string[];
+  /** ISO UTC; shown in the viewer's locale and time zone (Req 10.6). */
+  scheduledAt: string;
+  durationMin: number;
+  /** Unset until spec 06 records a capture mode (D1). */
+  mode?: "Video call" | "In person";
+  status: BoardStatus;
+  /** Null when the viewer can't read the plan (hiring managers, D3). */
+  prepStatus: PrepStatusView | null;
+  /** Spec 06 and spec 03 fill these; the board renders them only when present. */
+  coverage?: number;
+  reviewHref?: string;
+};
+
+/** Board rows from interview views; cancelled interviews are left out. */
+export function toBoardInterviews(views: readonly InterviewView[]): Interview[] {
+  return views.flatMap((v) => {
+    const status = toBoardStatus(v.status, { reportApproved: false });
+    if (!status) return [];
+    return [
+      {
+        id: v.id,
+        candidateId: v.candidateId,
+        candidateName: v.candidateName,
+        roleId: v.roleId,
+        roleTitle: v.roleTitle,
+        kind: v.roundLabel,
+        interviewers: v.interviewers.map((i) => i.name),
+        scheduledAt: v.scheduledAt,
+        durationMin: v.plannedDurationMin,
+        status,
+        prepStatus: v.prepStatus,
+      },
+    ];
+  });
+}

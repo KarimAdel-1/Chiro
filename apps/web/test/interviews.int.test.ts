@@ -479,6 +479,19 @@ describe("visibility (Req 1.3, 3, D2, D3, D9)", () => {
     expect(page.body.nextCursor).toBeNull();
     expect((await list(W.members.owner, "?cursor=not-a-cursor")).status).toBe(400);
   });
+
+  it("filters by application (the drawer's next interview), with names through the interview", async () => {
+    const own = await list(W.members.owner, `?applicationId=${applicationId}`);
+    expect(own.status).toBe(200);
+    expect(own.body.items.length).toBeGreaterThan(0);
+    for (const i of own.body.items) {
+      expect(i).toMatchObject({ applicationId, candidateName: expect.any(String) });
+      expect(i.roleTitle).not.toBe("");
+    }
+    const unknown = await list(W.members.owner, `?applicationId=${randomUUID()}`);
+    expect(unknown.body.items).toEqual([]);
+    expect((await list(W.members.owner, "?applicationId=nope")).status).toBe(400);
+  });
 });
 
 describe("plan editing with AI off (Req 6.6, 7, 8.5, 13.1)", () => {

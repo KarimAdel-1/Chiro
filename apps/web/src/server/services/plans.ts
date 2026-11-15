@@ -7,6 +7,8 @@ import {
   carryOverItems,
   countLivePlanItems,
   getAnalysisPlan,
+  getApplication,
+  listRequirements,
   getPlanForInterview,
   getPlanItem,
   getProfile,
@@ -400,6 +402,8 @@ export async function addTemplateQuestions(
     competencies: e.context.competencies.map((c) => ({ id: c.id, name: c.name })),
   });
   const merged = mergePlanItems(existing, built.questions, {
+    // Templates fill targets nobody has asked about yet; never stack them on a covered one.
+    maxPerTarget: 1,
     mode: "more",
     questionCount: PLAN_QUESTION_LIMIT,
   });
@@ -551,8 +555,11 @@ export async function getCvAnalysis(
     const p = await getPlanForInterview(scope, i.id);
     if (p?.generatedAt && (!latest || p.generatedAt > latest.generatedAt!)) latest = p;
   }
+  const application = await getApplication(scope, applicationId);
+  const requirements = application ? await listRequirements(scope, application.jobRoleId) : [];
   return {
     visible: true,
+    requirements: requirements.map((r) => ({ id: r.id, text: r.text, priority: r.priority })),
     coverage: latest?.coverage ?? [],
     generatedAt: latest?.generatedAt?.toISOString() ?? null,
     prepStatus: await analysisStatusFor(scope, applicationId, analysis),

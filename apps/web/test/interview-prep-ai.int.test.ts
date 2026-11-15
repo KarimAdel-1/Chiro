@@ -310,6 +310,14 @@ describe("Analyse CV against this role (Req 11.2)", () => {
       coverage: [],
       prepStatus: { status: "queued" },
     });
+    // The role's requirements come with it, so the panel can name each one (no score field).
+    expect(got.body.requirements.length).toBeGreaterThan(0);
+    expect(got.body.requirements[0]).toEqual({
+      id: expect.any(String),
+      text: expect.any(String),
+      priority: expect.stringMatching(/^(must|nice)$/),
+    });
+    expect(JSON.stringify(got.body)).not.toMatch(/score|percent|rank/i);
     // Assigned interviewers can read it; nobody else can start it.
     const asInterviewer = await call(cvAnalysisRoute.GET, {
       as: W.members.interviewer,

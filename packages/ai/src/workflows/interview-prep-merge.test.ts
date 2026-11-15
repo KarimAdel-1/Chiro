@@ -3,6 +3,7 @@ import type { PlanItemOrigin, PlanMode, SourceRef } from "@ii/validation";
 import { describe, expect, it } from "vitest";
 import { normalise } from "../safety/blocklist";
 import {
+  MAX_PER_TARGET,
   mergePlanItems,
   type MergeExistingItem,
   type MergeIncomingItem,
@@ -64,6 +65,23 @@ describe("mergePlanItems (spec 05 merge rule, D6)", () => {
     }
   });
 
+  it("keeps a replaceable AI item, with its ID, when the new run proposes the same text", () => {
+    const same = existing({ question: "How do you design the schema?" });
+    const other = existing({ question: "Tell me about on-call." });
+    for (const mode of ["regenerate", "generate"] as const) {
+      const res = mergePlanItems(
+        [same, other],
+        [incoming("How do you   design the schema?", 1), incoming("Fresh one", 2)],
+        { mode, questionCount: 8 },
+      );
+      expect(res.keep).toEqual([same.id]);
+      expect(res.retire).toEqual([other.id]);
+      expect(res.add.map((a) => a.question)).toEqual(["Fresh one"]);
+      expect(res.duplicates).toBe(1);
+      expect(res.liveCount).toBe(2);
+    }
+  });
+
   it("never repeats a normalised text, deleted items included (Req 7.6, 8.2)", () => {
     const gone = existing({ question: "How do you test it?", deletedAt: new Date() });
     const res = mergePlanItems(
@@ -79,14 +97,25 @@ describe("mergePlanItems (spec 05 merge rule, D6)", () => {
     expect(res.duplicates).toBe(2);
   });
 
-  it("drops an item with the same target and first source as a live item", () => {
+  it(`allows at most ${MAX_PER_TARGET} live questions per target and first source`, () => {
     const live = existing({ targetId: REQ(7) });
     const res = mergePlanItems(
       [live],
-      [incoming("Another angle on seven", 7), incoming("Something on eight", 8)],
+      [
+        incoming("Another angle on seven", 7),
+        incoming("A third angle on seven", 7),
+        incoming("A fourth angle on seven", 7),
+        incoming("Something on eight", 8),
+      ],
       { mode: "more", questionCount: 10 },
     );
-    expect(res.add.map((a) => a.question)).toEqual(["Something on eight"]);
+    // One live + two new reach the cap of three for requirement 7; the fourth is a repeat.
+    expect(res.add.map((a) => a.question)).toEqual([
+      "Another angle on seven",
+      "A third angle on seven",
+      "Something on eight",
+    ]);
+    expect(res.duplicates).toBe(1);
     // A different first source on the same target is a different question.
     const other = mergePlanItems(
       [live],

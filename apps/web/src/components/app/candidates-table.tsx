@@ -12,6 +12,7 @@ import type {
   CandidateRowView,
   TimelineEventView,
 } from "@/lib/views/candidates";
+import type { InterviewListView, InterviewView, ScheduleOptionsView } from "@/lib/views/interviews";
 import { experienceYears } from "@/lib/views/profile";
 import type { StageView } from "@/lib/views/roles";
 import { NOT_SCORED } from "@/lib/views/score";
@@ -19,7 +20,10 @@ import { Icon } from "../icons";
 import { Avatar } from "../marketing/animated/kit";
 import { EASE_OUT } from "../motion/reveal";
 import { cx } from "../ui";
+import { CvCoverage } from "./cv-coverage";
+import { LocalDateTime } from "./local-time";
 import { MoveStageDialog } from "./move-stage";
+import { ScheduleInterviewDialog } from "./schedule-interview";
 import { ScoreChip, StageChip, Tag } from "./kit";
 import { ScoreRing } from "./score-ring";
 import { TimelineList } from "./timeline-list";
@@ -48,6 +52,8 @@ export function CandidatesTable({
   filters,
   roleFilter,
   canMove,
+  schedule = null,
+  aiEnabled = false,
 }: {
   base: string;
   workspaceId: string;
@@ -56,6 +62,9 @@ export function CandidatesTable({
   filters: Filters;
   roleFilter: { id: string; title: string } | null;
   canMove: boolean;
+  /** Scheduling from the drawer, for `interviews.manage` (spec 05 Req 10.3). */
+  schedule?: { options: ScheduleOptionsView; currentUserId: string } | null;
+  aiEnabled?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -318,6 +327,8 @@ export function CandidatesTable({
         workspaceId={workspaceId}
         stages={stages}
         canMove={canMove}
+        schedule={schedule}
+        aiEnabled={aiEnabled}
         onClose={() => setOpen(null)}
       />
     </div>
@@ -373,7 +384,13 @@ const DRAWER_TABS = ["Overview", "Ratings", "Activity"] as const;
 type Loaded =
   | { state: "loading" }
   | { state: "error"; message: string }
-  | { state: "ready"; detail: CandidateDetailView; events: TimelineEventView[] };
+  | {
+      state: "ready";
+      detail: CandidateDetailView;
+      events: TimelineEventView[];
+      /** The application's next scheduled interview (Req 10.7). */
+      next: InterviewView | null;
+    };
 
 function CandidateDrawer({
   row,
@@ -381,6 +398,8 @@ function CandidateDrawer({
   workspaceId,
   stages,
   canMove,
+  schedule,
+  aiEnabled,
   onClose,
 }: {
   row: CandidateRowView | null;
@@ -388,20 +407,23 @@ function CandidateDrawer({
   workspaceId: string;
   stages: StageView[];
   canMove: boolean;
+  schedule: { options: ScheduleOptionsView; currentUserId: string } | null;
+  aiEnabled: boolean;
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<(typeof DRAWER_TABS)[number]>("Overview");
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const [moving, setMoving] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
     setTab("Overview");
     if (!row) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !moving && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !moving && !scheduling && onClose();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [row, onClose, moving]);
+  }, [row, onClose, moving, scheduling]);
 
   // Profile and activity are fetched when the drawer opens (not in the list query).
   useEffect(() => {
@@ -409,14 +431,27 @@ function CandidateDrawer({
     let live = true;
     setLoaded({ state: "loading" });
     const path = `/workspaces/${workspaceId}/candidates/${row.candidateId}`;
+    const appId = row.application?.id;
     void Promise.all([
       api<{ candidate: CandidateDetailView }>(path),
       api<{ events: TimelineEventView[] }>(`${path}/timeline`),
-    ]).then(([d, t]) => {
+      appId
+        ? api<InterviewListView>(
+            `/workspaces/${workspaceId}/interviews?applicationId=${appId}&status=scheduled`,
+          )
+        : Promise.resolve(null),
+    ]).then(([d, t, i]) => {
       if (!live) return;
       if (!d.ok) return setLoaded({ state: "error", message: d.error.message });
       if (!t.ok) return setLoaded({ state: "error", message: t.error.message });
-      setLoaded({ state: "ready", detail: d.data.candidate, events: t.data.events });
+      const now = Date.now();
+      const next =
+        i && i.ok
+          ? (i.data.items.find(
+              (v) => Date.parse(v.scheduledAt) + v.plannedDurationMin * 60_000 > now,
+            ) ?? null)
+          : null;
+      setLoaded({ state: "ready", detail: d.data.candidate, events: t.data.events, next });
     });
     return () => {
       live = false;
@@ -540,8 +575,13 @@ function CandidateDrawer({
                   ) : tab === "Overview" ? (
                     <Overview
                       row={row}
+                      base={base}
+                      workspaceId={workspaceId}
                       detail={loaded.detail}
+                      next={loaded.next}
                       stage={stageWithPosition}
+                      canAnalyse={Boolean(schedule)}
+                      aiEnabled={aiEnabled}
                       onMove={canMove && app ? () => setMoving(true) : undefined}
                     />
                   ) : tab === "Ratings" ? (
@@ -557,12 +597,22 @@ function CandidateDrawer({
             </div>
 
             <div className="grid grid-cols-2 gap-2 border-t border-line p-4">
-              <Link
-                href={`${base}/interviews`}
-                className="flex h-11 items-center justify-center gap-2 rounded-full border border-line text-[13px] font-medium hover:bg-surface"
-              >
-                <Icon name="calendar" className="h-4 w-4" /> Schedule
-              </Link>
+              {schedule && app && app.stage.kind === "active" ? (
+                <button
+                  type="button"
+                  onClick={() => setScheduling(true)}
+                  className="flex h-11 items-center justify-center gap-2 rounded-full border border-line text-[13px] font-medium hover:bg-surface"
+                >
+                  <Icon name="calendar" className="h-4 w-4" /> Schedule interview
+                </button>
+              ) : (
+                <Link
+                  href={`${base}/interviews`}
+                  className="flex h-11 items-center justify-center gap-2 rounded-full border border-line text-[13px] font-medium hover:bg-surface"
+                >
+                  <Icon name="calendar" className="h-4 w-4" /> Interviews
+                </Link>
+              )}
               <Link
                 href={`${base}/candidates/${row.candidateId}`}
                 className="flex h-11 items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
@@ -585,6 +635,18 @@ function CandidateDrawer({
               stages={stages}
             />
           ) : null}
+          {app && schedule && scheduling ? (
+            <ScheduleInterviewDialog
+              key={`schedule-${app.id}`}
+              open
+              onClose={() => setScheduling(false)}
+              onDone={() => setReload((n) => n + 1)}
+              workspaceId={workspaceId}
+              options={schedule.options}
+              applications={[{ id: app.id, candidateName: row.fullName, roleTitle: app.roleTitle }]}
+              currentUserId={schedule.currentUserId}
+            />
+          ) : null}
         </>
       ) : null}
     </AnimatePresence>,
@@ -594,13 +656,23 @@ function CandidateDrawer({
 
 function Overview({
   row,
+  base,
+  workspaceId,
   detail,
+  next,
   stage,
+  canAnalyse,
+  aiEnabled,
   onMove,
 }: {
   row: CandidateRowView;
+  base: string;
+  workspaceId: string;
   detail: CandidateDetailView;
+  next: InterviewView | null;
   stage: { label: string; kind: StageView["kind"]; position: number } | null;
+  canAnalyse: boolean;
+  aiEnabled: boolean;
   onMove?: () => void;
 }) {
   const profile = detail.profile?.data;
@@ -676,12 +748,36 @@ function Overview({
         </div>
         <div className="rounded-2xl border border-line p-4">
           <p className="text-[12.5px] text-subtle">Next interview</p>
-          <p className="mt-3 flex items-center gap-2 text-[12.5px] font-medium">
-            <Icon name="calendar" className="h-4 w-4 text-subtle" />
-            Not scheduled
-          </p>
+          {next ? (
+            <Link
+              href={`${base}/interviews/${next.id}`}
+              className="mt-3 flex items-start gap-2 text-[12.5px] font-medium hover:underline"
+            >
+              <Icon name="calendar" className="mt-0.5 h-4 w-4 shrink-0 text-subtle" />
+              <span className="min-w-0">
+                {next.roundLabel} · <LocalDateTime iso={next.scheduledAt} />
+              </span>
+            </Link>
+          ) : (
+            <p className="mt-3 flex items-center gap-2 text-[12.5px] font-medium">
+              <Icon name="calendar" className="h-4 w-4 text-subtle" />
+              Not scheduled
+            </p>
+          )}
         </div>
       </div>
+      {row.application ? (
+        <div className="rounded-2xl border border-line p-4">
+          <p className="text-[13px] font-medium">CV vs requirements</p>
+          <CvCoverage
+            workspaceId={workspaceId}
+            applicationId={row.application.id}
+            initial={null}
+            canAnalyse={canAnalyse}
+            aiEnabled={aiEnabled}
+          />
+        </div>
+      ) : null}
     </>
   );
 }

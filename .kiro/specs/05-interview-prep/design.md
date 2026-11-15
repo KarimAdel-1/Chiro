@@ -351,7 +351,7 @@ A pure function `mergePlanItems(existing, incoming, { mode, questionCount, limit
 
 - Keep every existing item that is pinned, edited, `origin` `human`, `template` or `seed`, or soft-deleted. In `more` mode keep all existing AI items too.
 - `regenerate` replaces only AI items that are neither pinned nor edited.
-- Drop an incoming item whose `normalised_text` equals an existing item (deleted included), or whose `(target_id, first source)` equals an existing live item.
+- Drop an incoming item whose `normalised_text` equals an existing item (deleted included), or whose `(target_id, first source)` pair already has `MAX_PER_TARGET` (3) live items; template questions pass `maxPerTarget: 1`, so they only fill targets nobody has asked about.
 - Add incoming items until live questions reach `questionCount`, never above 20; must-have targets first.
 - Never set `pinned`, never alter a human value, never delete a row (Req 7.7).
 

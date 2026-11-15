@@ -38,6 +38,11 @@ export type MergeOptions = {
   questionCount: number;
   /** Hard cap on live questions (Req 8.3). */
   limit?: number;
+  /**
+   * Live questions allowed per (target, first source) pair. Default MAX_PER_TARGET for generated
+   * questions; template questions pass 1, since they only fill targets nobody has asked about.
+   */
+  maxPerTarget?: number;
 };
 
 export type MergeResult<T extends MergeIncomingItem> = {
@@ -47,7 +52,10 @@ export type MergeResult<T extends MergeIncomingItem> = {
   retire: string[];
   /** Incoming items to append, in order (must-haves first), with their normalised text. */
   add: (T & { normalisedText: string })[];
-  /** Incoming items dropped as repeats (same normalised text, or same target and first source). */
+  /**
+   * Incoming items dropped as repeats: same normalised text, or a (target, first source) pair
+   * that already has MAX_PER_TARGET live questions.
+   */
   duplicates: number;
   /** Incoming items left out because the plan was full. */
   overLimit: number;
@@ -71,6 +79,13 @@ export function sourceKey(s: SourceRef): string {
   }
 }
 
+/**
+ * At most this many live questions share one (target, first source) pair. One per pair made the
+ * default 8 questions unreachable for a role with few requirements (FR-406); identical wording is
+ * still a repeat.
+ */
+export const MAX_PER_TARGET = 3;
+
 function targetKey(item: { targetId: string; sources: readonly SourceRef[] }): string | null {
   const first = item.sources[0];
   return first ? `${item.targetId}|${sourceKey(first)}` : null;
@@ -87,19 +102,30 @@ export function mergePlanItems<T extends MergeIncomingItem>(
   opts: MergeOptions,
 ): MergeResult<T> {
   const limit = Math.min(opts.limit ?? PLAN_QUESTION_LIMIT, PLAN_QUESTION_LIMIT);
+  const maxPerTarget = Math.max(1, opts.maxPerTarget ?? MAX_PER_TARGET);
   const keep: string[] = [];
   const retire: string[] = [];
+  // A replaceable item the new run proposes again (same normalised text) stays as it is, with its
+  // ID, and the incoming copy counts as a repeat: a retried or repeated run never empties the plan
+  // or changes the IDs spec 06 refers to.
+  const incomingTexts = new Set(incoming.map((i) => normalise(i.question)));
   for (const item of existing) {
-    const replaceable = opts.mode !== "more" && item.deletedAt === null && !isProtected(item);
+    const replaceable =
+      opts.mode !== "more" &&
+      item.deletedAt === null &&
+      !isProtected(item) &&
+      !incomingTexts.has(item.normalisedText);
     (replaceable ? retire : keep).push(item.id);
   }
   const kept = existing.filter((i) => !retire.includes(i.id));
   const live = kept.filter((i) => i.deletedAt === null);
 
-  // Repeats are checked against every existing item, deleted ones included (Req 7.6, 8.2), and
-  // the (target, first source) pair against the items that stay live.
+  // Repeated wording is checked against every existing item, deleted ones included (Req 7.6,
+  // 8.2); the per-pair cap counts only the items that stay live.
   const seenTexts = new Set(existing.map((i) => i.normalisedText));
-  const seenTargets = new Set(live.map(targetKey).filter((k): k is string => k !== null));
+  const perTarget = new Map<string, number>();
+  for (const k of live.map(targetKey))
+    if (k !== null) perTarget.set(k, (perTarget.get(k) ?? 0) + 1);
 
   const ordered = incoming
     .map((item, index) => ({ item, index }))
@@ -115,7 +141,8 @@ export function mergePlanItems<T extends MergeIncomingItem>(
   for (const { item } of ordered) {
     const text = normalise(item.question);
     const target = targetKey(item);
-    if (text === "" || seenTexts.has(text) || (target !== null && seenTargets.has(target))) {
+    const full = target !== null && (perTarget.get(target) ?? 0) >= maxPerTarget;
+    if (text === "" || seenTexts.has(text) || full) {
       duplicates++;
       continue;
     }
@@ -124,7 +151,7 @@ export function mergePlanItems<T extends MergeIncomingItem>(
       continue;
     }
     seenTexts.add(text);
-    if (target !== null) seenTargets.add(target);
+    if (target !== null) perTarget.set(target, (perTarget.get(target) ?? 0) + 1);
     add.push({ ...item, normalisedText: text });
   }
   return { keep, retire, add, duplicates, overLimit, liveCount: live.length + add.length };
