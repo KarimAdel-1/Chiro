@@ -1,6 +1,6 @@
 # Requirements: Desktop App, Live Copilot & Practice Interviews (Phase 3)
 
-**Revision history:** Rev 2 (15 Nov 2026): review fixes (docs/kiro/reviews/spec-06-crew-review.md) and owner additions FR-521–524, M17. Rev 1 written by Kiro Crew run plan_1794714559653828000.
+**Revision history:** Rev 2 (15 Nov 2026): review fixes (docs/kiro/reviews/spec-06-crew-review.md) and owner additions FR-521–524, M17. Rev 1 written by Kiro Crew run plan_1794714559653828000. Rev 2.1 (15 Nov 2026): aligned with spec 05 rev 2 (rows A2–A7 of the spec 05 review).
 
 ## Introduction
 
@@ -447,7 +447,7 @@ Sources of truth:
 
 #### Acceptance criteria
 
-1. The existing Interviews screen (`interview-board.tsx`) and the interview type in `apps/web/src/lib/demo/app-data.ts` SHALL be wired to real data per ui.md, mapping `interviews.status` to the screen's statuses: `scheduled` → "scheduled"; `in_progress` and `syncing` → "live" (labelled "In progress" or "Syncing"); `completed` → "awaiting_review" until spec 03 approves a report, then "completed"; `failed` → a new "failed" status shown under Awaiting review with its reason.
+1. The existing Interviews screen (`interview-board.tsx`) SHALL show real session state through spec 05's mapping function (`toBoardStatus`) and `Interview` view type in `apps/web/src/lib/views/interviews.ts`, which this spec extends and doesn't redefine: `scheduled` → "scheduled"; `in_progress` and `syncing` → "live" (labelled "In progress" or "Syncing"); `completed` → "awaiting_review" until spec 03 approves a report, then "completed"; `failed` → "failed", shown under Awaiting review with its reason.
 2. The interview detail page SHALL show the session section of spec.md §16.5: status, session record, consent confirmation (who, when, notice version, mode), recording player, questions asked, final coverage, flags and notes (D15 for hiring managers), and "Open in desktop app".
 3. The status SHALL update without a reload from the realtime dashboard channel, carrying no transcript text (FR-517).
 4. `DesktopAppCard` SHALL link "Download for Windows" to the published installer (Requirement 35) and show real state ("Desktop app signed in, last active …" or "Not signed in yet") instead of "Connected on this device".

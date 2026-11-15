@@ -14,3 +14,4 @@ Captured with `node tests/e2e/capture-evidence.mjs <name> <title> <files…>` (P
 | `spec-04-candidate-profile-phone.png`  | The same profile at 390 px                                                                                                                                           | 14 Nov 2026 |
 | `crew-spec-06-run.webm`, `.png`        | Kiro Crew Task Runner writing spec 06: the brief split into 16 dependent steps (DAG view), early in the run. Recorded headless by `tests/e2e/capture-crew-video.mjs` | 15 Nov 2026 |
 | `crew-spec-06-done.webm`, `.png`       | The same run completed: 16 of 16 steps done, no replans                                                                                                              | 15 Nov 2026 |
+| `crew-spec-05-done.webm`, `.png`       | Kiro Crew Task Runner run for spec 05 (interview prep) completed: 8 of 8 steps, including a "Verify names against code" step it planned from the brief's lessons     | 15 Nov 2026 |

@@ -60,7 +60,7 @@ Audio goes from the client straight to OpenAI (ADR-009) and recording chunks go 
 - Every move out of `in_progress` also finishes the live run (Requirement 24.6) if it is still open.
 - `completed` enqueues spec 03's analysis in the same transaction when spec 03 has registered it.
 - A partial unique index allows at most one session per interview in `in_progress` or `syncing` (`SESSION_IN_PROGRESS`).
-- **Demo mapping** (`apps/web/src/lib/demo/app-data.ts`, `Interview.status`): `scheduled` → `"scheduled"`; `in_progress`, `syncing` → `"live"` (label "In progress" or "Syncing"); `completed` → `"awaiting_review"` until spec 03 approves a report, then `"completed"`; `failed` → a new `"failed"`. The board's Upcoming tab shows `scheduled` and `live`; Awaiting review shows `awaiting_review` and `failed`.
+- **Board mapping**: spec 05 owns the one mapping function, `toBoardStatus` in `apps/web/src/lib/views/interviews.ts`, and the `Interview` view type (moved there from `apps/web/src/lib/demo/app-data.ts`). It implements this mapping: `scheduled` → `"scheduled"`; `in_progress`, `syncing` → `"live"`; `completed` → `"awaiting_review"` until spec 03 approves a report, then `"completed"`; `failed` → `"failed"`; `cancelled` → hidden from the board. The board's Upcoming tab shows `scheduled` and `live`; Awaiting review shows `awaiting_review` and `failed`. This spec extends that function and type (labels "In progress" or "Syncing", the failed reason, live updates) and doesn't redefine them.
 
 ## Consent flow
 
@@ -151,7 +151,9 @@ coverage_overrides           (workspace_id, session_id); target_type, target_id,
 suggested_questions          (workspace_id, session_id); id, turn_seq, type enum(follow_up|verify_claim|cover_gap|
                              consistency|planned), question, why, key_points jsonb (KeyPoint[]), targets jsonb,
                              sources jsonb (SourceRef[], ≥ 1), priority smallint check (1..3),
-                             origin enum(model|repair|claims|fallback_plan|fallback_requirement), plan_item_id text?,
+                             origin enum(model|repair|claims|fallback_plan|fallback_requirement),
+                             plan_item_id uuid? → interview_plan_items (workspace_id, id)
+                               on delete set null (plan_item_id)                         -- spec 05
                              status enum(shown|asked|dismissed|pinned) default shown, shown_at, acted_at?, acted_by?,
                              action_id uuid? unique                                       -- idempotent actions
                              trigger: shown → asked|dismissed|pinned, pinned → asked|dismissed
@@ -257,29 +259,30 @@ Workspace routes below are relative to `/api/v1/workspaces/[workspaceId]`.
 ### Key schemas (`packages/validation`)
 
 ```ts
-// packages/validation/src/api/candidates.ts: export the existing regex instead of repeating it (B3)
-export const ProfileFactId = z.string().regex(/^f_[a-z0-9]{8,}$/);
-// ProfileFact.id becomes ProfileFactId (no behaviour change)
+// Owned by spec 05 (rev 2, task 1.2); imported here, not redefined:
+// - packages/validation/src/api/candidates.ts: ProfileFactId (ProfileFact.id uses it)
+// - packages/validation/src/sources.ts: SourceRef and KeyPoint. Spec 05's members:
+//     cv { factId: ProfileFactId, quote ≤ 400, charStart?, charEnd? }   (strict)
+//     requirement { requirementId: uuid }                                // job_requirements.id
+//     competency { competencyId: uuid, anchorLevel? }                    // rubric_competencies.id
+//     plan_item { planItemId: uuid }                                     // interview_plan_items.id
+//     previous_report { reportId: uuid }
+//   KeyPoint { text ≤ 160 characters (≤ 25 words, checked in code), sources: SourceRef[1..3] }
+// This spec adds two members to the same SourceRef union in sources.ts:
+const transcriptSource = z.strictObject({
+  kind: z.literal("transcript"),
+  segmentIds: z.array(z.uuid()).min(1).max(10),
+  quote: z.string().max(400),
+  atMs: z.number().int().min(0),
+});
+const kbChunkSource = z.strictObject({
+  kind: z.literal("kb_chunk"),
+  chunkId: z.uuid(),
+  quote: z.string().max(400),
+});
 
 // packages/validation/src/live.ts (shared by web, realtime, desktop and packages/ui)
-export const SourceRef = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("cv"), factId: ProfileFactId, quote: z.string().max(400) }),
-  z.strictObject({
-    kind: z.literal("transcript"),
-    segmentIds: z.array(z.uuid()).min(1).max(10),
-    quote: z.string().max(400),
-    atMs: z.number().int().min(0),
-  }),
-  z.strictObject({ kind: z.literal("requirement"), requirementId: z.uuid() }), // job_requirements.id
-  z.strictObject({ kind: z.literal("competency"), competencyId: z.uuid() }), // rubric_competencies.id
-  z.strictObject({ kind: z.literal("plan_item"), planItemId: z.string().max(64) }), // spec 05 format
-  z.strictObject({ kind: z.literal("kb_chunk"), chunkId: z.uuid(), quote: z.string().max(400) }),
-  z.strictObject({ kind: z.literal("previous_report"), reportId: z.uuid() }),
-]);
-export const KeyPoint = z.strictObject({
-  text: z.string().min(1).max(160),
-  sources: z.array(SourceRef).min(1).max(3),
-});
+import { KeyPoint, SourceRef } from "./sources";
 export const Suggestion = z.strictObject({
   type: z.enum(["follow_up", "verify_claim", "cover_gap", "consistency", "planned"]),
   question: z.string().min(1).max(300), // ≤ 30 words, checked in code
@@ -672,14 +675,14 @@ All jobs are idempotent and retryable, take IDs only, and log IDs and codes only
 
 ## UI wiring (ui.md: connect the existing screens, don't redesign them)
 
-| Screen                              | Change                                                                                                                                                                                      |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Interviews (`interview-board.tsx`)  | Real interviews mapped to the `Interview` type (status mapping above, `"failed"` added and handled by every consumer); a "Practice interview" button; live status from the dashboard socket |
-| `widgets.tsx` `DesktopAppCard`      | "Download for Windows" links to `DESKTOP_DOWNLOAD_URL`; state from the user's most recent Better Auth session whose user agent starts `KivraDesktop/`; unsigned-build note                  |
-| Interview detail (spec 05's page)   | Session section: status, session record, consent summary, two synced audio tracks with the transcript, flags, notes, "Copy notice line", "Open in desktop app"                              |
-| Practice setup and live (new pages) | `interviews/practice/page.tsx` and `interviews/practice/[sessionId]/page.tsx`, built from `components/app/kit.tsx` (`Panel`, `Pill`, …) and the live panels                                 |
-| Settings                            | New "Recording & consent" page under `settings/` (owner): notice texts, mode, recording, retention, practice caps                                                                           |
-| Desktop sign-in                     | `apps/web/src/app/desktop/sign-in/page.tsx`: a signed-in browser page that creates the code and redirects to `kivra://auth`                                                                 |
+| Screen                              | Change                                                                                                                                                                           |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Interviews (`interview-board.tsx`)  | Spec 05's `toBoardStatus` and `Interview` view type, extended (board mapping above: labels, failed reason); a "Practice interview" button; live status from the dashboard socket |
+| `widgets.tsx` `DesktopAppCard`      | "Download for Windows" links to `DESKTOP_DOWNLOAD_URL`; state from the user's most recent Better Auth session whose user agent starts `KivraDesktop/`; unsigned-build note       |
+| Interview detail (spec 05's page)   | Session section: status, session record, consent summary, two synced audio tracks with the transcript, flags, notes, "Copy notice line", "Open in desktop app"                   |
+| Practice setup and live (new pages) | `interviews/practice/page.tsx` and `interviews/practice/[sessionId]/page.tsx`, built from `components/app/kit.tsx` (`Panel`, `Pill`, …) and the live panels                      |
+| Settings                            | New "Recording & consent" page under `settings/` (owner): notice texts, mode, recording, retention, practice caps                                                                |
+| Desktop sign-in                     | `apps/web/src/app/desktop/sign-in/page.tsx`: a signed-in browser page that creates the code and redirects to `kivra://auth`                                                      |
 
 The live panels live in `packages/ui/src/live/` (transcript with edit and speaker controls, suggestions with key points and sources, coverage with manual ticks and the reminder, term popover, status line). The practice page and the desktop renderer both use them. They follow ui.md (frosted panels, no shadows, solid ink bars, no gradients) and show no score.
 

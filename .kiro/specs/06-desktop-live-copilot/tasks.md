@@ -19,7 +19,7 @@ Each task ends with its verification step; report exact commands and results. Th
   - _Requirements: 7.3, 7.4, 8.2, 10.2, 10.3, 15.1, 17.1, 31.1_
 
 - [ ] 2. Shared contracts: schemas, permissions, error codes, env and job names
-  - [ ] 2.1 `packages/validation/src/api/candidates.ts`: export `ProfileFactId` and use it in `ProfileFact` (no behaviour change); `packages/validation/src/live.ts`: `SourceRef`, `KeyPoint`, `Suggestion`, `SuggestionOut`, coverage and claim types
+  - [ ] 2.1 Import `ProfileFactId` (`api/candidates.ts`), `SourceRef` and `KeyPoint` (`sources.ts`) from spec 05 task 1.2 instead of defining them; add the `transcript` and `kb_chunk` members to spec 05's `SourceRef` union in `sources.ts`; `packages/validation/src/live.ts`: `Suggestion`, `SuggestionOut`, coverage and claim types
   - [ ] 2.2 `packages/validation/src/realtime.ts`: every client and server message of design.md with the `type` discriminator and size limits; `apps/realtime/src/protocol.ts` re-exports them
   - [ ] 2.3 `packages/validation/src/api/{sessions,practice,desktop}.ts`: every HTTP body and response of design.md (strict objects; no consent-mode, voice or transcript fields where design.md says so); `desktop-ipc.ts` channel schemas
   - [ ] 2.4 `packages/shared`: permissions `sessions.run`, `sessions.read`, `recordings.play`, `capture_settings.manage`, `practice.run` with the role map from design.md; the new UPPER_SNAKE error codes with HTTP statuses and safe messages; update the snapshot tests
@@ -69,7 +69,7 @@ Each task ends with its verification step; report exact commands and results. Th
   - [ ] 7.1 Turn controller as a pure function of segments and a clock: speaker switch or `TURN_GAP_MS` after a final candidate segment; speculative start at the final segment and cancel on more speech; turns under 4 words ignored; timing and speaker labels only
   - [ ] 7.2 `copilot.coverage` agent (registry entry and prompt `packages/ai/prompts/copilot.coverage/v1.md`) and `apply_coverage` in code: unknown targets and segments dropped, levels only up, failure keeps the state with a safe code; runs in parallel with suggestions
   - [ ] 7.3 `coverage.set` (covered, not covered, automatic) stored in `coverage_overrides`; manual wins; the coverage state lists must-haves first and marks manual values
-  - [ ] 7.4 The two-thirds reminder: computed from the interview's planned duration (spec 05) and session time; one quiet message, listed must-haves only
+  - [ ] 7.4 The two-thirds reminder: computed from the interview's planned duration (spec 05 `interviews.planned_duration_min`) and session time; one quiet message, listed must-haves only
   - [ ] 7.5 Tests with fixtures: turn end on a switch and on the gap; speculative start cancelled by more speech; a short turn ignored; coverage never goes down; an override wins and resets; classifier timeout keeps the state; no score or quality field in any coverage output
   - Verify: `pnpm --filter @ii/realtime --filter @ii/ai test`
   - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7_
@@ -228,7 +228,7 @@ Each task ends with its verification step; report exact commands and results. Th
   - _Requirements: 7.6, 35.1, 35.2, 35.3, 35.4_
 
 - [ ] 27. Dashboard wiring, interview detail and playback
-  - [ ] 27.1 `interview-board.tsx` and the `Interview` type in `apps/web/src/lib/demo/app-data.ts`: real interviews mapped per design.md ("Status machine", demo mapping), `"failed"` added and handled by every consumer; live status from the dashboard socket without a reload; remove the demo export once nothing imports it
+  - [ ] 27.1 `interview-board.tsx`: extend spec 05's `toBoardStatus` and `Interview` view type (`apps/web/src/lib/views/interviews.ts`) per design.md ("Status machine", board mapping) without redefining them: "In progress" and "Syncing" labels, the failed reason, live status from the dashboard socket without a reload
   - [ ] 27.2 `DesktopAppCard` in `widgets.tsx`: link to `DESKTOP_DOWNLOAD_URL`; "Desktop app signed in, last active …" or "Not signed in yet" from the user's latest `KivraDesktop/` session; no "Connected on this device"
   - [ ] 27.3 Interview detail session section (spec 05's page, or a new `interviews/[interviewId]/page.tsx` with this section only): status, session record, consent summary (who, when, notice version, mode), questions asked, final coverage, flags and notes (D15), "Copy notice line", "Open in desktop app", failed reason and retry hint
   - [ ] 27.4 `GET …/sessions/[sessionId]/transcript` and `POST …/playback-url` (5-minute signed GET per channel after the permission and assignment check; audit `recording.accessed`); the player: two synced tracks, click a quote to seek, paused gaps marked, "Transcript only" and "Recording deleted" states
