@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   can,
+  isLimitedToAssignedInterviews,
   isLimitedToAssignedRoles,
   isRole,
   permissionsFor,
@@ -16,24 +17,30 @@ describe("permissions", () => {
       {
         "hiring_manager": [
           "candidates.read",
+          "interviews.read",
           "members.read",
           "pipeline.move",
           "roles.read",
           "workspace.read",
         ],
         "interviewer": [
+          "interviews.read",
+          "plans.edit",
           "workspace.read",
         ],
         "owner": [
           "audit.read",
           "candidates.manage",
           "candidates.read",
+          "interviews.manage",
+          "interviews.read",
           "invitations.revoke",
           "members.invite",
           "members.read",
           "members.remove",
           "members.update_role",
           "pipeline.move",
+          "plans.edit",
           "roles.manage",
           "roles.read",
           "workspace.read",
@@ -42,8 +49,11 @@ describe("permissions", () => {
         "recruiter": [
           "candidates.manage",
           "candidates.read",
+          "interviews.manage",
+          "interviews.read",
           "members.read",
           "pipeline.move",
+          "plans.edit",
           "roles.manage",
           "roles.read",
           "workspace.read",
@@ -71,6 +81,38 @@ describe("permissions", () => {
     expect(can("hiring_manager", "candidates.manage")).toBe(false);
     expect(isLimitedToAssignedRoles("hiring_manager")).toBe(true);
     expect(isLimitedToAssignedRoles("recruiter")).toBe(false);
+  });
+
+  it("maps the interview permissions per spec 05 Req 1.2", () => {
+    for (const role of ["owner", "recruiter"] as const) {
+      expect(can(role, "interviews.read")).toBe(true);
+      expect(can(role, "interviews.manage")).toBe(true);
+      expect(can(role, "plans.edit")).toBe(true);
+    }
+    expect(can("interviewer", "interviews.read")).toBe(true);
+    expect(can("interviewer", "plans.edit")).toBe(true);
+    expect(can("interviewer", "interviews.manage")).toBe(false);
+    expect(can("hiring_manager", "interviews.read")).toBe(true);
+    expect(can("hiring_manager", "interviews.manage")).toBe(false);
+  });
+
+  it("gives hiring managers no plans.edit (spec 05 D2, D3)", () => {
+    expect(can("hiring_manager", "plans.edit")).toBe(false);
+  });
+
+  it("limits interviewers to their assigned interviews, and only them (spec 05 Req 1.6)", () => {
+    expect(isLimitedToAssignedInterviews("interviewer")).toBe(true);
+    for (const role of ["owner", "recruiter", "hiring_manager"] as const) {
+      expect(isLimitedToAssignedInterviews(role)).toBe(false);
+    }
+    // Hiring managers stay role-limited; interviewers are not role-limited but interview-limited.
+    expect(isLimitedToAssignedRoles("interviewer")).toBe(false);
+  });
+
+  it("still gives interviewers no role or candidate access (spec 05 Req 15.3)", () => {
+    for (const p of ["roles.read", "candidates.read", "pipeline.move"] as const) {
+      expect(can("interviewer", p)).toBe(false);
+    }
   });
 
   it("denies by default for unknown roles", () => {

@@ -25,6 +25,11 @@ export type {
   WorkspaceAiLimits,
   KbDocument,
   KbChunk,
+  InterviewRoundType,
+  Interview,
+  InterviewParticipant,
+  InterviewPlan,
+  InterviewPlanItem,
 } from "./schema";
 export { WORKFLOW_RUN_STATUSES } from "./schema";
 export * from "./repositories/lookups";
@@ -34,6 +39,9 @@ export * from "./repositories/invitations";
 export * from "./repositories/audit";
 export * from "./repositories/users";
 export * from "./repositories/pipeline";
+export * from "./repositories/round-types";
+export * from "./repositories/interviews";
+export * from "./repositories/plans";
 export * from "./repositories/roles";
 export * from "./repositories/rubrics";
 export * from "./repositories/candidates";

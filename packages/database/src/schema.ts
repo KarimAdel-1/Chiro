@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   customType,
   foreignKey,
@@ -11,18 +12,35 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import {
   JOB_ROLE_STATUSES,
+  PLAN_MIX_TECHNICAL_DEFAULT,
+  PLAN_QUESTION_COUNT_DEFAULT,
   REQUIREMENT_PRIORITIES,
   ROLES,
   STAGE_KINDS,
   type AnchorLevel,
 } from "@ii/shared";
+import {
+  INTERVIEW_STATUSES,
+  PLAN_ITEM_ORIGINS,
+  PLAN_QUESTION_KINDS,
+  PLAN_TARGET_TYPES,
+  type CarryOverItem,
+  type CoverageEntry,
+  type KeyPoint,
+  type PlanClaim,
+  type PlanGap,
+  type PlanGeneration,
+  type SourceRef,
+} from "@ii/validation";
 
 /**
  * Phase 0 schema (design.md "Data model").
@@ -384,6 +402,8 @@ export const candidateProfiles = pgTable(
   },
   (t) => [
     unique("candidate_profiles_candidate_version").on(t.candidateId, t.version),
+    // Target for `interview_plans.profile_id` (spec 05, migration 0012). Additive.
+    unique("candidate_profiles_workspace_id_id").on(t.workspaceId, t.id),
     foreignKey({
       name: "candidate_profiles_candidate_fk",
       columns: [t.workspaceId, t.candidateId],
@@ -786,6 +806,217 @@ export const embeddingCache = pgTable(
     }),
   ],
 );
+
+/* =============================================================================================
+ * Phase 2: interview prep (spec 05, design.md "Data model"). Every table is tenant-owned with
+ * composite foreign keys on the workspace. Parent FKs are NO ACTION unless they cascade, so a
+ * workspace delete can remove rows in any order (Req 12.7). RLS, grants, the profile FK
+ * (`on delete set null (profile_id)`), the `interviews_guard` and rubric-lock triggers and the
+ * round-type backfill are in the custom part of migration 0012.
+ * ===========================================================================================*/
+
+export const interviewStatus = pgEnum("interview_status", INTERVIEW_STATUSES);
+export const planItemOrigin = pgEnum("plan_item_origin", PLAN_ITEM_ORIGINS);
+export const planQuestionKind = pgEnum("plan_question_kind", PLAN_QUESTION_KINDS);
+export const planTargetType = pgEnum("plan_target_type", PLAN_TARGET_TYPES);
+
+/** Round types are workspace rows (D1). Archived instead of deleted, like pipeline stages. */
+export const interviewRoundTypes = pgTable(
+  "interview_round_types",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    key: text("key").notNull(),
+    label: text("label").notNull(),
+    defaultDurationMin: integer("default_duration_min").notNull(),
+    position: integer("position").notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    unique("interview_round_types_workspace_id_id").on(t.workspaceId, t.id),
+    unique("interview_round_types_workspace_key").on(t.workspaceId, t.key),
+    check("interview_round_types_duration", sql`${t.defaultDurationMin} BETWEEN 10 AND 240`),
+    index("interview_round_types_workspace_position_idx").on(t.workspaceId, t.position),
+  ],
+);
+
+export const interviews = pgTable(
+  "interviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    applicationId: uuid("application_id").notNull(),
+    /** The rubric version used (D8); locked when the interview is inserted (Req 2.2). */
+    rubricVersionId: uuid("rubric_version_id").notNull(),
+    roundType: text("round_type").notNull(),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+    plannedDurationMin: integer("planned_duration_min").notNull(),
+    /** Spec 05 writes `scheduled` and `cancelled` only; spec 06 writes the others. */
+    status: interviewStatus("status").notNull().default("scheduled"),
+    note: text("note"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    ...timestamps,
+  },
+  (t) => [
+    unique("interviews_workspace_id_id").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "interviews_application_fk",
+      columns: [t.workspaceId, t.applicationId],
+      foreignColumns: [applications.workspaceId, applications.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "interviews_rubric_version_fk",
+      columns: [t.workspaceId, t.rubricVersionId],
+      foreignColumns: [rubricVersions.workspaceId, rubricVersions.id],
+    }),
+    foreignKey({
+      name: "interviews_round_type_fk",
+      columns: [t.workspaceId, t.roundType],
+      foreignColumns: [interviewRoundTypes.workspaceId, interviewRoundTypes.key],
+    }),
+    check("interviews_planned_duration", sql`${t.plannedDurationMin} BETWEEN 10 AND 240`),
+    check("interviews_note_length", sql`${t.note} IS NULL OR char_length(${t.note}) <= 1000`),
+    index("interviews_workspace_scheduled_idx").on(t.workspaceId, t.scheduledAt),
+    index("interviews_workspace_application_idx").on(t.workspaceId, t.applicationId),
+  ],
+);
+
+/** Assigned interviewers (Req 2.6). Removing the member removes their rows (Req 2.9). */
+export const interviewParticipants = pgTable(
+  "interview_participants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    interviewId: uuid("interview_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("interview_participants_interview_user").on(t.interviewId, t.userId),
+    foreignKey({
+      name: "interview_participants_interview_fk",
+      columns: [t.workspaceId, t.interviewId],
+      foreignColumns: [interviews.workspaceId, interviews.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "interview_participants_member_fk",
+      columns: [t.workspaceId, t.userId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.userId],
+    }).onDelete("cascade"),
+    index("interview_participants_user_idx").on(t.workspaceId, t.userId),
+  ],
+);
+
+/**
+ * One current plan per interview (D7), or one coverage-only analysis per application
+ * (`interview_id` null, Req 11.2). Coverage, claims, gaps and carry-over are replaced as a whole
+ * by each generation and validated with Zod before every write; people edit plan items only.
+ */
+export const interviewPlans = pgTable(
+  "interview_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    interviewId: uuid("interview_id"),
+    applicationId: uuid("application_id").notNull(),
+    /** +1 on every write; the 409 check for concurrent edits (Req 7.5). */
+    revision: integer("revision").notNull().default(1),
+    questionCount: integer("question_count").notNull().default(PLAN_QUESTION_COUNT_DEFAULT),
+    mixTechnicalPct: integer("mix_technical_pct").notNull().default(PLAN_MIX_TECHNICAL_DEFAULT),
+    /** FK `on delete set null (profile_id)` in migration 0012 (Drizzle can't express it). */
+    profileId: uuid("profile_id"),
+    coverage: jsonb("coverage").$type<CoverageEntry[]>().notNull().default([]),
+    claims: jsonb("claims").$type<PlanClaim[]>().notNull().default([]),
+    gaps: jsonb("gaps").$type<PlanGap[]>().notNull().default([]),
+    carryOver: jsonb("carry_over").$type<CarryOverItem[]>().notNull().default([]),
+    generation: jsonb("generation").$type<PlanGeneration>(),
+    /** Safe code when the `interview.prep.start` job couldn't start a run. */
+    startErrorCode: text("start_error_code"),
+    startErrorAt: timestamp("start_error_at", { withTimezone: true }),
+    generatedAt: timestamp("generated_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    unique("interview_plans_workspace_id_id").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "interview_plans_interview_fk",
+      columns: [t.workspaceId, t.interviewId],
+      foreignColumns: [interviews.workspaceId, interviews.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "interview_plans_application_fk",
+      columns: [t.workspaceId, t.applicationId],
+      foreignColumns: [applications.workspaceId, applications.id],
+    }).onDelete("cascade"),
+    uniqueIndex("interview_plans_interview_unique")
+      .on(t.interviewId)
+      .where(sql`${t.interviewId} IS NOT NULL`),
+    uniqueIndex("interview_plans_analysis_unique")
+      .on(t.applicationId)
+      .where(sql`${t.interviewId} IS NULL`),
+    check("interview_plans_revision", sql`${t.revision} >= 1`),
+    check("interview_plans_question_count", sql`${t.questionCount} BETWEEN 3 AND 20`),
+    check(
+      "interview_plans_mix",
+      sql`${t.mixTechnicalPct} BETWEEN 0 AND 100 AND ${t.mixTechnicalPct} % 10 = 0`,
+    ),
+    index("interview_plans_application_idx").on(t.workspaceId, t.applicationId),
+  ],
+);
+
+/** One row per question with its key points. AI and human values are stored apart (Req 7.2). */
+export const interviewPlanItems = pgTable(
+  "interview_plan_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    planId: uuid("plan_id").notNull(),
+    position: integer("position").notNull(),
+    origin: planItemOrigin("origin").notNull(),
+    kind: planQuestionKind("kind").notNull(),
+    /** What the model wrote; never overwritten by a person. */
+    aiQuestion: text("ai_question"),
+    aiWhy: text("ai_why"),
+    aiKeyPoints: jsonb("ai_key_points").$type<KeyPoint[]>(),
+    /** The values shown: equal to the AI values until a person edits them. */
+    question: text("question").notNull(),
+    why: text("why").notNull().default(""),
+    keyPoints: jsonb("key_points").$type<KeyPoint[]>().notNull().default([]),
+    targetType: planTargetType("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    sources: jsonb("sources").$type<SourceRef[]>().notNull(),
+    priority: smallint("priority").notNull().default(2),
+    /** Set only by a person (Req 7.7). */
+    pinned: boolean("pinned").notNull().default(false),
+    editedBy: uuid("edited_by").references(() => users.id),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+    /** Soft delete (Req 7.6), so "Generate more" doesn't bring a question back. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    /** `normalise(question)` from `@ii/ai/safety`, computed where items are written. */
+    normalisedText: text("normalised_text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("interview_plan_items_workspace_id_id").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "interview_plan_items_plan_fk",
+      columns: [t.workspaceId, t.planId],
+      foreignColumns: [interviewPlans.workspaceId, interviewPlans.id],
+    }).onDelete("cascade"),
+    check("interview_plan_items_sources", sql`jsonb_array_length(${t.sources}) >= 1`),
+    check("interview_plan_items_priority", sql`${t.priority} BETWEEN 1 AND 3`),
+    index("interview_plan_items_plan_idx").on(t.workspaceId, t.planId, t.position),
+  ],
+);
+
+export type InterviewRoundType = typeof interviewRoundTypes.$inferSelect;
+export type Interview = typeof interviews.$inferSelect;
+export type InterviewParticipant = typeof interviewParticipants.$inferSelect;
+export type InterviewPlan = typeof interviewPlans.$inferSelect;
+export type InterviewPlanItem = typeof interviewPlanItems.$inferSelect;
 
 export type WorkflowRun = typeof workflowRuns.$inferSelect;
 export type WorkflowRunStatus = (typeof WORKFLOW_RUN_STATUSES)[number];

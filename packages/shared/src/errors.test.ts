@@ -19,6 +19,53 @@ describe("domain errors", () => {
     expect(httpStatusFor(errors.duplicateApplication().code)).toBe(409);
   });
 
+  it("maps the interview prep codes: 409 for conflicts, 422 for blocked text (spec 05)", () => {
+    const conflicts = [
+      errors.applicationClosed(),
+      errors.noPublishedRubric(),
+      errors.interviewStarted(),
+      errors.interviewCancelled(),
+      errors.planStale(),
+      errors.planBusy(),
+      errors.planLimitReached(),
+      errors.noProfile(),
+    ];
+    expect(conflicts.map((e) => e.code)).toEqual([
+      "APPLICATION_CLOSED",
+      "NO_PUBLISHED_RUBRIC",
+      "INTERVIEW_STARTED",
+      "INTERVIEW_CANCELLED",
+      "PLAN_STALE",
+      "PLAN_BUSY",
+      "PLAN_LIMIT_REACHED",
+      "NO_PROFILE",
+    ]);
+    for (const e of conflicts) expect(httpStatusFor(e.code)).toBe(409);
+    expect(errors.blockedContent().code).toBe("BLOCKED_CONTENT");
+    expect(httpStatusFor(errors.blockedContent().code)).toBe(422);
+  });
+
+  it("uses one safe, non-empty message per new code", () => {
+    const all = [
+      errors.applicationClosed(),
+      errors.noPublishedRubric(),
+      errors.interviewStarted(),
+      errors.interviewCancelled(),
+      errors.planStale(),
+      errors.planBusy(),
+      errors.planLimitReached(),
+      errors.blockedContent(),
+      errors.noProfile(),
+    ];
+    for (const e of all) {
+      expect(e.message.length).toBeGreaterThan(10);
+      expect(e.message).toMatch(/\.$/);
+    }
+    expect(new Set(all.map((e) => e.message)).size).toBe(all.length);
+    // The stale-plan error carries the current plan for the client; the message stays generic.
+    expect(errors.planStale({ revision: 4 }).details).toEqual({ revision: 4 });
+  });
+
   it("identifies domain errors", () => {
     expect(isDomainError(errors.forbidden())).toBe(true);
     expect(isDomainError(new Error("x"))).toBe(false);

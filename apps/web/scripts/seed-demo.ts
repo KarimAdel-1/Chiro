@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import {
   authSchema,
   createDatabase,
+  insertDefaultRoundTypes,
   insertDefaultStages,
   insertMembership,
   insertWorkspace,
@@ -108,6 +109,8 @@ try {
           resourceId: workspaceId,
         });
       }
+      // Idempotent per key, so workspaces seeded before spec 05 get them too (spec 05 D1).
+      await insertDefaultRoundTypes(scope);
       for (const role of ROLES) {
         if (!(await isMember(scope, ids[role]))) {
           await insertMembership(scope, { userId: ids[role], role });

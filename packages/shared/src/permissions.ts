@@ -21,8 +21,15 @@ export const PERMISSIONS_LIST = [
   "candidates.read",
   "candidates.manage",
   "pipeline.move",
+  // Phase 2 (spec 05, Req 1): interviews and their prep plans
+  "interviews.read",
+  "interviews.manage",
+  "plans.edit",
 ] as const;
 export type Permission = (typeof PERMISSIONS_LIST)[number];
+
+/** Spec 05 Req 1.2: schedule, edit, cancel and delete interviews; edit and generate plans. */
+const INTERVIEWS: readonly Permission[] = ["interviews.read", "interviews.manage", "plans.edit"];
 
 const PIPELINE: readonly Permission[] = [
   "roles.read",
@@ -43,18 +50,21 @@ const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     "invitations.revoke",
     "audit.read",
     ...PIPELINE,
+    ...INTERVIEWS,
   ],
-  recruiter: ["workspace.read", "members.read", ...PIPELINE],
+  recruiter: ["workspace.read", "members.read", ...PIPELINE, ...INTERVIEWS],
   // Spec 04 D3: limited further to assigned roles by the services (visibleRoleIds).
+  // Spec 05 D2/D3: reads interviews on those roles (schedule only), never plan content.
   hiring_manager: [
     "workspace.read",
     "members.read",
     "roles.read",
     "candidates.read",
     "pipeline.move",
+    "interviews.read",
   ],
-  // Spec 04 D2: no role/candidate access in Phase 1; Phase 2 adds assigned interviews.
-  interviewer: ["workspace.read"],
+  // Spec 04 D2: no role/candidate access. Spec 05 D2/D9: only the interviews they're assigned to.
+  interviewer: ["workspace.read", "interviews.read", "plans.edit"],
 };
 
 /**
@@ -63,6 +73,14 @@ const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
  */
 export function isLimitedToAssignedRoles(role: Role): boolean {
   return role === "hiring_manager";
+}
+
+/**
+ * Roles whose interview and plan access is limited to the interviews they're assigned to
+ * (spec 05 D2, Req 1.6). Enforced in the services, next to `isLimitedToAssignedRoles`.
+ */
+export function isLimitedToAssignedInterviews(role: Role): boolean {
+  return role === "interviewer";
 }
 
 export function can(role: Role, permission: Permission): boolean {

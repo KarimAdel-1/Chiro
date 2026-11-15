@@ -90,9 +90,12 @@ const cvSource = z
 
 const addedSource = z.object({ kind: z.literal("added"), by: z.uuid() });
 
+/** Profile fact IDs (`f_` + at least 8 lower-case letters or digits). Plans cite facts by it. */
+export const ProfileFactId = z.string().regex(/^f_[a-z0-9]{8,}$/);
+
 /** A single profile fact. Every fact either points at its span in the CV or says who added it. */
 export const ProfileFact = z.object({
-  id: z.string().regex(/^f_[a-z0-9]{8,}$/),
+  id: ProfileFactId,
   text: z.string().trim().min(1).max(2_000),
   source: z.union([cvSource, addedSource]),
 });

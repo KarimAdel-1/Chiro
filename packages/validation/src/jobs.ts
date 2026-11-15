@@ -15,6 +15,8 @@ export const JOBS = {
   aiWorkflowRunFailed: "ai.workflow.run.failed",
   /** Run or resume one AI workflow (spec 02 Req 7). A retry resumes from the last checkpoint. */
   aiWorkflowRun: "ai.workflow.run",
+  /** Start the `interview.prep` workflow for a newly scheduled interview (spec 05 Req 4.1). */
+  interviewPrepStart: "interview.prep.start",
 } as const;
 
 export type JobName = (typeof JOBS)[keyof typeof JOBS];
@@ -40,6 +42,12 @@ export const WorkflowJobPayload = z.strictObject({
 });
 export type WorkflowJobPayload = z.infer<typeof WorkflowJobPayload>;
 
+export const InterviewJobPayload = z.strictObject({
+  workspaceId: z.uuid(),
+  interviewId: z.uuid(),
+});
+export type InterviewJobPayload = z.infer<typeof InterviewJobPayload>;
+
 export const JOB_PAYLOADS = {
   "cv.extract.failed": DocumentJobPayload,
   "cv.extract": DocumentJobPayload,
@@ -47,6 +55,7 @@ export const JOB_PAYLOADS = {
   "candidate.files.delete": CandidateJobPayload,
   "ai.workflow.run.failed": WorkflowJobPayload,
   "ai.workflow.run": WorkflowJobPayload,
+  "interview.prep.start": InterviewJobPayload,
 } as const satisfies Record<JobName, z.ZodType>;
 
 export type JobPayload<N extends JobName> = z.infer<(typeof JOB_PAYLOADS)[N]>;
@@ -114,5 +123,13 @@ export const JOB_QUEUE_OPTIONS = {
     expireInSeconds: 1_800,
     retentionSeconds: 7 * DAY,
     deadLetter: "ai.workflow.run.failed",
+  },
+  // Like `cv.parse`: no consumer until spec 05 task 7, so waiting jobs are kept well past then.
+  "interview.prep.start": {
+    retryLimit: 3,
+    retryDelay: 60,
+    retryBackoff: true,
+    expireInSeconds: 600,
+    retentionSeconds: 90 * DAY,
   },
 } as const satisfies Record<JobName, QueueSettings>;

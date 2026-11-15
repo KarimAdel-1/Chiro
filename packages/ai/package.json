@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing/index.ts",
-    "./start": "./src/start.ts"
+    "./start": "./src/start.ts",
+    "./safety": "./src/safety/light.ts",
+    "./prep": "./src/prep.ts"
   },
   "scripts": {
     "lint": "eslint src",
