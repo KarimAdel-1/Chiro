@@ -355,3 +355,20 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **What went wrong:** the first run failed on a loose selector. The file name appears both in the CV panel and in the timeline ("CV uploaded · …"), so Playwright's strict mode refused it. An exact match fixed it. Everything before that step had already passed on the first try.
 - **CI:** the e2e job now starts SeaweedFS, creates the bucket and starts the worker (health check on :4100), with the local-dev storage credentials from `infra/seaweedfs/s3.json`.
 - **Verification:** `pnpm test:e2e` (Edge, `pnpm dev:e2e`) → 4 passed in 8.0 min; `pnpm lint` and `pnpm typecheck` 11/11; `pnpm test` 10/10 (validation 22); `pnpm test:integration` CI mode → web 210, worker 17, database 63 + 1 skipped, ai 23, storage 9, realtime 7; format, licences (158) and `pnpm eval --fixtures` (3 suites) pass.
+
+### 2026-11-15 · Spec 04 exit gate (13.2): CI green with the new E2E job
+
+- **What passed:** CI run 9 on `4486021` (all jobs, including the e2e job that now starts SeaweedFS, creates the bucket and starts the worker, then runs the roles and candidates journey on desktop and phone). Checked through the GitHub MCP server.
+- **Spec 04 in numbers:** tasks 0–13 done; the exit gate "a role with requirements and a rubric, and a candidate with a parsed CV, sit in a pipeline" is covered by the E2E journey (extracted CV, AI off) and `cv-parse.int.test.ts` (AI-parsed profile with CV sources, fake provider).
+
+### 2026-11-15 · First Kiro Crew runs: specs 05 and 06 in parallel (blocked on tool approval)
+
+- **Asked:** "can u use kiro crew?" Then the owner signed `kiro-cli` in (GitHub) and said to continue.
+- **Setup:** one brief per spec in `.kiro/crew/briefs/` (goal, sources to read, what to cover, format rules taken from spec 04, done-when), run with `kirocrew run <brief> --no-test`, one run per spec at the same time.
+- **What went wrong, in order:**
+  1. **Empty work folder.** The first runs worked in `~/workplace/kirocrew-workspace/taskrunner_main/<brief>`, an empty folder, with git off. The agents saw no repo and said so instead of guessing ("I can't invent FR IDs… a spec built on guesses would be wrong"). The `introspect` sub-agent checked the Crew docs: the task work directory is `{work_dir}/{spec_stem}/`, and there's no `--repo` flag.
+  2. **Shared base folder.** With `taskrunner.workspace_dir = D:\kivra-crew` and one git worktree per spec named after the brief, both runs used `D:\kivra-crew` itself and still found no repo; one run's record said "Gateway crashed before task decomposition". The machine had about 0.5 GB of free memory at the time.
+  3. **Worked:** setting `taskrunner.workspace_dir` to the spec's worktree just before each start. Crew then made its own worktree and branch (`kirocrew/task/06-desktop-live-copilot_1794711715`), decomposed the brief into 13 steps, and read spec.md, agents.md, the ADRs, the steering files, spec 04 and the code (steps 1–6 passed).
+  4. **Blocked:** every file write and shell call waited for a tool approval that an unattended run never gets ("Unattended run prompting after a 30s wait"), so nothing was written. The spec 05 agent also flagged the "Where to work" edit to its own brief as an unrequested change and asked for it to be left out of commits: it was checking its brief against git history.
+- **Stopped both runs.** Lifting the approval prompts is a Crew security setting (`dangerously_skip_permissions` / approving in the dashboard), so it waits for the owner. Crew also runs without an OS sandbox on Windows (its own warning), so its agents could read secrets in the user profile.
+- **Other noise:** an unrelated `unityMCP` server from the user-level MCP config fails to start on every step; harmless here.
