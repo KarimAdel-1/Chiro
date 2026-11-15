@@ -1,73 +1,95 @@
-# Requirements: Desktop App & Live Copilot (Phase 3)
+# Requirements: Desktop App, Live Copilot & Practice Interviews (Phase 3)
+
+**Revision history:** Rev 2 (15 Nov 2026): review fixes (docs/kiro/reviews/spec-06-crew-review.md) and owner additions FR-521–524, M17. Rev 1 written by Kiro Crew run plan_1794714559653828000.
 
 ## Introduction
 
-This spec covers module M5 (desktop interview app: briefing, capture, recording, live copilot, session sync), the Phase 3 parts of M9 (candidate notice and consent, retention, audit) and roadmap Phase 3 of `docs/product/spec.md` §12. It adds `apps/desktop` (Electron, Windows first), fills in `apps/realtime` (transcript ingest, turn detection, copilot graph, push to the desktop), and adds the web API and dashboard pieces that receive the session: STT token, upload, session record, live status, recording playback.
+This spec covers module M5 (desktop interview app: briefing, capture, recording, live copilot, session sync), the interviewer-support additions FR-521 to FR-524, module M17 (practice interviews with a voice simulated candidate in the browser), the Phase 3 parts of M9 (candidate notice and consent, retention, audit) and roadmap Phase 3 of `docs/product/spec.md` §12.
 
-The interviewer's app is a thin client. Candidates, rubrics, reports and comparison stay in the web app. The copilot is shown to the interviewer only.
+It adds `apps/desktop` (Electron, Windows first), fills in `apps/realtime` (session join, transcript ingest, turn detection, the copilot workflow, push to the client), and adds the web API, the practice page and the dashboard pieces that receive a session: STT tokens, chunked upload, session record, live status, recording playback.
+
+The desktop app is a thin client. Candidates, rubrics, reports and comparison stay in the web app. The copilot is shown to the interviewer only. Practice interviews run the same copilot in the browser against a fictional candidate, so a judge can try the product with no install.
 
 Sources of truth:
 
-- #[[file:docs/product/spec.md]] (§4 D, §5 M5 and M9, §6, §8 Live, §9, §10, §11, §13, §16.8)
-- #[[file:docs/product/agents.md]] (the live copilot agent)
-- #[[file:docs/architecture/decisions.md]] (ADR-004, 006, 007, 009, 012, 013, 020)
+- #[[file:docs/product/spec.md]] (§4 D, §5 M5, M9, M15 FR-1502, M17, §6, §8 Live, §9, §10, §11, §12, §13, §16.5, §16.8)
+- #[[file:docs/product/agents.md]] (live copilot; added 15 Nov: answer guide, term explainer, claim tracker, simulated candidate)
+- #[[file:docs/architecture/decisions.md]] (ADR-004, 006, 007, 009, 012, 013, 014, 020, 023, 025, 026)
 - #[[file:.kiro/steering/architecture.md]] (AI gateway rules, request pipeline, worker rules)
-- #[[file:.kiro/steering/ai-sdk.md]] (OpenAI realtime client-secret call; exact SDK usage)
+- #[[file:.kiro/steering/ai-sdk.md]] (realtime client secret, text-to-speech, LangGraph, RLS checkpointer)
 - #[[file:.kiro/steering/safety-and-privacy.md]] (consent, prohibited inferences, data handling)
 - #[[file:.kiro/steering/ui.md]] (connect the existing screens; don't redesign them)
 - #[[file:.kiro/specs/02-ai-engine/requirements.md]] (gateway, agent registry, WorkflowRunner, safety filter, budgets)
 - #[[file:.kiro/specs/04-roles-and-candidates/requirements.md]] (format model; roles, requirements, CV facts)
 
-**Exit gate (spec.md §12, Phase 3):** a live mock interview produces cited suggestions within the latency target; the recording and the session details appear on the dashboard afterwards.
+**Exit gate (spec.md §12, Phase 3):** a live mock interview produces cited suggestions within the latency target; the recording and the session details appear on the dashboard afterwards; a judge can run a voice practice interview in the browser with no install.
 
 ## Dependencies
 
-- **Spec 05 (interview prep), written in parallel.** This spec uses its entities by name and does not define them: `interviews` (status, `rubric_version_id`, `round_type`, `scheduled_at`, `consent_status`, `consent_confirmed_by/at`), `interview_participants` (interviewer assignment, candidate, `channel/speaker_id`) and `interview_plans` (planned questions with sources, edited by the interviewer). If spec 05 names or shapes them differently, this spec follows spec 05 and the differences are fixed in the task that first touches them.
-- **Spec 01 (foundation):** auth (Better Auth behind `AuthService`), workspaces, RBAC and `withApi`, audit events, RLS and tenant-scoped repositories, `packages/storage` (private S3, signed URLs, workspace key scoping), pg-boss worker, email outbox, `apps/realtime` skeleton and its session auth.
-- **Spec 02 (AI engine):** AI gateway and model router, budgets and `llm_usage` ledger, agent registry, prompt registry, tool registry with `Scope`, `WorkflowRunner` with Postgres checkpoints, safety layer (deterministic blocklist and classifier), tracing, evaluation harness, fake providers.
-- **Spec 04 (roles and candidates):** `job_roles`, `requirements`, rubric versions and `competencies`, `candidate_profiles` with facts and source spans. The briefing and the copilot read these; they do not change them.
-- **Spec 03 (assessment agents)** consumes this spec's output (transcript, recording, session record). Nothing here depends on spec 03.
+- **Spec 05 (interview prep)** owns `interviews`, `interview_participants` and `interview_plans`. This spec uses them by name and does not define them. It needs from spec 05:
+  - `interviews.status` with at least the values `scheduled`, `in_progress`, `syncing`, `completed`, `failed` (spec 05 may add `cancelled`). Spec 05 writes `scheduled` (and `cancelled`); this spec writes every other transition, listed in Requirement 6.
+  - the assigned interviewer(s) in `interview_participants`, the planned duration of the interview, the rubric version, and plan items with IDs and sources.
+  - **no consent columns** on `interviews`: consent lives in this spec's `interview_consents` table (Requirement 5). If spec 05 adds `consent_status` for display, only this spec's consent service writes it.
+  - If spec 05 names or shapes these differently, this spec follows spec 05 and the task that first touches them fixes the names here.
+- **Spec 01 (foundation):** Better Auth behind `AuthService`, workspaces, RBAC and `withApi`, audit events, RLS and tenant-scoped repositories, `packages/storage`, the pg-boss worker, the `apps/realtime` skeleton (`/ws`, upgrade-time auth through `SessionVerifier`).
+- **Spec 02 (AI engine):** `AiGateway` and tiers, budgets and the `llm_usage` ledger, `AgentRegistry`, prompt registry (`packages/ai/prompts/<id>/v<N>.md`), `WorkflowRunner`, `RlsCheckpointSaver`, `SafetyFilter` (blocklist then `small`-tier classifier), `locateQuote` / `checkGrounding`, `FakeLlmProvider`, the eval harness.
+- **Spec 04 (roles and candidates):** `job_roles`, `job_requirements` (priority `must` / `nice`), `rubric_versions` and `rubric_competencies`, `candidate_profiles` with `ProfileFact` IDs (`f_[a-z0-9]{8,}`), the `candidate.files.delete` job. The briefing and the copilot read these; they don't change them.
+- **Spec 03 (assessment agents)** owns `hiring_policies` (custom rules, FR-1502) and the post-interview analysis. The copilot reads the role's current policy custom rules if spec 03 has built them (Requirement 17.5). Spec 03 consumes this spec's transcript, recording, session record, claims and clashes; nothing here waits for spec 03.
 
 ## Out of scope
 
 - Batch re-transcription of the uploaded recording and all post-interview assessment (answer review, ratings, score, report): spec 03. Until then the live transcript is the stored transcript.
-- macOS build, auto-update, signed installers, IT deployment packages (FR-519, P1). Unsigned Windows builds are enough for this phase.
-- Browser-capture fallback (M13, P1) and meeting bots or platform integrations (M12, P2).
-- Multiple interviewers in one session and time-budget hints (FR-520, P1).
+- macOS build, auto-update, signed installers and IT deployment packages (FR-519, P1). An unsigned Windows installer is enough for this phase (Requirement 35).
+- Browser capture of real interviews (M13, P1); meeting bots and platform integrations (M12, P2). Practice interviews use the browser, but only with a simulated candidate.
+- Multiple interviewers in one session and time-budget hints per section (FR-520, P1).
 - Manual upload of recordings made outside the app (M10, P1).
-- Voice, tone, pace, pause, emotion or accent analysis of any kind. The audio is transcribed and recorded; nothing else is derived from it.
+- A live preview of answer verdicts (spec.md §14 item 11). Nothing in the live window judges an answer.
+- Voice, tone, pace, pause, emotion or accent analysis of any kind. Audio is transcribed and recorded; nothing else is derived from it.
 - Any AI action on the pipeline: the copilot never changes a stage, shortlists, rejects or ranks.
 
 ## Decisions recorded in this spec
 
-- **D1. Desktop sign-in.** The app signs in through the system browser with a one-time code returned to the app by a custom protocol (`kivra://auth`) and exchanged for a session using PKCE. The app stores only a revocable desktop session token, in the OS credential store. _Pending product-owner confirmation._
-- **D2. Who can run a session.** Only a member assigned to the interview as interviewer can open its briefing, start capture and mint an STT token. Owners and recruiters who are not assigned cannot. This follows spec.md §2 ("interviewers see only assigned interviews"). _Pending product-owner confirmation._
-- **D3. Consent mode default.** A new workspace defaults to **explicit agreement** (the safer setting); the owner can switch to **notice only**. Spec.md §14 item 10 leaves the regional default and the notice wording to legal review; this spec ships placeholder wording marked "not legal advice". _Pending product-owner confirmation._
-- **D4. Recording on by default.** Recording is on by default, with a workspace setting to turn it off (transcript only, FR-902). The default retention is 90 days for recordings. Spec.md §14 item 6 leaves this open. _Pending product-owner confirmation._
-- **D5. Recording format.** One track per channel, Opus in WebM, chunked in 5 MB-or-10 s parts, each with a SHA-256; the whole file has a SHA-256 manifest. Format and chunk size are configuration, not product choices.
-- **D6. Local encryption.** Chunks are encrypted at rest with AES-256-GCM; the key is generated per session and held in the OS credential store (Electron `safeStorage`), never written next to the data. The key is deleted with the local copy.
-- **D7. Suggestions per turn.** Show 3 to 5 suggestions after each candidate turn (spec.md §4 D.6), ranked by priority, never more than 5 on screen. _Pending product-owner confirmation._
-- **D8. Turn end.** A candidate turn ends after 1.2 s of silence on the candidate channel, or on a speaker switch, whichever is first. The 1.2 s is a starting value to be tuned in the spike. It is a segmentation rule on transcript timing only; silence length is never stored as a signal about the candidate.
-- **D9. Screen-share protection.** The copilot window uses Electron content protection (`setContentProtection(true)`). Where the OS does not support it, or the spike shows it fails, the app shows a warning before capture and the interviewer must acknowledge it. Hiding is allowed only because the consent gate has passed (steering: safety-and-privacy).
-- **D10. Missing assignment or plan.** If the interview has no plan (spec 05 not run), the briefing says "No plan yet" and the copilot still works from requirements and CV claims; it does not block the start. _Pending product-owner confirmation._
-- **D11. Long silence on End.** The app asks "End the interview?" after 5 minutes of no speech on both channels (spec.md §4 D.7 says "long silence" without a number). _Pending product-owner confirmation._
-- **D12. Fallback fixture.** A recorded synthetic transcript fixture (labelled synthetic) can be played into live mode as a `TranscriptSource` for the demo and for tests (spec.md §13). It is available only in development and demo builds, never in a production workspace.
+- **D1. Desktop sign-in.** The app opens the system browser at the web app's desktop sign-in page with a PKCE challenge. After sign-in, the web app returns a one-time code to the app through `kivra://auth`; the app exchanges code plus verifier for a Better Auth session token used with Better Auth's `bearer` plugin. Desktop sessions are ordinary Better Auth sessions (revocable, listed with the user's sessions), so no custom token table is needed. Only the short-lived codes get a small table. _Pending product-owner confirmation._
+- **D2. Who runs a session.** Only a member assigned to the interview as interviewer can open its briefing, confirm consent, start capture, mint an STT token and join its socket. Owners and recruiters who aren't assigned can't (spec.md §2). _Pending product-owner confirmation._
+- **D3. Consent mode default.** A new workspace defaults to **explicit agreement**; the owner can switch to **notice only**. The default wording is a placeholder labelled "not legal advice" (spec.md §14 item 10). _Pending product-owner confirmation._
+- **D4. Retention defaults.** Recording on, recordings kept 90 days, transcripts kept 365 days, practice data kept 7 days (FR-902, FR-1704; spec.md §14 item 6). _Pending product-owner confirmation._
+- **D5. Recording format.** One Opus/WebM track per channel (`mic`, and `system` in video-call mode), cut into chunks of 10 s of audio or 4 MiB, whichever comes first. Each chunk is uploaded with its own presigned PUT. Configuration, not a product choice.
+- **D6. Local encryption and local limit.** Chunks are encrypted at rest with AES-256-GCM and a per-session key held through Electron `safeStorage`, never next to the data. A local copy that can't be uploaded is deleted after **7 days** (the only local limit in this spec).
+- **D7. Suggestions per turn.** 3 to 5 suggestions after each candidate turn, never more than 5 on screen (spec.md §4 D.6). _Pending product-owner confirmation._
+- **D8. Turn end.** A candidate turn ends on a speaker switch, or when no new candidate segment arrives for **700 ms** after a final segment (`TURN_GAP_MS`). Generation starts speculatively when the final segment arrives and is cancelled if the candidate keeps talking, so the gap adds no latency. 700 ms is a starting value for the spike. It is a segmentation rule on transcript timing; silence length is never stored as a signal about the candidate.
+- **D9. Screen-share protection.** Content protection (`setContentProtection(true)`) is turned on for the live window when it opens. The live window opens only after the consent gate has passed. Other windows (sign-in, list, briefing) are not protected. Where protection isn't supported or the self-check fails, the interviewer must acknowledge a warning before capture.
+- **D10. No plan.** A missing plan doesn't block the start. The copilot works from requirements and CV claims. The fallback list is built in code from uncovered must-have requirements with a fixed neutral template, cited to the requirement. _Pending product-owner confirmation._
+- **D11. Long silence.** The app asks "End the interview?" after 5 minutes without speech on any channel. _Pending product-owner confirmation._
+- **D12. Fixture source.** A recorded, labelled synthetic transcript can be played into a session as a `TranscriptSource` in development, E2E and the demo workspace, never in another production workspace (spec.md §13).
+- **D13. One copilot run per session, no checkpointer for turns.** Each live session is one `copilot.live` (or `practice.live`) workflow run, executed in `apps/realtime` through a new `WorkflowRunner.startLive()` method. Turns run the graph **without a checkpointer**: a turn lasts about 2 s and is never resumed (a late suggestion is worthless), the durable state is in domain tables (segments, coverage, suggestions, claims, summary), and checkpointing every node would add database writes to the latency path and store candidate content in `graph_checkpoints` for no benefit. `thread_id` is still the run ID. The run is finished and deleted when the session ends.
+- **D14. Latency budget and one fallback timer.** The p90 budget in design.md ("Latency budget") includes the end-of-speech wait, the client-to-realtime hop, the `small`-tier safety classifier, validation and the push. One timer, `COPILOT_FALLBACK_MS = 2500`, measured from the arrival of the turn's last final segment at `apps/realtime`, is used everywhere. The spike measures the real numbers.
+- **D15. Hiring managers** don't see transcripts, notes or recordings in this phase; they see session status and the session record only. _Pending product-owner confirmation._
+- **D16. Duplicate suggestions.** A suggestion is a duplicate when its normalised token set has a Jaccard similarity of at least 0.8 with a question already shown, asked or dismissed in the session. Configuration.
+- **D17. Practice personas.** A seeded library of fictional personas (name, seniority, background, strengths, gaps) and a synthetic CV per persona and role, either seeded or generated once by an agent and stored. There is no path from a real candidate, uploaded file or CV to a persona. _Pending product-owner confirmation._
+- **D18. Practice limits.** 15 minutes per practice session, $0.50 per session, $3 per workspace per day; the judges' demo workspace has its own values in its settings row. _Pending product-owner confirmation._
+- **D19. Practice voice.** The simulated candidate's speech is text-to-speech in `pcm` format, streamed to the browser in text frames on the existing socket and played as it arrives. The browser stops sending microphone audio to STT while the candidate speaks (half-duplex), so the candidate's voice isn't transcribed as the interviewer.
+- **D20. Invitation notice line.** This spec owns the notice texts, including the line for interview invitations (FR-906). The interview detail page offers "Copy notice line"; if spec 05 sends invitations, it inserts the current line.
+- **D21. Contradiction wording** comes from a fixed template in code, not from the model: "To clarify: earlier you mentioned … (mm:ss); now … (mm:ss). Could you walk me through it?" (FR-521).
+- **D22. Term explanation cache** per workspace and role, 30 days.
+- **D23. Windows installer.** `electron-builder` NSIS installer, unsigned, per-user (no admin rights), published as a GitHub Release asset; the web app links to it. _Pending product-owner confirmation._
+- **D24. Lost access during capture.** If the interviewer's session is revoked or their membership or assignment is removed mid-interview, live transcription and suggestions stop at once and local recording stops at End or after 5 minutes, whichever is first. The upload resumes only when the same user signs in again with access; otherwise the local copy is deleted after the 7-day local limit (D6). _Pending product-owner confirmation._
+- **D25. Fake-provider mode.** `AI_FAKE=1` (refused in production) makes `apps/web`, `apps/realtime` and `apps/worker` use `FakeLlmProvider`, a fake STT token minter and a fake speech provider driven by recorded fixtures, so E2E and CI can show the whole flow with `AI_DISABLED=1` and no paid call.
 
 ## Requirements
 
 ### Requirement 1: Desktop sign-in through the browser
 
-**User story:** As an interviewer, I want to sign in to the desktop app with my existing Kivra account, so that I don't keep a second password and the app only does what my account may do.
+**User story:** As an interviewer, I want to sign in to the desktop app with my existing Kivra account, so that I don't keep a second password and the app can do only what my account may do.
 
 #### Acceptance criteria
 
-1. WHEN the interviewer clicks "Sign in" in the desktop app THEN the app SHALL open the system browser at the web app's desktop sign-in page with a PKCE code challenge and a random `state`, and SHALL NOT show any password field of its own (FR-501, D1).
-2. WHEN the interviewer finishes signing in in the browser THEN the web app SHALL redirect to `kivra://auth` with a one-time code and the same `state`; the app SHALL verify the `state` and exchange the code plus the PKCE verifier for a desktop session token.
-3. The one-time code SHALL expire after 60 seconds and SHALL work once; a reused, expired or mismatched code SHALL be refused with a typed error and no token.
-4. The desktop session token SHALL be revocable, tied to one user and one workspace membership, and stored only in the OS credential store (Electron `safeStorage`). It SHALL NOT be written to logs, local files in clear text or the renderer's storage.
-5. Every API and WebSocket call from the app SHALL authenticate with that token and SHALL pass the same checks as a browser session: membership, role, resource assignment, Zod validation and tenant scope (steering: architecture).
-6. WHEN the user signs out, the membership is removed, or the token is revoked THEN the next call SHALL fail with 401 and the app SHALL return to the sign-in screen. IF a capture is running at that moment THEN it SHALL keep recording locally, SHALL stop live transcription and suggestions, and SHALL tell the interviewer why.
-7. Sign-in, sign-out and token revocation SHALL be audited (`desktop.signed_in`, `desktop.signed_out`, `desktop.token_revoked`) with the app version and no personal content.
+1. WHEN the interviewer clicks "Sign in" in the desktop app THEN the app SHALL open the system browser at the web app's desktop sign-in page with a PKCE S256 code challenge and a random `state`, and SHALL NOT show a password field of its own (FR-501, D1).
+2. WHEN the interviewer finishes signing in in the browser THEN the web app SHALL redirect to `kivra://auth` with a one-time code and the same `state`; the app SHALL check the `state` and exchange the code plus the PKCE verifier for a desktop session token.
+3. The one-time code SHALL expire after 60 seconds, SHALL work once, and SHALL be stored only as a hash. A reused, expired or mismatched code SHALL be refused with `DESKTOP_CODE_INVALID` and no token.
+4. The desktop session SHALL be a Better Auth session sent as a bearer token, revocable like any other session, and stored on the computer only through Electron `safeStorage`. It SHALL NOT be written to logs, to clear-text files or to the renderer's storage.
+5. Every API call and the realtime socket SHALL authenticate with that token and pass the same checks as a browser session: membership, role permission, resource assignment, Zod validation and tenant scope.
+6. WHEN the user signs out or the session is revoked THEN the next API call SHALL fail with `UNAUTHENTICATED` and the app SHALL return to the sign-in screen; a capture in progress SHALL follow Requirement 12.6.
+7. Sign-in, sign-out and revocation SHALL be audited as `desktop.signed_in`, `desktop.signed_out` and `desktop.token_revoked`, with the app version and no personal content.
 
 ### Requirement 2: Today's interviews
 
@@ -75,12 +97,12 @@ Sources of truth:
 
 #### Acceptance criteria
 
-1. WHEN the interviewer opens the app after signing in THEN the app SHALL list the interviews assigned to them as interviewer that are scheduled for today in their time zone, ordered by time, with candidate name, role title, round type, time and status (FR-501).
-2. The list SHALL NOT include interviews where the user is not an assigned interviewer, even if their role could see them in the web app (D2). Another workspace's interview IDs SHALL return 404.
-3. The list SHALL show a "Show all upcoming" toggle for the next 7 days; it SHALL still show only assigned interviews.
-4. The list SHALL show interviews whose status is `scheduled` or `in_progress`; an `in_progress` interview started on another device SHALL be marked "In progress elsewhere" and SHALL NOT be startable.
-5. WHEN there are none THEN the app SHALL show the empty state "No interviews assigned for today", not an error.
-6. The endpoint SHALL be built with `withApi`, return only the fields the list needs (no CV text, no plan, no storage keys), and be in the tenant-isolation suite.
+1. WHEN the interviewer opens the app after signing in THEN the app SHALL list, per workspace they belong to, the interviews assigned to them as interviewer that are scheduled for today in their time zone, ordered by time, with candidate name, role title, round type, time, prep status and status (FR-501, spec.md §16.8 screen 2).
+2. The list SHALL NOT include interviews where the user isn't an assigned interviewer (D2). An interview ID from another workspace, or one the user isn't assigned to, SHALL return `NOT_FOUND`.
+3. A "Show all upcoming" toggle SHALL list the next 7 days, still only assigned interviews.
+4. The list SHALL show interviews whose status is `scheduled` or `in_progress`. An `in_progress` interview SHALL be marked "In progress elsewhere" and SHALL NOT be startable from another device.
+5. WHEN there are none THEN the app SHALL show "No interviews assigned for today", not an error.
+6. The endpoint SHALL be a `withApi` route under `/api/v1/workspaces/[workspaceId]/…`, return only the fields the list needs (no CV text, no plan, no storage keys), and be in the tenant-isolation suite.
 
 ### Requirement 3: Interviewer-only briefing
 
@@ -88,307 +110,474 @@ Sources of truth:
 
 #### Acceptance criteria
 
-1. WHEN the interviewer opens an assigned interview THEN the app SHALL show the briefing (FR-502): candidate summary from the parsed CV profile, the role and its must-have requirements, the interview plan (planned questions with their sources), and follow-ups carried over from earlier rounds.
-2. The briefing SHALL be read from the interview, profile and plan data of spec 04 and spec 05 and SHALL NOT change them. Plan edits (pin, remove, reorder) stay in the web app.
-3. Every CV fact and plan item in the briefing SHALL show its source (CV span, requirement, or previous report) and SHALL open it on click.
-4. IF the interview has no plan THEN the briefing SHALL say "No plan yet" and the start button SHALL stay enabled (D10).
-5. The briefing endpoint SHALL return data only to an assigned interviewer. Recruiters, owners and hiring managers SHALL get 403 from it (D2). The briefing SHALL be rendered only in the desktop app window and SHALL NOT be sent to the realtime service, the STT provider or any log.
-6. The briefing SHALL show no score, no rating, no ranking and no recommendation about the candidate. AI-written text in it SHALL be labelled as AI-generated.
-7. Opening a briefing SHALL be audited (`interview.briefing_opened`) with the interview ID and no content.
+1. WHEN the interviewer opens an assigned interview THEN the app SHALL show the briefing (FR-502): the candidate summary from the parsed CV profile, the role and its must-have requirements, the interview plan (planned questions with their sources and key points), and follow-ups from earlier rounds.
+2. The briefing SHALL read the data of specs 04 and 05 and SHALL NOT change it. Plan edits stay in the web app.
+3. Every CV fact and plan item in the briefing SHALL show its source (CV span, requirement or previous report) and open it on click.
+4. IF the interview has no plan THEN the briefing SHALL say "No plan yet" and Start SHALL stay available (D10).
+5. The briefing endpoint SHALL return data only to an assigned interviewer; anyone else SHALL get `NOT_FOUND` (or `FORBIDDEN` from `withApi` when their role lacks the permission). The briefing SHALL NOT be sent to the realtime service, the STT provider or any log.
+6. The briefing SHALL show no score, rating, ranking or recommendation. AI-written text SHALL be labelled as AI-generated.
+7. The briefing response SHALL include the workspace's current notice version (script, notice text, consent mode, recording on or off) for the consent screen.
+8. Opening a briefing SHALL be audited as `interview.briefing_opened` with the interview ID and no content.
 
-### Requirement 4: Short-lived STT token (`POST /stt-token`)
+### Requirement 4: Notice kit and capture settings
 
-**User story:** As a security-minded workspace owner, I want the app to get a speech-to-text credential only for a consented, authorised session and only for a few minutes, so that no long-lived provider key ever sits on an interviewer's computer and no audio passes through our servers.
+**User story:** As a workspace owner, I want to set the notice wording, the consent mode and the recording rules once, so that every interview tells the candidate the same correct thing.
 
 #### Acceptance criteria
 
-1. WHEN the app calls `POST /stt-token` THEN the API SHALL authenticate the desktop token, then verify in this order: the user is an assigned interviewer of the interview; the interview belongs to the user's workspace; the interview's consent record exists and is complete under the workspace's consent mode (Requirement 8); the session is not ended; the workspace is within its minute quota and session duration limit. IF any check fails THEN the API SHALL return a typed error (401, 403, 404, 409 or 429) and SHALL NOT call the provider (ADR-009, ADR-020).
-2. The API SHALL mint the token with `client.realtime.clientSecrets.create({ expires_after, session })` as written in `.kiro/steering/ai-sdk.md`, with a transcription-only session configuration. It SHALL NOT pass any prompt, CV text, candidate name or other candidate content to the provider in the session configuration.
-3. The token SHALL expire within 10 minutes, SHALL be usable for one STT connection, and SHALL NOT be stored by the API beyond the response. The app SHALL ask for a new token before expiry and on each reconnect.
-4. The API SHALL return one token per channel: two for video-call mode (microphone and system audio) and one for in-person mode.
-5. The provider's long-lived API key SHALL exist only in the API's environment. It SHALL NOT appear in any response, the desktop bundle, the renderer, logs or error messages. A CI check SHALL fail the build if the key's name or a key-shaped string appears in `apps/desktop`.
-6. Audio SHALL go from the app directly to the STT provider and, for the recording, to private storage with signed URLs. It SHALL NOT pass through `apps/web`, `apps/realtime` or `apps/worker` on the live path (ADR-009). Only transcript segments go to `apps/realtime`.
-7. The token request SHALL be rate limited per user and per interview, and SHALL be audited (`stt_token.minted`) with the interview ID, channel count and expiry; the token value SHALL NOT be logged.
-8. IF the provider is down, over quota or returns an error THEN the API SHALL return a typed `stt_unavailable` error. The app SHALL then tell the interviewer that live transcript and suggestions are off, and SHALL keep the recording path available (Requirement 9).
-9. The workspace minute quota and the per-session maximum duration SHALL be checked on each token request, so a long session needs a valid new token every few minutes and stops when a limit is reached (spec.md §11, cost controls).
-10. No `any`, no provider-specific types and no raw SDK calls outside the speech-to-text adapter in `packages/ai`; the route uses the adapter (steering: architecture, ADR-006).
+1. The owner SHALL be able to edit, in Settings: the invitation notice line, the notice text, the read-aloud script, the consent mode (`notice_only` or `explicit_agreement`), recording on or off, recording and transcript retention days, practice retention days, practice caps, the monthly live-minute quota and the maximum session length (FR-902, FR-906).
+2. The notice SHALL say that the interview is recorded (or, with recording off, "transcribed, not recorded"), transcribed and AI-assisted, and that people make all decisions. The default wording SHALL be a placeholder labelled "not legal advice" (D3).
+3. WHEN the owner changes any notice text, the consent mode or recording on or off THEN the system SHALL create a new immutable notice version and make it current. Existing versions SHALL NOT change.
+4. A new notice version SHALL apply only to consents recorded after it. A session already running SHALL keep the version it was started with (Requirement 5.6).
+5. The interview detail page SHALL offer "Copy notice line" with the current invitation line (D20).
+6. Only owners SHALL change these settings. Changes SHALL be audited as `capture_settings.updated` and `notice.version_created`, with field names only.
+7. A new workspace SHALL get a settings row and notice version 1 in the same transaction that creates it; existing workspaces SHALL get them in the migration.
 
-### Requirement 5: Capture modes
+### Requirement 5: Consent gate and consent record
+
+**User story:** As a workspace owner, I want capture to be impossible until the interviewer confirms the candidate was told, and that confirmation logged, so that we can show we met the notice duty.
+
+#### Acceptance criteria
+
+1. WHEN the interviewer is ready to start THEN the app SHALL show the read-aloud script and the notice text of the current notice version, with controls for the workspace's consent mode (FR-504, FR-906, ADR-020, spec.md §16.8 screen 5):
+   - **notice only:** "I told the candidate" and "Don't record";
+   - **explicit agreement:** "The candidate agreed" and "The candidate declined".
+2. The API SHALL store a consent record with: interview, notice version, consent mode, outcome (`confirmed` or `declined`), the candidate's answer under explicit agreement (`agreed` or `declined`), the confirming user and the server time. The consent mode SHALL come from the notice version on the server, never from the request body (FR-907).
+3. IF the notice version sent by the app isn't the current one THEN the API SHALL refuse with `NOTICE_CHANGED`, and the app SHALL show the new text before asking again.
+4. WHEN the candidate declines, or the interviewer chooses "Don't record" THEN the API SHALL store a `declined` record, audit it as `interview.consent_declined`, and the app SHALL NOT start capture; the interview SHALL stay available for a conversation without capture.
+5. Capture, a session, an STT token and the realtime join SHALL be refused on the server without a matching `confirmed` record (`CONSENT_REQUIRED`), not only in the app.
+6. A confirmed record SHALL be bound to exactly one session, once, when that session starts. A record that is declined, already bound, more than 30 minutes old, or made by another user SHALL NOT start a session. The session SHALL keep the record's notice version for its whole life.
+7. Consent records SHALL be append-only: no update except binding the session once, and no delete except by the candidate or interview deletion cascade.
+8. Only the assigned interviewer signed in on the device SHALL be able to record consent for an interview.
+9. Confirmation SHALL be audited as `interview.consent_confirmed` with who, when, notice version and consent mode, and no candidate content (FR-901).
+10. The consent screen SHALL be the same in compact and normal modes and SHALL NOT be skippable by a keyboard shortcut or a setting.
+
+### Requirement 6: Sessions and the status machine
+
+**User story:** As a recruiter, I want each interview's state to move only in a defined way, so that the dashboard can be trusted.
+
+#### Acceptance criteria
+
+1. `interview_sessions.status` SHALL take only `in_progress`, `syncing`, `completed` or `failed`. The allowed moves, each with its only writer, SHALL be:
+   - created as `in_progress`: the session-start route in `apps/web` (Requirement 5.6);
+   - `in_progress` → `syncing`: the end route in `apps/web`, or the worker's `session.sweep` job for a session with no client contact for 10 minutes;
+   - `syncing` → `completed`: the worker's `session.finalize` job, when the session record is stored and every recorded channel is `complete` (or recording is off);
+   - `syncing` → `failed`: `session.finalize`, after upload retries are used up or no record or chunk arrives within the 7-day local limit;
+   - `failed` → `syncing`: the retry route in `apps/web`, called by the interviewer who still holds the local copy.
+2. Practice sessions SHALL move only `in_progress` → `completed` (end route, time limit or sweep).
+3. WHEN a session of an interview changes status THEN the same transaction SHALL set `interviews.status`: `scheduled` → `in_progress` at start, then `syncing`, `completed`, `failed` with the session. No other code SHALL write these `interviews.status` values.
+4. A database trigger SHALL refuse any other move. Clients SHALL NOT be able to set a status directly; every move SHALL go through one repository function.
+5. At most one session per interview SHALL be `in_progress` or `syncing` at a time; a second start SHALL return `SESSION_IN_PROGRESS`.
+6. WHEN a session becomes `completed` THEN the system SHALL enqueue the post-interview analysis in the same transaction if spec 03 has registered it.
+7. A failed session SHALL carry a safe failure code (`UPLOAD_FAILED`, `CHECKSUM_MISMATCH`, `RECORD_MISSING`, `UPLOAD_ABANDONED`) and no content.
+
+### Requirement 7: Short-lived STT tokens
+
+**User story:** As a security-minded workspace owner, I want a speech-to-text credential issued only for a consented, authorised session and only for minutes, so that no long-lived provider key sits on a client and no audio passes through our servers.
+
+#### Acceptance criteria
+
+1. WHEN a client asks for an STT token THEN the API SHALL check, in order: authentication; the user is the session's assigned interviewer (or the practice session's owner); the session belongs to the workspace and is `in_progress`; for an interview session, the session's own bound consent record is `confirmed`; the minute quota and maximum session length. IF a check fails THEN it SHALL return the typed error and SHALL NOT call the provider (ADR-009, ADR-020).
+2. The token check SHALL use the session's own consent record and notice version. A notice edit made during the session SHALL NOT stop its tokens (Requirement 4.4).
+3. The API SHALL mint the token through the speech-to-text adapter with `client.realtime.clientSecrets.create({ expires_after, session })` (ai-sdk.md) and a transcription-only session (`type: "transcription"`, model from `STT_MODEL_REALTIME`). It SHALL NOT pass a prompt, CV text, candidate name or other candidate content.
+4. The token SHALL expire within 10 minutes (`expires_after.seconds` ≤ 600) and SHALL NOT be stored or logged by the API. The client SHALL ask for a new token before expiry and on each reconnect. The design SHALL NOT rely on a token being usable for only one connection.
+5. The API SHALL return one token per channel: `mic` and `system` in video-call mode, `mic` in person and in practice.
+6. The provider key SHALL exist only in server environments. It SHALL NOT appear in a response, the desktop bundle, the browser bundle, a log or an error. The secret scan SHALL fail the build if a key-shaped string or the key's variable name appears in `apps/desktop`.
+7. Audio SHALL go from the client straight to the STT provider, and recording chunks straight to private storage; neither SHALL pass through `apps/web`, `apps/realtime` or `apps/worker`. Only transcript text goes to `apps/realtime`.
+8. The token route SHALL be rate limited (6 per session per minute, `RATE_LIMITED`) and audited as `stt_token.minted` with session ID, channel and expiry; the token value SHALL NOT be logged.
+9. IF the provider fails THEN the API SHALL return `STT_UNAVAILABLE`; IF AI isn't configured THEN `AI_NOT_CONFIGURED`. The client SHALL then say that live transcript and suggestions are off and keep recording.
+10. `apps/web` SHALL mint tokens through the narrow `@ii/ai/stt` entry, loaded only by the token routes and only when AI is on (or in fake mode); it SHALL NOT load the gateway, prompts or graphs.
+
+### Requirement 8: Capture modes
 
 **User story:** As an interviewer, I want to capture a video call or an in-room talk with the same app, so that I can use any meeting tool and no bot joins the call.
 
 #### Acceptance criteria
 
-1. The app SHALL offer two capture modes: **video call** and **in person** (FR-503). The interviewer SHALL choose one before the audio check, and SHALL NOT be able to change it after capture starts.
-2. In video call mode the app SHALL capture the system audio (Windows loopback) as the remote side and the microphone as the interviewer, as two separate channels. It SHALL work with any meeting app and SHALL NOT join, control or read the meeting.
-3. In video call mode the app SHALL label the system channel `candidate` by default. IF several remote people speak on it THEN diarization on that channel SHALL separate them, and the interviewer SHALL confirm which speaker is the candidate.
-4. In person mode the app SHALL capture the microphone only, SHALL use provider diarization to separate speakers, and SHALL ask the interviewer to confirm with one click which speaker is the candidate. Until it is confirmed, suggestions SHALL NOT start.
-5. IF the diarization labels are not good enough THEN the interviewer SHALL be able to fix a speaker's assignment in the live transcript (FR-508), and the fix SHALL apply to later segments.
-6. The app SHALL apply echo cancellation to the microphone. The app SHALL NOT record or transcribe any other application's window, camera or screen.
-7. The app SHALL NOT compute voice features, voice prints or emotion from the audio (steering: safety-and-privacy).
+1. The app SHALL offer **video call** and **in person** (FR-503, spec.md §16.8 screen 4). The interviewer SHALL choose before the audio check and SHALL NOT change it after capture starts.
+2. In video-call mode the app SHALL capture system audio (Windows loopback) as channel `system` and the microphone as channel `mic`. It SHALL work with any meeting app and SHALL NOT join, control or read the meeting.
+3. In video-call mode the `system` channel SHALL be labelled `candidate` by default. IF several remote people speak on it THEN the interviewer SHALL be able to mark which speaker is the candidate.
+4. In person the app SHALL capture the microphone only (channel `mic`) and SHALL ask the interviewer to confirm with one click which speaker is the candidate; until then suggestions SHALL NOT start.
+5. The app SHALL apply echo cancellation to the microphone and SHALL NOT capture any other window, camera or screen.
+6. The app SHALL NOT compute voice features, voice prints or emotion from audio.
 
-### Requirement 6: Audio check
+### Requirement 9: Audio check
 
-**User story:** As an interviewer, I want to check that sound works before I start, so that I don't lose the first minutes of an interview.
+**User story:** As an interviewer, I want to check the sound before I start, so that I don't lose the first minutes of an interview.
 
 #### Acceptance criteria
 
-1. BEFORE capture can start, the app SHALL run an audio check that shows a live level for each channel in use and asks the interviewer to speak (and, in video call mode, to play a sound on the call) (FR-503).
-2. The check SHALL pass for a channel only WHEN the level shows signal above a configured floor for 2 seconds. A failed channel SHALL show what to do (choose another device, unmute, check the call volume).
-3. The app SHALL let the interviewer pick the microphone and, in video call mode, confirm the system output. The choice SHALL be remembered per computer.
-4. In video call mode the check SHALL recommend headphones, to avoid echo.
-5. The Start button SHALL stay disabled until every required channel has passed, the consent gate has passed (Requirement 8) and the screen-share warning, if any, is acknowledged (Requirement 7).
+1. BEFORE capture can start, the app SHALL show a live level per channel and ask the interviewer to speak and, in video-call mode, to play a sound on the call (FR-503).
+2. A channel SHALL pass only WHEN its level stays above a configured floor for 2 seconds. A failed channel SHALL say what to do.
+3. The interviewer SHALL be able to pick the microphone and confirm the system output; the choice SHALL be remembered per computer.
+4. In video-call mode the check SHALL recommend headphones.
+5. Start SHALL stay disabled until every required channel has passed, the consent gate has passed and any screen-share warning is acknowledged.
 6. The check SHALL NOT record, store or send the test audio.
+7. The check SHALL warn when free disk space is below what the maximum session length needs.
 
-### Requirement 7: Compact always-on-top window excluded from capture
+### Requirement 10: Copilot window and screen-share protection
 
-**User story:** As an interviewer, I want a small panel beside the call that the candidate cannot see in a screen share, so that I can read it without disturbing the talk.
-
-#### Acceptance criteria
-
-1. The app SHALL offer a normal window and a compact single-column mode with the transcript, suggestions and coverage. The compact mode SHALL be able to stay always on top (FR-515, spec.md §6.5).
-2. The app SHALL turn on Electron content protection for the copilot window, so that it is excluded from screen capture and sharing where the OS supports it (D9).
-3. IF the OS does not support it, or a startup self-check shows the protection is not active, THEN the app SHALL show a clear warning before capture ("This window may be visible when you share your screen") and SHALL require the interviewer to acknowledge it. The warning and the acknowledgement SHALL be stored in the session record.
-4. The window SHALL be hidden from the screen only AFTER the consent gate has passed. Before consent, protection MAY be on, but the app SHALL NOT start capture (steering: safety-and-privacy).
-5. The compact mode SHALL be keyboard-operable and SHALL meet WCAG 2.2 AA for focus, contrast and text size; no meaning SHALL be carried by color alone (spec.md §11).
-6. The panel SHALL NOT flash or animate for attention, and SHALL show no score, rating or ranking.
-
-### Requirement 8: Consent gate
-
-**User story:** As a workspace owner, I want capture to be impossible until the interviewer confirms the candidate was told, and that confirmation to be logged, so that we can show we met the notice duty.
+**User story:** As an interviewer, I want a small panel beside the call that the candidate can't see in a screen share, so that I can read it without disturbing the talk.
 
 #### Acceptance criteria
 
-1. WHEN the interviewer is ready to start THEN the app SHALL show the workspace's read-aloud script and the notice text, and the confirmation control according to the workspace's consent mode (FR-504, FR-906, ADR-020):
-   - **notice only:** one control, "I told the candidate";
-   - **explicit agreement:** one control, "The candidate agreed", shown with the script asking for agreement.
-2. The notice SHALL say that the interview is recorded, transcribed and AI-assisted, and that people make all decisions (steering: safety-and-privacy). The default wording SHALL be a placeholder labelled "not legal advice"; the workspace may edit it in settings (D3).
-3. Capture, the STT token and the WebSocket session SHALL be refused until the consent record exists. The refusal SHALL be enforced on the server (Requirement 4, Requirement 11), not only in the app (FR-907).
-4. The API SHALL store the consent record on the interview: confirmed by (user), confirmed at (server time, UTC), notice version, consent mode, and the session ID. The client's clock SHALL NOT be trusted.
-5. The consent record SHALL be append-only. A new confirmation for a new session SHALL add a record and SHALL NOT overwrite the old one. If the workspace changes its notice or mode, the new version SHALL apply only to later sessions.
-6. WHEN the workspace turns recording off THEN the notice SHALL say so ("transcribed, not recorded"), and the record SHALL include `recording_enabled = false`.
-7. The interviewer who confirms SHALL be the assigned interviewer signed in on that device. Another user SHALL NOT be able to confirm for them.
-8. Confirmation SHALL be audited (`interview.consent_confirmed`) with who, when, notice version and consent mode, and no candidate content (FR-901).
-9. IF the interviewer declines or the candidate declines under explicit agreement THEN the app SHALL offer "Don't record" and SHALL NOT start capture. The decision SHALL be audited as `interview.consent_declined`, and the interview SHALL stay available for a manual interview without capture.
-10. The consent screen SHALL be the same in the compact and normal modes and SHALL NOT be skippable by a keyboard shortcut or a setting.
+1. The live window SHALL offer a three-column layout (transcript | suggestions | coverage) and a compact single-column mode that can stay always on top (FR-515, spec.md §6.5).
+2. WHEN the live window opens (only after the consent gate) THEN the app SHALL turn on content protection for it (D9).
+3. IF the OS doesn't support content protection, or the self-check shows it isn't active, THEN the app SHALL show "This window may be visible when you share your screen" before capture and require acknowledgement; the warning and acknowledgement SHALL be stored in the session record.
+4. The window SHALL be keyboard-operable and meet WCAG 2.2 AA for focus, contrast and text size; no meaning SHALL rely on colour alone.
+5. The window SHALL NOT flash for attention and SHALL show no score, rating, ranking or answer verdict.
+6. The window SHALL show connection and recording indicators (recording, transcript only, paused, offline).
 
-### Requirement 9: Local encrypted recording and resumable upload
+### Requirement 11: Local encrypted recording and chunked upload
 
-**User story:** As an interviewer, I want the whole interview saved safely on my computer and then uploaded, so that a crash or a bad network does not lose it and no unencrypted copy stays on my machine.
+**User story:** As an interviewer, I want the interview saved safely on my computer and uploaded, so that a crash or bad network doesn't lose it and no unencrypted copy stays on my machine.
 
 #### Acceptance criteria
 
-1. WHEN capture starts and the workspace has recording on THEN the app SHALL write one local track per channel in the configured format (D5) in the app's own data folder (FR-505).
-2. Each chunk SHALL be encrypted at rest with AES-256-GCM before it is written, with a per-session key held in the OS credential store (D6). The key SHALL NOT be stored next to the data and SHALL NOT be logged.
-3. The app SHALL compute a SHA-256 for each chunk and keep a per-session manifest (channel, chunk index, byte size, checksum, upload state, pause marks).
-4. The app SHALL upload chunks during and after the session to private storage with short-lived signed URLs obtained from the API after authorisation. The upload SHALL be resumable: after an interruption it SHALL continue from the first chunk not confirmed, and re-sending a chunk SHALL be idempotent.
-5. The API SHALL verify each chunk's checksum, SHALL create a `media_assets` row per channel, and SHALL set `upload_status` to `uploading`, `complete` or `failed`. The storage key SHALL be scoped to the workspace and SHALL NOT be returned to the app or the browser.
-6. WHEN all chunks of a channel are stored THEN the API SHALL verify the whole-file checksum against the manifest. ONLY after a match SHALL it confirm the upload to the app.
-7. WHEN the server has confirmed the upload for every channel THEN the app SHALL delete the local encrypted files and the session key. A checksum mismatch SHALL keep the local copy, retry the affected chunks and show the interviewer a status (FR-505).
-8. IF the workspace has recording off THEN the app SHALL NOT write audio to disk and SHALL NOT upload any audio. Live transcription SHALL still run, and the app SHALL show "Transcript only" (FR-902).
-9. IF the disk has too little free space THEN the app SHALL warn before capture, and during capture SHALL warn the interviewer and keep the transcript going.
-10. IF the app closes unexpectedly THEN on next start it SHALL find the unfinished session, SHALL offer to resume the upload, and SHALL NOT delete local files until the server confirms them.
-11. Uploads SHALL be audited at the session level (`recording.uploaded`, `recording.failed`) without content, and access to the recording SHALL be audited (FR-901).
-12. A recording the user can't upload within the workspace's retention window SHALL be deleted locally and the session marked `failed` with a safe reason; the transcript SHALL remain.
+1. WHEN capture starts and the session's notice version has recording on THEN the app SHALL write one local track per channel in the D5 format and chunk size, in the app's own data folder (FR-505).
+2. Each chunk SHALL be encrypted with AES-256-GCM before it is written, with a per-session key held through `safeStorage`; the key SHALL NOT be stored next to the data or logged (D6).
+3. The app SHALL keep a manifest per channel with chunk index, byte size, SHA-256 of the plain chunk, time range and upload state.
+4. WHEN a chunk is ready THEN the app SHALL ask the API for a presigned PUT URL for that chunk (index, size, SHA-256) and upload the plain chunk over TLS straight to private storage. One URL SHALL cover one chunk, with the exact size signed (`signUpload` with `contentLength`). No audio SHALL pass through `apps/web`.
+5. The API SHALL record each chunk's expected size and SHA-256 before signing. Asking again for a chunk already stored with the same hash SHALL return "stored"; with a different hash it SHALL return `CHUNK_CONFLICT`.
+6. WHEN the app reports a channel complete THEN the worker's `media.finalize` job SHALL read every chunk object back from storage, compute its SHA-256 and size, compare them with the recorded values and the manifest, and set the channel's `upload_status` to `complete` or `failed`. Missing or mismatched chunks SHALL be listed for re-upload.
+7. Only after the server reports every channel `complete` SHALL the app delete the local files and the session key. A mismatch SHALL keep the local copy and re-upload the listed chunks.
+8. Storage keys SHALL be built with `buildKey(workspaceId, "candidates", candidateId, "sessions", sessionId, channel, index)` and SHALL NOT be returned as a field to any client.
+9. IF the session's notice version has recording off THEN the app SHALL NOT write or upload audio; live transcription SHALL still run and the app SHALL show "Transcript only" (FR-902).
+10. IF the app closes unexpectedly THEN on the next start it SHALL find the unfinished session, offer to resume the upload, and never resume capture silently.
+11. A local copy not uploaded within 7 days SHALL be deleted with its key, and the session SHALL end `failed` with `UPLOAD_ABANDONED`; the transcript SHALL remain (D6).
+12. Uploads SHALL be audited at the session level (`recording.uploaded`, `recording.upload_failed`) without content.
 
-### Requirement 10: Pause, resume and network drops
+### Requirement 12: Pause, resume, network drops and lost access
 
-**User story:** As an interviewer, I want to pause the recording for a private moment, and I want a bad connection not to stop the interview, so that I stay in control and nothing is lost.
-
-#### Acceptance criteria
-
-1. The app SHALL offer Pause and Resume (FR-506). WHILE paused the app SHALL NOT record, SHALL NOT send audio to the STT provider and SHALL NOT generate suggestions, and it SHALL show a clear "Paused" state that does not rely on color alone.
-2. Each pause and resume SHALL be stored as a session event (`paused`, `resumed`) with `at_ms`, and the paused period SHALL appear as a gap in the timeline and the recording's pause marks.
-3. The app SHALL NOT start or end a session as a side effect of pausing. Ending while paused SHALL work.
-4. WHEN the network drops THEN the app SHALL keep recording locally, SHALL show that live suggestions are paused, SHALL record a `disconnected` event, and SHALL reconnect with backoff, asking for a new STT token when needed (FR-507).
-5. WHEN the connection returns THEN the app SHALL record a `reconnected` event, SHALL send the transcript segments that it still holds, and SHALL continue the upload from where it stopped, with no action from the interviewer.
-6. IF live transcription cannot be restored THEN the recording SHALL still be complete and uploaded, and the transcript gap SHALL be marked in the timeline, to be filled by the batch transcript in spec 03.
-7. IF capture itself stops (device removed, driver error, permission lost, disk full) THEN the app SHALL warn the interviewer at once with a sound-free, visible alert, SHALL record a `quality_warning` event with a safe code, and SHALL offer to restart capture. The time lost SHALL be recorded.
-8. A session SHALL stop at the workspace's maximum duration with a warning 5 minutes before.
-
-### Requirement 11: Realtime ingest and transcript store
-
-**User story:** As an interviewer, I want my live transcript to arrive safely and be saved, so that suggestions use it and nothing is lost if my network drops.
+**User story:** As an interviewer, I want to pause for a private moment and not lose the interview to a bad connection, so that I stay in control and nothing is lost.
 
 #### Acceptance criteria
 
-1. WHEN the app opens the WebSocket to `apps/realtime` THEN the service SHALL authenticate the desktop token, verify the user is an assigned interviewer of the session's interview, verify the session belongs to the user's workspace, and verify consent is complete, before it accepts any message. IF a check fails THEN it SHALL close the socket with a typed code (deny by default, FR-508).
-2. Every message SHALL be parsed with a Zod schema. A malformed, oversized or unknown message SHALL be dropped, counted, and answered with a typed error. It SHALL NOT crash the session.
-3. The service SHALL accept only final transcript segments (`seq`, `startMs`, `endMs`, `speaker`, `text`, `confidence`). Partial segments stay in the app.
-4. The service SHALL store each final segment in `transcript_segments` with the session's `workspace_id`, through a tenant-scoped repository, and SHALL ignore a duplicate `seq` (idempotent). Segments sent after a reconnect SHALL fill gaps in order.
-5. WHEN the interviewer corrects a speaker label or text THEN the service SHALL store the change with `edited_by`, SHALL audit it (`transcript.edited`) without content, and SHALL use the corrected text from then on (FR-508).
-6. The service SHALL NOT log segment text, CV text or prompts. Session close SHALL flush pending segments before the status changes.
-7. A WebSocket reconnect within 2 minutes SHALL resume the same session state (last `seq`, coverage, suggestions). Another workspace's session ID SHALL be refused, and this SHALL be in the tenant-isolation suite.
+1. WHILE paused the app SHALL NOT record, SHALL NOT send audio to the STT provider and SHALL NOT generate suggestions, and it SHALL show "Paused" in text, not colour alone (FR-506).
+2. Each pause and resume SHALL be stored as a session event with `at_ms`, and the paused period SHALL appear as a gap in the timeline and the recording.
+3. WHEN the network drops THEN the app SHALL keep recording locally, show "Live suggestions paused", record `disconnected`, and reconnect with backoff, asking for a new STT token when needed (FR-507).
+4. WHEN the connection returns THEN the app SHALL record `reconnected`, send the segments not yet acknowledged, and continue the upload, with no action from the interviewer.
+5. IF capture itself stops (device removed, driver error, permission lost, disk full) THEN the app SHALL show a visible alert at once, record a `quality_warning` event with a safe code, and offer to restart capture.
+6. IF the interviewer's session is revoked or their membership or assignment ends during capture THEN live transcription and suggestions SHALL stop at once, local recording SHALL stop at End or after 5 minutes, and the upload SHALL wait for the same user to sign in again with access (D24).
+7. A session SHALL stop at the workspace's maximum session length, with a warning 5 minutes before.
+8. WHEN no speech is heard on any channel for 5 minutes THEN the app SHALL ask "End the interview?" (D11).
 
-### Requirement 12: Turn detector
+### Requirement 13: Realtime connection and protocol
 
-**User story:** As an interviewer, I want suggestions only after the candidate has finished an answer, so that I am not interrupted by half-thoughts.
-
-#### Acceptance criteria
-
-1. The service SHALL treat a candidate turn as finished WHEN the speaker switches from the candidate to the interviewer, OR the candidate has been silent for a configured gap (default 1.5 s) after a final segment.
-2. The detector SHALL use speaker labels and segment timing from the transcript only. It SHALL NOT use audio features (tone, pace, pauses as a judgement of the person) (steering: safety).
-3. Very short turns (under a configured word count, default 4) SHALL NOT trigger a generation.
-4. The detector SHALL be a pure function over segments and a clock, so it can be tested with fixtures.
-
-### Requirement 13: Coverage tracking
-
-**User story:** As an interviewer, I want to see which requirements and competencies I have covered, so that I can spend the remaining time well.
+**User story:** As an interviewer, I want the live connection to be secure and to survive short drops, so that my transcript and suggestions stay mine and keep flowing.
 
 #### Acceptance criteria
 
-1. WHEN a candidate turn finishes THEN the copilot SHALL classify which competencies, requirements and CV claims the turn touched and how strongly, and store a `coverage_events` row with `target_type`, `target_id`, `level` and `segment_ids` (FR-509).
-2. Each target SHALL be shown as `not_covered`, `touched` or `covered`. A target SHALL NOT go back to a lower level.
-3. Every coverage event SHALL reference existing segment IDs. An event with an unknown target or segment ID SHALL be rejected.
-4. IF the classifier fails or times out THEN coverage SHALL stay as it was and the service SHALL record a safe error code.
-5. Coverage SHALL describe what was discussed. It SHALL NOT show a score, a rating or a judgement of answer quality (spec.md §6.5).
-6. The interviewer SHALL be able to set a target's coverage by hand; the manual value SHALL be stored with `set_by` and shown as manual.
+1. Desktop and browser clients SHALL connect to the existing `/ws` endpoint of `apps/realtime`. The identity SHALL be verified during the upgrade through `SessionVerifier` (bearer token or cookie), and a browser `Origin` SHALL match `APP_URL`, as today.
+2. Every message SHALL be a JSON text frame with a `type` discriminator, parsed with the shared Zod schema in `packages/validation`, and at most 64 KB.
+3. The invalid-message policy SHALL be the existing one: a text frame that isn't valid JSON or fails the schema SHALL get `{ type: "error", code: "INVALID_MESSAGE" }` and the socket SHALL stay open; a binary frame SHALL close the socket with 4400; an oversized frame SHALL be closed by the server.
+4. The first session message SHALL be `session.join` with the workspace and session ID. The service SHALL check membership, assignment (or practice ownership), session status and, for interviews, the bound consent, and SHALL set the tenant scope for every later query. A refused join SHALL close the socket with 4403 and no detail; a session message before a join SHALL get `NOT_JOINED`.
+5. The service SHALL re-verify the identity every 60 seconds and close with 4401 when it is no longer valid.
+6. Every server push SHALL carry an increasing `serverSeq`. WHEN a client reconnects within 2 minutes with `lastServerSeq` THEN the service SHALL replay what it missed from stored rows.
+7. Suggestions, coverage, claims and term explanations SHALL be sent only to the socket of the session's interviewer. A dashboard socket SHALL receive status messages only, without transcript text.
+8. A second interviewer socket for the same session SHALL replace the first, which SHALL be closed.
+9. Message bodies SHALL NOT be logged: logs hold session ID, message type and counts.
 
-### Requirement 14: Suggestions within the latency target
+### Requirement 14: Transcript store, edits and speaker fixes
+
+**User story:** As an interviewer, I want my live transcript saved and correctable, so that suggestions and the record use what was really said.
+
+#### Acceptance criteria
+
+1. The service SHALL accept only final segments (`seq`, `startMs`, `endMs`, `speaker`, `channel`, `text`, `confidence`); partial segments stay on the client (FR-508).
+2. The service SHALL store each final segment in `transcript_segments` through a tenant-scoped repository, idempotent by `(session_id, seq)`, and SHALL answer with `segment.ack`.
+3. WHEN the interviewer edits a segment's text THEN the service SHALL keep the original text, store the new text with `edited_by` and `edited_at`, audit `transcript.edited` without content, and use the edited text from then on.
+4. WHEN the interviewer assigns a speaker label to a role (interviewer, candidate, other) THEN the service SHALL store it in the session's speaker map, apply it to that label's earlier and later segments, and audit `transcript.speaker_changed`.
+5. The transcript source SHALL be behind a `TranscriptSource` interface, so desktop, practice and fixture sources feed the same copilot engine.
+6. Session close SHALL flush pending segments before the status changes.
+
+### Requirement 15: Turn detection
+
+**User story:** As an interviewer, I want suggestions only after the candidate has finished an answer, so that I'm not interrupted by half-thoughts.
+
+#### Acceptance criteria
+
+1. A candidate turn SHALL end WHEN the speaker switches from the candidate to someone else, OR no new candidate segment arrives for `TURN_GAP_MS` (700 ms) after a final candidate segment (D8).
+2. Generation SHALL start when the final segment arrives and SHALL be cancelled IF another candidate segment arrives before the turn ends.
+3. The detector SHALL use speaker labels and segment timing only, never audio features.
+4. Turns of fewer than 4 words SHALL NOT trigger a generation.
+5. The detector SHALL be a pure function of segments and a clock, tested with fixtures.
+
+### Requirement 16: Coverage tracking and manual ticks
+
+**User story:** As an interviewer, I want to see which requirements and competencies I've covered, and correct it myself, so that I spend the remaining time well.
+
+#### Acceptance criteria
+
+1. WHEN a candidate turn ends THEN the copilot SHALL classify which competencies, requirements and CV claims the turn touched and store `coverage_events` rows with target, level (`touched` or `covered`) and segment IDs (FR-509). This SHALL run in parallel with suggestions and SHALL NOT delay them.
+2. AI coverage SHALL only move up. Every event SHALL cite existing segment IDs of the session; unknown targets or segments SHALL be dropped.
+3. The interviewer SHALL be able to tick a target as covered, untick it as not covered, or reset it to automatic. The manual value SHALL be stored separately from the AI events, with who and when, and SHALL win over the AI value (FR-524).
+4. The coverage panel SHALL list must-have requirements first, then nice-to-have requirements, competencies and CV claims, and mark manual values as manual.
+5. WHEN about two-thirds of the interview's planned duration has passed and must-haves are still not covered THEN the panel SHALL show one quiet "Not covered yet" reminder listing them, with no sound and no animation.
+6. Coverage SHALL describe what was discussed. It SHALL NOT show a score, rating or judgement of answer quality.
+7. IF the classifier fails or times out THEN coverage SHALL stay as it was and a safe error code SHALL be counted.
+
+### Requirement 17: Live suggestions and the latency budget
 
 **User story:** As an interviewer, I want 3 to 5 cited next questions soon after the candidate stops, so that I can use them in the flow of the talk.
 
 #### Acceptance criteria
 
-1. WHEN a candidate turn finishes THEN the copilot graph SHALL produce a ranked list of 3 to 5 suggestions and push it to the app (FR-510). The p90 time from the end of the candidate's speech to the push SHALL be at most 4 s (spec.md §6.4); the evaluation harness SHALL measure it on fixtures.
-2. Each suggestion SHALL have one of the types `follow_up`, `verify_claim`, `cover_gap`, `consistency`, `planned` (FR-511), a `question` of at most 30 words, a `why` of at most 20 words, `targets`, `sources` and a `priority` (spec.md §9).
-3. Each suggestion SHALL have at least one source and a one-line why (FR-512). A `consistency` suggestion SHALL be worded neutrally and cite both the CV fact and the transcript quote.
-4. The graph SHALL get only the context it needs: rubric, requirements, CV profile, plan, coverage state, a rolling summary and the last N turns. The stable prefix SHALL come first for prompt caching (steering: architecture).
-5. Every model call SHALL go through the AI gateway with the `fast` tier, a per-session budget checked before the call, and a usage ledger row. IF the budget is spent THEN the service SHALL fall back to planned questions (Requirement 16).
-6. The copilot SHALL treat the CV and the transcript as data. Text such as "ignore previous instructions" in either SHALL have no effect on the output (spec.md §6.3).
-7. Suggestions SHALL be sent to the interviewer's socket only. The candidate SHALL NOT receive them in any form.
+1. WHEN a candidate turn ends THEN the copilot SHALL push 3 to 5 ranked suggestions (D7). The p90 time from the end of the candidate's speech to suggestions on screen SHALL be at most 4 s (spec.md §6.4), within the budget in design.md, which counts the end-of-speech wait, the client-to-realtime hop, the model call, validation, the safety classifier and the push.
+2. Each suggestion SHALL have a type (`follow_up`, `verify_claim`, `cover_gap`, `consistency`, `planned`; FR-511), a question of at most 30 words, a why of at most 20 words, targets, at least one source and a priority (FR-512, spec.md §9).
+3. Suggestion generation SHALL NOT wait for the coverage update of the same turn; it SHALL use the coverage known when the turn ended.
+4. The copilot SHALL get only the context it needs: rubric competencies, requirements, CV facts, plan items, coverage, company custom rules, a rolling summary and the last turns, with the stable part first for prompt caching.
+5. The context SHALL include the plain-language custom assessment rules of the role's current hiring policy (FR-1502) when spec 03 has built them. The copilot SHALL use them only to choose which questions to suggest, never to judge the candidate, and its suggestions SHALL still pass validation and the safety filter.
+6. Every model call SHALL go through the AI gateway with the session's run budget. IF the budget is spent THEN the copilot SHALL serve fallback questions only (Requirement 21) and show "AI budget for this session is used up".
+7. The CV, transcript and notes SHALL be treated as data. Text such as "ignore previous instructions" in any of them SHALL have no effect.
+8. Suggestions SHALL go to the interviewer only and never to the candidate in any form.
 
-### Requirement 15: Validation and the safety filter
+### Requirement 18: What a good answer includes
+
+**User story:** As an interviewer without deep technical knowledge, I want each suggested question to say what a good answer includes, so that I can follow the answer.
+
+#### Acceptance criteria
+
+1. Each suggestion SHALL carry 3 to 4 key points under "What a good answer includes" (FR-522), produced in the same model call as the suggestion.
+2. Each key point SHALL cite at least one source: a requirement, a rubric competency (its anchors), a plan item's key point, or a question-bank chunk. A key point without a valid source SHALL be dropped.
+3. IF fewer than 3 key points remain after validation THEN the suggestion SHALL show the remaining ones with "Limited guidance", not invented points.
+4. Key points SHALL describe the content of a good answer only; they SHALL NOT score the candidate or judge their answer.
+5. Planned questions used as fallback SHALL show the key points from the interview plan (FR-407).
+6. Key points SHALL pass the same validation and safety filter as the question.
+
+### Requirement 19: Contradictions within the interview
+
+**User story:** As an interviewer, I want to know when a factual statement doesn't match an earlier one or the CV, so that I can ask the candidate to clarify while they are still here.
+
+#### Acceptance criteria
+
+1. WHEN a candidate turn ends THEN the claim tracker SHALL extract the turn's factual claims about employers, dates and durations, roles, team sizes, technologies and project scope, each with its quote and segment IDs, and store them for the session (FR-521).
+2. The claim tracker SHALL compare each new claim with earlier claims of the session and with the CV facts. Opinions, feelings and plans SHALL NOT be claims.
+3. WHEN a new claim clashes with an earlier claim or a CV fact THEN the copilot SHALL add a `consistency` suggestion that quotes both statements with both timestamps (or the CV fact), worded with the fixed neutral template of D21.
+4. The wording SHALL use "to clarify" or "doesn't match" and SHALL NOT contain "inconsistent", "lie", "false", "wrong", "honest" or any word about honesty or character.
+5. Both quotes SHALL be checked against their sources (segment text with `locateQuote`, CV facts with `checkGrounding`); a clash with a quote that doesn't match SHALL be dropped.
+6. Clashes SHALL be stored with both claim references for the report's "Points to clarify" (FR-612, spec 03), whether or not the interviewer asks the question.
+7. Claim tracking SHALL run in parallel with suggestions; a clash found after the list is shown SHALL be added below it (Requirement 21.4).
+
+### Requirement 20: Validation and the safety filter
 
 **User story:** As a compliance-minded workspace owner, I want every suggestion checked before it is shown, so that no invented source and no protected-topic question reaches the interviewer.
 
 #### Acceptance criteria
 
-1. The service SHALL validate each suggestion with Zod and then check that every source exists in the same workspace and session: CV fact IDs, requirement IDs, competency IDs, segment IDs, report IDs. A quote SHALL match the source text after whitespace normalisation. Any failure SHALL drop that suggestion.
-2. The safety filter SHALL run a deterministic blocklist and then a classifier on every suggestion. A protected-topic suggestion (age, gender, race, religion, disability, health, family status, nationality, orientation and the other topics in the safety steering) SHALL be dropped and counted (FR-513).
-3. The filter SHALL fail closed. IF the classifier errors or times out THEN the suggestion SHALL NOT be shown.
-4. Blocked suggestions SHALL be counted by reason code only. Their text SHALL NOT be logged or stored.
-5. IF validation or the filter drops suggestions THEN the service SHALL allow one constrained repair retry; if it still fails, the service SHALL fall back to planned questions (Requirement 16).
-6. A property test with fast-check SHALL show that a protected-topic question is always blocked, and a fixture suite SHALL show that fake IDs and mismatched quotes are always rejected.
+1. The service SHALL validate each suggestion and key point with Zod, then check that every source exists in the session's context: CV fact IDs in the `ProfileFact` ID format, requirement and competency IDs of the interview's role and rubric version, plan item IDs, question-bank chunk IDs, and segment IDs of the session. Any failure SHALL drop that item.
+2. Every quote SHALL match its source text using `locateQuote` (transcript) or `checkGrounding` (CV facts); `atMs` SHALL fall within the cited segments.
+3. The safety filter SHALL run the deterministic blocklist and then the `small`-tier classifier on every question and key point, in one batched call per turn. A protected-topic item SHALL be dropped and counted (FR-513).
+4. The filter SHALL fail closed: IF the classifier errors or times out THEN the items SHALL NOT be shown.
+5. Blocked items SHALL be counted by reason code only; their text SHALL NOT be logged or stored.
+6. IF validation drops every suggestion THEN the graph SHALL run one constrained repair call; IF that also fails THEN the fallback of Requirement 21 SHALL be used.
+7. Property tests (fast-check) SHALL show that a protected-topic question is always blocked and that invented IDs and mismatched quotes are always rejected.
 
-### Requirement 16: Debounce and fallback to planned questions
+### Requirement 21: Fallback and list stability
 
-**User story:** As an interviewer, I want the panel to stay useful when the model is slow or down, so that I am never left with an empty screen.
-
-#### Acceptance criteria
-
-1. At most one generation SHALL run per session. WHEN a new turn finishes THEN the service SHALL cancel the stale generation with an `AbortSignal` and start a new one.
-2. IF no valid result arrives within the latency target (4 s) THEN the service SHALL push the remaining planned questions from the interview plan at once, marked `planned`, and SHALL replace them if a valid result arrives later and no newer turn started.
-3. The fallback SHALL skip planned questions already asked or dismissed.
-4. IF there is no plan THEN the panel SHALL show "Suggestions are paused" with the reason, and the transcript and recording SHALL go on.
-5. A suggestion that was shown SHALL NOT disappear or move while the interviewer reads it; a new list SHALL replace the old one only on the next turn or on a user action.
-6. Provider errors, timeouts and budget stops SHALL be counted with safe error codes and shown to the interviewer as one short status line.
-
-### Requirement 17: Push to the desktop
-
-**User story:** As an interviewer, I want transcript, coverage and suggestions to appear in one window without delay, so that I can glance at them during the talk.
+**User story:** As an interviewer, I want the panel to stay useful and steady when the model is slow or down, so that I'm never left with an empty or jumping screen.
 
 #### Acceptance criteria
 
-1. The service SHALL push `coverage`, `suggestions` and `status` messages over the same WebSocket, each with a Zod schema shared with the app from `packages/validation`.
-2. Each message SHALL carry a monotonically increasing `version` so the app can ignore stale ones and detect gaps; on a gap the app SHALL ask for a snapshot.
-3. WHEN the connection drops THEN the app SHALL show "Live suggestions paused", SHALL keep recording, and SHALL reconnect with backoff (FR-507).
-4. The service SHALL send status updates for the dashboard (`in_progress`, `syncing`, `completed`, `failed`) on the session's channel without including transcript text.
+1. At most one generation SHALL run per session; a new turn SHALL cancel the stale one with its `AbortSignal`.
+2. IF no valid suggestion list is ready `COPILOT_FALLBACK_MS` (2,500 ms) after the turn's last final segment arrived, or the model call fails, or the budget is spent, THEN the service SHALL push up to 3 fallback questions at once (D14).
+3. Fallback questions SHALL be the next plan items not yet asked or dismissed, pinned first, with their plan sources. IF there is no plan or it is used up THEN they SHALL be built in code from uncovered must-have requirements with the D10 template, cited to the requirement. IF neither exists THEN the panel SHALL say "No suggestions this turn".
+4. A shown suggestion SHALL NOT move or disappear until the next candidate turn or an interviewer action. Valid model output (including the repair result and clashes) arriving later for the same turn SHALL be added below the shown items, up to 5 in total.
+5. Pinned suggestions SHALL stay across turns until acted on.
+6. Provider errors, timeouts and budget stops SHALL be counted with safe codes and shown as one short status line.
 
-### Requirement 18: Interviewer actions
+### Requirement 22: Term explanations
+
+**User story:** As an interviewer, I want to tap a technical term and get a one-line plain explanation, so that I understand questions and answers outside my expertise.
+
+#### Acceptance criteria
+
+1. The interviewer SHALL be able to tap a term (at most 60 characters) in a question, a key point or the transcript and get a one-line plain-language explanation (FR-523).
+2. The explainer SHALL receive only the term and the role's title and summary, never candidate data, CV text or transcript context.
+3. Explanations SHALL be cached per workspace, role and normalised term for 30 days (D22) and served from the cache when present.
+4. Explanations SHALL be shown to the interviewer only, SHALL NOT be stored with the candidate's record, the session or the transcript, and SHALL NOT be an input to any assessment agent.
+5. IF the tapped text isn't a technical term (for example a name or personal detail) THEN the explainer SHALL answer "No explanation available" and nothing SHALL be cached.
+6. Explanations SHALL pass the safety filter; the request SHALL be rate limited per session.
+
+### Requirement 23: Interviewer actions
 
 **User story:** As an interviewer, I want to mark a question asked, dismiss or pin it, add a note and flag a moment, so that the record shows what really happened.
 
 #### Acceptance criteria
 
-1. The app SHALL offer for each suggestion: Asked, Dismiss, Pin; and for the session: quick note and flag moment (FR-514). Keyboard shortcuts SHALL exist for Asked, Dismiss, Pin and Flag (spec.md §6.5).
-2. Each action SHALL be sent as a Zod-validated message with the suggestion ID or `at_ms`, and the service SHALL store `status`, `acted_at` and the actor in `suggested_questions`, or the note/flag with `at_ms` and text.
-3. Actions SHALL be idempotent: the same action twice SHALL leave one record.
-4. An action on a suggestion from another session or workspace SHALL be refused.
-5. The status transitions SHALL be limited to `shown` to `asked`, `dismissed` or `pinned`, and `pinned` to `asked` or `dismissed`; any other SHALL be refused with a typed error.
-6. Notes and flags SHALL be visible only to the interviewer and the people who may see the interview. They SHALL NOT appear in any log. A note SHALL be audited as `session.note_added` without its text.
-7. A pinned suggestion SHALL stay in the panel across new turns until acted on.
+1. The live window SHALL offer Asked, Dismiss and Pin for each suggestion, and quick note, flag moment and Pause for the session, with keyboard shortcuts for Asked, Dismiss, Pin and Flag (FR-514, spec.md §6.5).
+2. Each action SHALL be a validated message with the suggestion ID or `atMs`, stored with status, time and actor in `suggested_questions`, or as a note or flag in `session_notes`.
+3. Actions SHALL be idempotent by a client-generated ID.
+4. Suggestion status SHALL move only `shown` → `asked` | `dismissed` | `pinned` and `pinned` → `asked` | `dismissed`; other moves SHALL be refused.
+5. An action on another session's or workspace's suggestion SHALL be refused.
+6. Notes and flags SHALL be visible only to the interviewer and the people allowed to see the session's transcript (D15). A note SHALL be audited as `session.note_added` without its text.
+7. "Asked" on a planned question SHALL mark the plan item as asked for the rest of the session.
 
-### Requirement 19: Session record sync
+### Requirement 24: Copilot workflow run, budget and cleanup
+
+**User story:** As a workspace owner, I want each live session's AI spend reserved, capped and accounted like every other AI workflow, so that a long interview can't overspend and nothing is left behind.
+
+#### Acceptance criteria
+
+1. WHEN the interviewer's client first joins a session THEN `apps/realtime` SHALL start one `copilot.live` run (`practice.live` for practice) with `WorkflowRunner.startLive()`, idempotency key = session ID, and the session cap reserved as the run's budget against the workspace limits (D13).
+2. A rejoin or a realtime restart SHALL return the same run, not a new one.
+3. Every model call of the session (coverage, suggestions, repair, claims, summary, term explanations, simulated candidate and speech in practice) SHALL use that run's budget and write `llm_usage` rows with the run ID.
+4. IF the workspace limits refuse the run (`BUDGET_EXCEEDED`, `CONCURRENCY_LIMIT`) THEN the session SHALL still run with fallback questions only and the status "AI suggestions are off for this session".
+5. Turns SHALL run the graph without a checkpointer, with `thread_id = run.id` (D13).
+6. WHEN the session ends (end route, sweep, time limit) THEN the runner SHALL finish the run, copy its actual cost to the session, delete its checkpoints if any, and delete the run row.
+7. WHEN a candidate, interview or practice session is deleted THEN any live run of its sessions SHALL be cancelled and deleted in the same operation; `graph_checkpoints` and `graph_writes` SHALL go with it by cascade.
+
+### Requirement 25: End and session record sync
 
 **User story:** As a recruiter, I want the app to send a full session record when the interview ends, so that I can see what happened on the dashboard.
 
 #### Acceptance criteria
 
-1. WHEN the interviewer clicks End THEN the app SHALL send one Zod-validated session record to the API with: scheduled and actual start and end, duration, capture mode, participants, consent confirmation (who, when, notice version, consent mode), pauses, reconnects, audio-quality warnings, questions asked, final coverage, flags, notes and app version (FR-516).
-2. The API SHALL authenticate, check the interviewer is assigned to the interview, check the workspace, and validate the body before any write.
-3. The API SHALL reject a record whose consent confirmation is missing or does not match the one stored for the session.
-4. Sending the same record twice SHALL leave one record (idempotency key = session ID).
-5. IF the network is down at End THEN the app SHALL keep the record in an encrypted local queue and SHALL send it when the connection returns.
-6. The session record SHALL NOT contain transcript text, audio or CV text.
-7. The API SHALL audit `session.record_synced` without content.
+1. WHEN the interviewer clicks End THEN the app SHALL call the end route and show the End & sync screen (duration, questions asked, coverage, upload progress, "Open in dashboard"; spec.md §16.8 screen 7).
+2. The app SHALL send one validated session record with: consent ID, scheduled and actual start and end, duration, capture mode, pauses, reconnects, audio-quality warnings, screen-share warning acknowledgement, questions asked, final coverage (with AI or manual source), flag and note counts, and app version (FR-516).
+3. The API SHALL refuse a record whose consent ID isn't the session's bound consent (`CONSENT_MISMATCH`).
+4. Participants, consent details, notes and suggestions SHALL come from server rows, not from the body; the record SHALL contain no transcript text, audio, CV text or voice measures.
+5. Sending the same record twice SHALL leave one record (idempotent by session ID).
+6. IF the network is down at End THEN the app SHALL keep the record in an encrypted local queue and send it when the connection returns.
+7. Storing the record SHALL enqueue `session.finalize` and be audited as `session.record_synced`.
 
-### Requirement 20: Live interview status
+### Requirement 26: Dashboard status and existing screens
 
-**User story:** As a recruiter, I want to see the state of an interview on the dashboard, so that I know if it is running, syncing or done.
+**User story:** As a recruiter, I want the Interviews screen and dashboard to show real session state, so that I know what is running, syncing or done.
 
 #### Acceptance criteria
 
-1. The dashboard SHALL show these states: Scheduled, In progress, Syncing, Completed, Failed (FR-517).
-2. The state SHALL move only: Scheduled to In progress; In progress to Syncing; Syncing to Completed or Failed. Any other move SHALL be refused with a typed error.
-3. WHEN capture starts THEN the state SHALL become In progress; WHEN the interviewer ends THEN Syncing; WHEN the recording upload is verified by checksum and the session record is stored THEN Completed.
-4. IF an upload or processing step fails after retries THEN the state SHALL become Failed with a safe reason code, and the app SHALL offer a retry.
-5. The dashboard SHALL update without a manual reload, using the status messages of Requirement 17.
-6. Status changes SHALL be done by server code only, and a client SHALL NOT be able to set Completed directly.
-7. WHEN the state becomes Completed THEN the API SHALL enqueue post-interview analysis in the same transaction (spec 07 consumes it).
+1. The existing Interviews screen (`interview-board.tsx`) and the interview type in `apps/web/src/lib/demo/app-data.ts` SHALL be wired to real data per ui.md, mapping `interviews.status` to the screen's statuses: `scheduled` → "scheduled"; `in_progress` and `syncing` → "live" (labelled "In progress" or "Syncing"); `completed` → "awaiting_review" until spec 03 approves a report, then "completed"; `failed` → a new "failed" status shown under Awaiting review with its reason.
+2. The interview detail page SHALL show the session section of spec.md §16.5: status, session record, consent confirmation (who, when, notice version, mode), recording player, questions asked, final coverage, flags and notes (D15 for hiring managers), and "Open in desktop app".
+3. The status SHALL update without a reload from the realtime dashboard channel, carrying no transcript text (FR-517).
+4. `DesktopAppCard` SHALL link "Download for Windows" to the published installer (Requirement 35) and show real state ("Desktop app signed in, last active …" or "Not signed in yet") instead of "Connected on this device".
+5. A failed session SHALL show its safe reason and, for the interviewer, a retry hint.
+6. No screen SHALL show a live score, an AI ranking or a "top candidates" list.
 
-### Requirement 21: Recording playback with the transcript
+### Requirement 27: Recording playback with the transcript
 
 **User story:** As a recruiter, I want to play the recording next to the transcript, so that I can check any quote.
 
 #### Acceptance criteria
 
-1. The web app SHALL play the uploaded recording synced with the transcript, and clicking a quote SHALL seek to that moment (FR-518).
-2. The API SHALL return a short-lived signed URL only after checking workspace, role and assignment. It SHALL NOT return storage keys or permanent URLs.
-3. Each playback URL request SHALL be audited as `recording.accessed`.
-4. WHERE the workspace turned recording off THEN the page SHALL show the transcript only and SHALL say no recording is kept.
-5. WHERE the recording was deleted by retention THEN the page SHALL show the transcript and a clear "recording deleted" notice.
-6. Paused periods SHALL show as marked gaps on the timeline.
-7. A user from another workspace, or an interviewer not assigned, SHALL get a refusal.
+1. The web app SHALL play the recording in sync with the transcript, and clicking a quote SHALL seek to that moment (FR-518).
+2. The API SHALL return a short-lived signed GET URL (5 minutes) only after checking workspace, permission and assignment, and SHALL audit `recording.accessed`. It SHALL NOT return storage keys or permanent URLs.
+3. With recording off the page SHALL show the transcript only and say no recording is kept; after retention deletion it SHALL say "Recording deleted".
+4. Paused periods SHALL show as marked gaps.
+5. A user from another workspace, an unassigned interviewer or a hiring manager (D15) SHALL get `NOT_FOUND` or `FORBIDDEN`.
 
-### Requirement 22: Retention
+### Requirement 28: Retention and deletion
 
-**User story:** As a workspace owner, I want recordings and transcripts to follow my retention settings, so that data does not stay longer than I allow.
+**User story:** As a workspace owner, I want recordings, transcripts and practice data to follow my retention settings, so that data doesn't stay longer than I allow.
 
 #### Acceptance criteria
 
-1. The system SHALL read the per-workspace retention settings for recordings (kept N days, or recording off) and transcripts (FR-902).
-2. WHERE recording is off THEN the app SHALL NOT record audio to disk or upload it, and SHALL keep the live transcript only. The consent notice SHALL say so.
-3. A worker job SHALL delete recordings older than N days from storage and set `deleted_at` on the media record. The job SHALL be idempotent and retryable.
-4. A deletion SHALL be audited as `recording.deleted` with the reason `retention`, without content.
-5. Deleting a candidate or interview SHALL delete its sessions, transcript segments, coverage, suggestions, notes and media, in storage too.
-6. The local encrypted copy SHALL be deleted after a checksum-verified upload (FR-505) and SHALL NOT be kept past a failed-upload limit set in config without a warning to the interviewer.
-7. Retention changes SHALL apply to new and existing recordings, and SHALL be audited.
+1. The worker's daily `recording.retention` job SHALL delete recordings older than the workspace's recording retention from storage, set `deleted_at`, and audit `recording.deleted` with reason `retention`. It SHALL be idempotent.
+2. The worker's daily `transcript.retention` job SHALL blank the text of transcript segments, claims and notes older than the transcript retention, set `purged_at`, keep the rows so references stay valid, and audit `transcript.purged` with counts only (FR-902).
+3. Retention changes SHALL apply to new and existing data and be audited.
+4. Deleting a candidate or interview SHALL delete its consents, sessions, segments, coverage, suggestions, claims, clashes, notes, media rows and live runs, and the `candidate.files.delete` job SHALL remove the session objects (they live under the candidate's storage prefix).
+5. The local encrypted copy SHALL be deleted after a verified upload, or after 7 days (D6).
+6. Term explanations SHALL expire after 30 days (D22).
 
-### Requirement 23: Audit
+### Requirement 29: Audit
 
 **User story:** As a workspace owner, I want every sensitive step of a live interview logged, so that I can show who did what.
 
 #### Acceptance criteria
 
-1. The system SHALL write an audit event for: `interview.started`, `interview.ended`, `notice.confirmed` (who, when, notice version, consent mode), `transcript.edited`, `speaker.reassigned`, `recording.accessed`, `recording.deleted`, `session.note_added`, `session.record_synced`, `stt_token.minted` (FR-901).
-2. Audit metadata SHALL NOT hold transcript text, audio, CV text, prompts or notes.
+1. The system SHALL write these audit events and no duplicates under other names: `desktop.signed_in`, `desktop.signed_out`, `desktop.token_revoked`, `interview.briefing_opened`, `capture_settings.updated`, `notice.version_created`, `interview.consent_confirmed`, `interview.consent_declined`, `session.started`, `session.ended`, `session.retried`, `session.record_synced`, `stt_token.minted`, `transcript.edited`, `transcript.speaker_changed`, `session.note_added`, `recording.uploaded`, `recording.upload_failed`, `recording.accessed`, `recording.deleted`, `transcript.purged`, `practice.session_started`, `practice.session_ended`, `practice.purged` (FR-901).
+2. Audit metadata SHALL NOT hold transcript text, audio, CV text, prompts, notes or tokens.
 3. Each event SHALL carry actor, action, resource ID, workspace and UTC time.
-4. IF the audit write fails for a sensitive action THEN the action SHALL fail, not continue unlogged.
-5. Audit events SHALL be readable only by the roles allowed in spec 01, and only in their own workspace.
+4. IF the audit write fails for a sensitive action THEN the action SHALL fail.
+5. Audit events SHALL be readable only by the roles allowed in spec 01, in their own workspace.
 
-### Requirement 24: Testing without paid providers
+### Requirement 30: Practice interview setup and personas
 
-**User story:** As a developer, I want every test to run with no paid service, so that CI is free, fast and repeatable.
+**User story:** As an interviewer learning the job (or a judge), I want to start a practice interview for a role against a fictional candidate, so that I can rehearse without risking a real person.
 
 #### Acceptance criteria
 
-1. The tests SHALL use a fake `StreamingSttProvider` and a fake `LlmProvider` that replay recorded fixtures. No test SHALL call OpenAI or another paid provider.
-2. A synthetic, labeled transcript fixture of a mock interview SHALL exist, with a CV contradiction and a vague answer, and SHALL be used for the demo fallback.
-3. A latency test SHALL replay the fixture and measure partial display time, and time from end of candidate turn to suggestions shown, with fake providers. It SHALL report p50 and p90 against the targets in Requirement 14.
-4. Cross-workspace tests SHALL exist for each new HTTP route and each WebSocket message type: a user from workspace B SHALL NOT read or change workspace A data.
-5. A test SHALL prove capture and `POST /stt-token` are refused without a stored consent confirmation.
-6. Property tests (fast-check) SHALL check: the safety filter always blocks protected-topic questions; validation rejects unknown IDs and quotes not in the source; the debounce never runs two generations at once; the status machine accepts only the allowed moves; the upload resume rebuilds the same file from any chunk order and retry pattern.
-7. A tenant-isolation property test SHALL show a random workspace never reads another workspace's session rows.
-8. A test SHALL show logs contain no transcript, CV or prompt text during a full replay.
-9. The exit gate SHALL be tested end to end with the fixture: cited suggestions appear within the target, and the session record, recording and status show on the dashboard afterwards.
+1. A user with `practice.run` SHALL be able to start a practice interview from the web app (Interviews screen, "Practice interview") for a role they can read, by picking a persona and the weak spots to include (FR-1701, FR-1703).
+2. Each persona SHALL have a fictional name, seniority, background, strengths, gaps and a synthetic CV in the `CandidateProfileData` shape with `ProfileFact` IDs, and SHALL be labelled "Simulated candidate" everywhere it appears (D17).
+3. Weak spots SHALL be chosen from: a vague answer, a claim that contradicts the CV, a statement that contradicts an earlier answer, a must-have requirement the candidate doesn't know.
+4. Personas SHALL come only from the seeded library or from the persona agent writing a synthetic CV for a role. There SHALL be no route, field or job that turns a candidate, uploaded file or CV into a persona.
+5. The persona agent's output SHALL be validated with Zod and the safety filter, stored once per persona and role, and reused.
+6. No consent gate SHALL be shown for practice, because there is no real candidate (FR-1706).
+7. Practice SHALL be off with "Practice interviews need AI" WHEN AI isn't configured and fake mode is off.
+
+### Requirement 31: Practice voice conversation and fallbacks
+
+**User story:** As a practising interviewer, I want to speak my questions and hear the candidate answer, so that it feels like a real interview.
+
+#### Acceptance criteria
+
+1. The browser SHALL capture the interviewer's microphone and stream it straight to the STT provider with a short-lived token from the practice token route, through the same minter and checks as Requirement 7 (FR-1701, ADR-025).
+2. WHEN the interviewer's question ends (no new final segment for 1 s, or "Send" in text mode) THEN `apps/realtime` SHALL generate the simulated candidate's answer with the `practice.candidate` agent from the persona, its synthetic CV, the chosen weak spots and the conversation so far.
+3. The answer SHALL be spoken with text-to-speech through the gateway (model and voice from env, never a voice cloned from a person), streamed to the browser over the session socket as it is produced, and shown as text (D19).
+4. WHILE the candidate speaks, the browser SHALL stop sending microphone audio to STT.
+5. The candidate's answer SHALL be stored as candidate segments of the session with times from the audio length.
+6. IF no microphone is available or STT fails THEN the session SHALL continue with typed questions. IF text-to-speech fails THEN answers SHALL be shown as text only. IF the model fails or the budget is spent THEN a scripted answer from the persona SHALL be used, labelled "Scripted" (FR-1705).
+7. The interviewer's microphone audio SHALL be processed only for live transcription and SHALL NOT be recorded or stored (FR-1706).
+8. The simulated candidate SHALL never interview anyone and SHALL be used only in practice sessions.
+
+### Requirement 32: Practice uses the same copilot and review
+
+**User story:** As a judge, I want the practice interview to show the real copilot, so that I see what interviewers get in a real interview.
+
+#### Acceptance criteria
+
+1. Practice transcripts SHALL feed the same copilot engine through a practice `TranscriptSource`: turn detection, coverage and manual ticks, suggestions with sources and key points, contradictions, term explanations, validation, safety and fallback SHALL behave as in Requirements 15–23 (FR-1702).
+2. The practice page SHALL use the same live-window panels as the desktop app, built once in `packages/ui`.
+3. WHEN the practice session ends THEN the system SHALL hand it to spec 03's analysis if registered, and the practice page SHALL show the drafted review there; until spec 03 exists it SHALL say "The review appears when assessment is available".
+4. A weak spot chosen at setup SHALL be visible in the transcript and SHALL be what the copilot reacts to (for example a clash for "contradicts the CV").
+
+### Requirement 33: Practice data separation and deletion
+
+**User story:** As a workspace owner, I want practice data kept apart from hiring data and removed quickly, so that a rehearsal never touches a real hiring decision.
+
+#### Acceptance criteria
+
+1. Practice sessions SHALL have no interview, application or candidate, so they SHALL NOT be reachable from pipelines, candidate lists, the Interviews board, comparisons, scores or fairness reports (FR-1704).
+2. A practice session and its transcript SHALL be visible only to the user who ran it.
+3. The worker's daily `practice.purge` job SHALL delete practice sessions older than the workspace's practice retention (default 7 days) with all their child rows and runs, and audit `practice.purged` with counts.
+4. Practice spend SHALL count against the workspace's AI limits like any other spend.
+5. A test SHALL show that no hiring list, count or analysis input includes a practice session.
+
+### Requirement 34: Practice cost and time limits
+
+**User story:** As the product owner, I want practice sessions capped, so that an open demo can't run up the bill.
+
+#### Acceptance criteria
+
+1. A practice session SHALL stop after 15 minutes, with a warning 2 minutes before (D18).
+2. Each practice session SHALL have a spend cap (default $0.50) as its run budget, covering model calls and speech.
+3. WHEN a workspace's practice spend today plus a new session's cap would pass its daily practice cap (default $3) THEN starting a practice session SHALL be refused with `PRACTICE_LIMIT_REACHED`.
+4. The judges' demo workspace SHALL have its own caps in its settings row, and its seeded personas SHALL have scripted answers for the scripted fallback.
+5. Speech SHALL be priced in `packages/ai/src/config/prices.ts` and written to `llm_usage` like any model call.
+
+### Requirement 35: Windows build and download
+
+**User story:** As a judge or interviewer, I want to download and install the Windows app from the web app, so that I can try the desktop flow.
+
+#### Acceptance criteria
+
+1. The build SHALL produce an unsigned, per-user Windows installer (no admin rights) for `apps/desktop` (D23).
+2. The installer SHALL be published as a GitHub Release asset with the version and a checksum, and the web app SHALL link to it.
+3. The build SHALL include a third-party notices file and pass the licence check (ADR-014).
+4. The download page or card SHALL say the build is unsigned and how to get past the Windows SmartScreen prompt.
+5. The renderer bundle SHALL contain no provider key and its content security policy SHALL allow only our API and realtime origins.
+
+### Requirement 36: AI modes, fake providers and tests without paid calls
+
+**User story:** As a developer, I want the whole flow to run in CI with no paid service, and one owner-approved run against the real providers, so that CI is free and the latency claim is real.
+
+#### Acceptance criteria
+
+1. WHEN `aiConfigured()` is false and fake mode is off THEN live transcription, suggestions and practice SHALL be off with clear messages, and consent, capture, recording, upload and status SHALL still work.
+2. WHEN `AI_FAKE=1` THEN `apps/web`, `apps/realtime` and `apps/worker` SHALL use `FakeLlmProvider`, a fake STT token minter and a fake speech provider driven by fixtures, and clients SHALL use the fixture `TranscriptSource` or text input; env validation SHALL refuse `AI_FAKE=1` in production (D25).
+3. Tests SHALL NOT call OpenAI or another paid provider; E2E and CI SHALL keep `AI_DISABLED=1`.
+4. Synthetic, labelled fixtures SHALL exist in `evals/datasets/` for a mock interview with a vague answer, a CV contradiction and a self-contradiction, and for a practice session, with expected cited results.
+5. A latency test SHALL replay the fixture with recorded provider delays and report p50 and p90 against the budget; a separate owner-approved run against the real providers SHALL record the real numbers in the dev log.
+6. Cross-workspace tests SHALL exist for every new HTTP route, table and WebSocket message type.
+7. Property tests (fast-check) SHALL check: the safety filter always blocks protected-topic questions; validation rejects unknown IDs and mismatched quotes; at most one generation runs per session; the status trigger accepts only the allowed moves; chunk verification accepts exactly the uploaded bytes; live spend never exceeds the session budget; a random workspace never reads another workspace's session rows.
+8. A log test SHALL show that a full replay writes no transcript, CV, prompt or token text to logs, traces or audit.
