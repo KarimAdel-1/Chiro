@@ -198,8 +198,10 @@ const FAKE_PERSONA = {
 };
 
 /** The fake provider for `AI_FAKE=1`. */
-export function createFakeLiveProvider(): FakeLlmProvider {
-  return new FakeLlmProvider()
+export function createFakeLiveProvider(
+  opts: ConstructorParameters<typeof FakeLlmProvider>[0] = {},
+): FakeLlmProvider {
+  return new FakeLlmProvider(opts)
     .on(
       (r) => r.output?.name === "safety_verdicts",
       (r) => {

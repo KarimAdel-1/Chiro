@@ -606,3 +606,13 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - `desktop.token_revoked` was never written: nothing revoked desktop sessions except the app's own sign-out. The desktop card now offers "Sign out the desktop app", which revokes them and writes the event.
   - The cross-workspace message test found that a coverage override could be stored for another workspace's requirement ID (nothing in that workspace changed, but the ID was kept). The live session now accepts only its own requirements and competencies.
 - **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); web integration 409 pass; realtime integration 17 pass; realtime unit 16 pass.
+
+### 2026-11-18 · Spec 06 task 31 (part): fake-mode E2E, the judges' path as a test, latency with recorded delays
+
+- **What came out:** a fake-AI end-to-end setup next to the existing AI-off one (locally `pnpm dev:e2e:fake`, in CI a separate job that also starts the realtime service); the practice interview — the path judges take — is now a Playwright test; and a latency test replays the delays measured in the capture spike: the first checked suggestion arrives 3.1 s (p50) and 3.3 s (p90) after the candidate stops speaking, inside the 4 s budget, and a model too slow for the budget is covered by the fallback on time.
+- **What went wrong and how it was fixed:**
+  - Turning fake AI on for the whole E2E run would have changed screens the spec 05 tests check with AI off, so fake-mode tests are tagged and run separately.
+  - The first practice runs timed out on this machine: the warm-up didn't compile the practice pages, and the first page load took over a minute. The warm-up compiles them now.
+  - The test first expected coverage after small talk and a team question, but the fake only marks a requirement when the answer names it; it now asks about recent work first, and the answer cites the CV's PostgreSQL line.
+  - In the latency test, later sessions fell back to plan questions at once: earlier sessions' live runs were still open and the workspace's concurrent-run limit refused new ones, which is the intended behaviour. Each measurement now uses its own workspace.
+- **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); AI integration 42 pass (3 skipped); realtime integration 19 pass; `pnpm test:e2e:fake` 1 pass.

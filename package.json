@@ -22,9 +22,11 @@
     "storage:init": "pnpm --filter @ii/storage storage:init",
     "storage:local": "node infra/seaweedfs/run-local.mjs",
     "test:e2e": "pnpm --filter @ii/tests test:e2e",
+    "test:e2e:fake": "pnpm --filter @ii/tests test:e2e:fake",
     "licenses:check": "node infra/ci/check-licenses.mjs",
     "db:bootstrap": "pnpm --filter @ii/database db:bootstrap",
     "dev:e2e": "node infra/dev/dev-e2e.mjs",
+    "dev:e2e:fake": "node infra/dev/dev-e2e.mjs --fake",
     "test:hooks": "node --test infra/hooks/secret-scan.test.mjs",
     "eval": "pnpm --filter @ii/evals eval"
   },

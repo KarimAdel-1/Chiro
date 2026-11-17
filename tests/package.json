@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "visual": "node e2e/visual-capture.mjs",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --grep-invert @fake",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint e2e playwright.config.ts"
+    "lint": "eslint e2e playwright.config.ts",
+    "test:e2e:fake": "playwright test --grep @fake"
   },
   "devDependencies": {
     "@ii/shared": "workspace:*",

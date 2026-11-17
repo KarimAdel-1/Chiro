@@ -44,7 +44,10 @@ export class FakeLlmProvider implements LlmProvider {
   private matchers: Matched[] = [];
   private seq = 0;
 
-  constructor(private readonly opts: { latencyMs?: number } = {}) {}
+  /** `latencyMs` may depend on the request, to replay recorded provider delays (spec 06 task 31.4). */
+  constructor(
+    private readonly opts: { latencyMs?: number | ((req: ProviderRequest) => number) } = {},
+  ) {}
 
   /** Append steps answered in order. */
   script(...steps: FakeStep[]): this {
@@ -70,11 +73,17 @@ export class FakeLlmProvider implements LlmProvider {
     return step;
   }
 
-  private async wait(signal: AbortSignal) {
+  private async wait(signal: AbortSignal, req?: ProviderRequest) {
     if (signal.aborted) throw new ProviderError("aborted");
-    if (!this.opts.latencyMs) return;
+    const ms =
+      typeof this.opts.latencyMs === "function"
+        ? req
+          ? this.opts.latencyMs(req)
+          : 0
+        : this.opts.latencyMs;
+    if (!ms) return;
     await new Promise<void>((resolve, reject) => {
-      const t = setTimeout(resolve, this.opts.latencyMs);
+      const t = setTimeout(resolve, ms);
       signal.addEventListener(
         "abort",
         () => {
@@ -93,7 +102,7 @@ export class FakeLlmProvider implements LlmProvider {
         output: req.output ? { name: req.output.name, schema: undefined } : undefined,
       }) as ProviderRequest,
     );
-    await this.wait(signal);
+    await this.wait(signal, req);
     const step = this.next(req);
     const usage = (u?: Partial<Usage>): Usage => ({ ...DEFAULT_USAGE, ...u });
     switch (step.kind) {

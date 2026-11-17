@@ -4,12 +4,21 @@
 //  - NEXT_DEV_FS_CACHE=0: no persistent Turbopack dev cache (see apps/web/next.config.ts). On a
 //    slow or memory-starved machine its background writes stall requests mid-test.
 //  - AI_DISABLED=1: AI is off even if .env has an OpenAI key. Tests never call paid providers.
+// `--fake` (`pnpm dev:e2e:fake`, spec 06 task 31.1): also starts the realtime service, and sets
+// AI_FAKE=1 on all three, so the practice and live specs (tagged @fake) run on fake providers.
 // Cross-platform (Windows shells can't do `VAR=value cmd`).
 import { spawn } from "node:child_process";
 
-const env = { ...process.env, NEXT_DEV_FS_CACHE: "0", AI_DISABLED: "1" };
-const children = ["@ii/web", "@ii/worker"].map((pkg) =>
-  spawn("pnpm", ["--filter", pkg, "dev"], {
+const fake = process.argv.includes("--fake");
+const env = {
+  ...process.env,
+  NEXT_DEV_FS_CACHE: "0",
+  AI_DISABLED: "1",
+  ...(fake ? { AI_FAKE: "1" } : {}),
+};
+const packages = fake ? ["@ii/web", "@ii/worker", "@ii/realtime"] : ["@ii/web", "@ii/worker"];
+const children = packages.map((pkg) =>
+  spawn("pnpm", ["--filter", pkg, pkg === "@ii/realtime" ? "start" : "dev"], {
     stdio: "inherit",
     shell: process.platform === "win32",
     env,

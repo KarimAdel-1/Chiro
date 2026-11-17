@@ -5,21 +5,16 @@ import {
   FakeSpeechProvider,
   PROMPTS_DIR,
   startTracing,
-  type ModelConfig,
   type TracingHandle,
 } from "@ii/ai";
 import {
   createDatabase,
-  getCaptureSettings,
-  insertConsent,
-  insertInterview,
   insertPersona,
   insertSegment,
   insertSuggestions,
   listCoverageOverrides,
   listSuggestions,
   schema,
-  startInterviewSession,
   startPracticeSession,
   withWorkspace,
   listSegments,
@@ -29,10 +24,9 @@ import { makeInterviewWorkspace, type InterviewWs } from "@ii/database/testing/i
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
 import pino from "pino";
-import WebSocket from "ws";
 import { createLogger } from "../src/logger";
 import { startRealtime, type RunningRealtime } from "../src/server";
-import type { SessionVerifier } from "../src/session-verifier";
+import { Client, MODELS, startSession, verifier } from "./helpers";
 
 /** Spec 06 tasks 6.6, 7.5, 8.5, 10.3, 11.3, 14.5: the live socket on the real database, fake AI. */
 
@@ -40,64 +34,7 @@ const urls = inject("db");
 const database = createDatabase(urls.appUrl, { max: 8 });
 const db = database.db;
 
-// Stands in for the web app: the cookie "user=<id>" is that signed-in user.
-const verifier: SessionVerifier = {
-  verify: async ({ cookie }) => {
-    const m = /^user=([0-9a-f-]{36})$/.exec(cookie ?? "");
-    return m ? { userId: m[1]! } : null;
-  },
-};
-
-const MODELS: ModelConfig = {
-  fast: { model: "gpt-6-luna", fallback: null },
-  balanced: { model: "gpt-6-luna", fallback: null },
-  advanced: { model: "gpt-6-luna", fallback: null },
-  small: { model: "gpt-5-nano", fallback: null },
-  embedding: { model: "text-embedding-3-small", fallback: null },
-};
 const provider = createFakeLiveProvider();
-
-type Msg = Record<string, unknown> & { type: string };
-
-class Client {
-  readonly ws: WebSocket;
-  readonly messages: Msg[] = [];
-  private waiters: { pred: (m: Msg) => boolean; resolve: (m: Msg) => void }[] = [];
-  closeCode: Promise<number>;
-
-  constructor(port: number, userId: string) {
-    this.ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { cookie: `user=${userId}` } });
-    this.ws.on("message", (d) => {
-      const m = JSON.parse(d.toString()) as Msg;
-      this.messages.push(m);
-      this.waiters = this.waiters.filter((w) => (w.pred(m) ? (w.resolve(m), false) : true));
-    });
-    this.closeCode = new Promise((r) => this.ws.once("close", (c) => r(c)));
-  }
-  open() {
-    return new Promise<void>((r) =>
-      this.ws.readyState === 1 ? r() : this.ws.once("open", () => r()),
-    );
-  }
-  send(m: unknown) {
-    this.ws.send(JSON.stringify(m));
-  }
-  next(pred: (m: Msg) => boolean, timeoutMs = 10_000): Promise<Msg> {
-    const found = this.messages.find(pred);
-    if (found) return Promise.resolve(found);
-    return new Promise((resolve, reject) => {
-      const t = setTimeout(
-        () =>
-          reject(new Error(`timed out waiting; got ${this.messages.map((m) => m.type).join(",")}`)),
-        timeoutMs,
-      );
-      this.waiters.push({ pred, resolve: (m) => (clearTimeout(t), resolve(m)) });
-    });
-  }
-  of(type: string) {
-    return this.messages.filter((m) => m.type === type);
-  }
-}
 
 let server: RunningRealtime;
 // Task 29.4: everything the service logs (debug and up) and every span it exports.
@@ -108,39 +45,6 @@ let A: InterviewWs;
 let B: InterviewWs;
 let aSession: InterviewSession;
 let practice: InterviewSession;
-
-async function startSession(ws: InterviewWs): Promise<InterviewSession> {
-  return withWorkspace(db, { workspaceId: ws.workspaceId, userId: ws.interviewerId }, async (s) => {
-    const interview = await insertInterview(s, {
-      applicationId: ws.applicationId,
-      rubricVersionId: ws.versionId,
-      roundType: "technical",
-      scheduledAt: new Date(Date.now() + Math.random() * 1e9),
-      plannedDurationMin: 60,
-      createdBy: ws.ownerId,
-      interviewerIds: [ws.interviewerId],
-    });
-    const { notice } = await getCaptureSettings(s);
-    const consent = await insertConsent(s, {
-      interviewId: interview.id,
-      noticeVersionId: notice.id,
-      consentMode: notice.consentMode,
-      outcome: "confirmed",
-      candidateAgreement: notice.consentMode === "explicit_agreement" ? "agreed" : "not_asked",
-      recordedBy: ws.interviewerId,
-    });
-    const r = await startInterviewSession(s, {
-      interviewId: interview.id,
-      consentId: consent.id,
-      userId: ws.interviewerId,
-      captureMode: "video_call",
-      appVersion: "0.1.0",
-      device: { os: "win32", arch: "x64" },
-    });
-    if ("error" in r) throw new Error(r.error);
-    return r.session;
-  });
-}
 
 beforeAll(async () => {
   tracing = startTracing({ serviceName: "realtime-test", env: {}, exporter: spans });
@@ -176,7 +80,7 @@ beforeAll(async () => {
   });
   A = await makeInterviewWorkspace(db, `rta${Date.now()}`);
   B = await makeInterviewWorkspace(db, `rtb${Date.now()}`);
-  aSession = await startSession(A);
+  aSession = await startSession(db, A);
   practice = await withWorkspace(
     db,
     { workspaceId: A.workspaceId, userId: A.ownerId },
@@ -340,7 +244,7 @@ describe("dashboard sockets (Req 26.3)", () => {
     await dash.open();
     dash.send({ type: "dashboard.subscribe", workspaceId: A.workspaceId });
     await new Promise((r) => setTimeout(r, 200));
-    await startSession(A);
+    await startSession(db, A);
     // The feed polls every 3 s.
     const status = await dash.next((m) => m.type === "session.status", 8_000);
     expect(Object.keys(status).sort()).toEqual(
@@ -399,7 +303,7 @@ describe("practice voice loop (Req 31, D31)", () => {
 describe("messages naming another workspace's rows (Req 29.2)", () => {
   it("change nothing in workspace B, and B's status feed is refused", async () => {
     // Workspace B: a session with a segment and a suggestion.
-    const bSession = await startSession(B);
+    const bSession = await startSession(db, B);
     const bCtx = { workspaceId: B.workspaceId, userId: B.interviewerId };
     const { segment } = await withWorkspace(db, bCtx, (s) =>
       insertSegment(s, bSession.id, {

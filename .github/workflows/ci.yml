@@ -169,3 +169,96 @@ jobs:
             web.log
             worker.log
           retention-days: 7
+
+  e2e-fake:
+    name: Playwright E2E, fake AI (practice and live specs, @fake)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres # CI-only throwaway container
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 3s --health-retries 20
+    env:
+      APP_URL: http://localhost:3000
+      BETTER_AUTH_URL: http://localhost:3000
+      DATABASE_SUPERUSER_URL: postgres://postgres:postgres@localhost:5432/postgres
+      DATABASE_MIGRATION_URL: postgres://app_migrator:app_migrator@localhost:5432/interview_intelligence
+      DATABASE_URL: postgres://app_user:app_user@localhost:5432/interview_intelligence
+      # The roles and candidates journey uploads a CV; the worker extracts its text.
+      # Local-dev credentials from infra/seaweedfs/s3.json (a throwaway CI container).
+      OBJECT_STORAGE_ENDPOINT: http://localhost:8333
+      OBJECT_STORAGE_REGION: us-east-1
+      OBJECT_STORAGE_BUCKET: interview-intelligence
+      OBJECT_STORAGE_ACCESS_KEY_ID: local-dev-access-key
+      OBJECT_STORAGE_SECRET_ACCESS_KEY: local-dev-secret-key-change-me
+      # No key is set in CI anyway; this keeps AI off even if one ever is (no paid calls in tests).
+      AI_DISABLED: "1"
+      # Spec 06 task 31.1: fake providers on web, worker and realtime (refused in production).
+      AI_FAKE: "1"
+      # Verification emails land in the dev outbox (/dev/outbox); production refuses this.
+      EMAIL_PROVIDER: outbox
+      LOG_LEVEL: warn
+      # No persistent Turbopack dev cache: a fresh runner never reuses it, and its background
+      # writes only compete with the test run (same as `pnpm dev:e2e` locally).
+      NEXT_DEV_FS_CACHE: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generate a per-run auth secret (never committed)
+        run: echo "BETTER_AUTH_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
+      - name: Create database, roles and schema
+        run: pnpm db:bootstrap
+      - name: Start SeaweedFS (S3 API) and create the bucket
+        run: |
+          docker run -d --name seaweedfs -p 8333:8333 \
+            -v "$PWD/infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro" \
+            chrislusf/seaweedfs:4.53 server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+          ok=0; for i in $(seq 1 60); do curl -fsS http://localhost:8333/status >/dev/null 2>&1 && ok=1 && break; sleep 2; done
+          [ "$ok" = 1 ] || { docker logs seaweedfs; exit 1; }
+          pnpm storage:init
+      - name: Seed the synthetic demo workspace (the interview prep journey opens its seeded plan)
+        # With AI off a new workspace can't get a parsed CV, so the CV citations, claims and gaps
+        # the spec 05 exit gate checks come from the seeded plan (spec 05 Req 14.6).
+        run: pnpm db:seed
+      - name: Start the worker (CV text extraction)
+        run: |
+          pnpm --filter @ii/worker start > worker.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:4100/health >/dev/null 2>&1 && exit 0; sleep 2; done
+          cat worker.log; exit 1
+      - name: Start the realtime service (fake AI)
+        run: |
+          pnpm --filter @ii/realtime start > realtime.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:4200/health >/dev/null 2>&1 && exit 0; sleep 2; done
+          cat realtime.log; exit 1
+      - name: Install Playwright Chromium
+        run: pnpm --filter @ii/tests exec playwright install --with-deps chromium
+      - name: Start the web app
+        run: |
+          pnpm --filter @ii/web dev > web.log 2>&1 &
+          for i in $(seq 1 90); do curl -fsS http://localhost:3000/api/health >/dev/null 2>&1 && exit 0; sleep 2; done
+          cat web.log; exit 1
+      - run: pnpm test:e2e:fake
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-fake
+          path: |
+            tests/playwright-report
+            tests/test-results
+            web.log
+            worker.log
+            realtime.log
+          retention-days: 7

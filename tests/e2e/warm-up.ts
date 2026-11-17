@@ -141,6 +141,21 @@ export default async function warmUp(): Promise<void> {
   await call(`${api}/interviews`, { cookie });
   await call(`${iv}/plan`, { cookie });
 
+  // Practice interview (spec 06, the @fake spec): the setup and session pages and their API.
+  for (const p of [`${ws}/interviews/practice`, `${ws}/interviews/practice/${none}`]) {
+    await call(p, { cookie });
+  }
+  for (const p of [
+    `${api}/practice/personas`,
+    `${api}/practice-sessions`,
+    `${api}/practice-sessions/${none}/end`,
+    `${api}/practice-sessions/${none}/stt-token`,
+  ]) {
+    await call(p, { method: "POST", cookie, body: "{}" });
+  }
+  await call(`${api}/practice/personas?roleId=${none}`, { cookie });
+  await call(`${api}/practice-sessions/${none}`, { cookie });
+
   for (const p of [
     `${api}/roles/${roleId ?? none}/requirements`,
     `${api}/roles/${roleId ?? none}/rubric/versions`,
