@@ -13,6 +13,7 @@ import { SafetyFilter } from "../safety/classifier";
 import { cvParseWorkflow, cvParserAgent } from "./cv-parse";
 import { COPILOT_AGENTS, LIVE_CLASSIFIER_AGENT_ID } from "./copilot-agents";
 import { CopilotEngine, copilotLiveWorkflow, practiceLiveWorkflow } from "./copilot-live";
+import { practicePersonaWorkflow } from "./practice-persona";
 import {
   cvAnalysisWorkflow,
   interviewPrepWorkflow,
@@ -95,6 +96,7 @@ export function createAiRuntime(opts: {
       // Spec 06: live runs in apps/realtime (D13); never executed as worker jobs.
       copilotLiveWorkflow(copilot),
       practiceLiveWorkflow(copilot),
+      practicePersonaWorkflow({ executor, safety }),
     ],
     enqueue: opts.enqueue,
     defaultLimits: opts.defaultLimits ?? DEFAULT_AI_LIMITS,

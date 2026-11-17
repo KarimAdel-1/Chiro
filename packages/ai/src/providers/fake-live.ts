@@ -166,6 +166,37 @@ function candidateAnswer(t: string): string {
     : "Sure. In my last role I worked on our order and payment services, mostly the queues and the database side.";
 }
 
+const FAKE_PERSONA = {
+  name: "Robin Avery",
+  seniority: "Mid-level",
+  background:
+    "Four years building web services for a fictional retail company. Solid on APIs; newer to incident ownership.",
+  strengths: ["API design", "Testing"],
+  gaps: ["Production incidents"],
+  cv: {
+    headline: "Software Engineer",
+    summary: "Builds and maintains web services and their tests.",
+    skills: ["TypeScript", "PostgreSQL", "Docker", "REST"],
+    experience: [
+      {
+        company: "Litware Retail (fictional)",
+        title: "Software Engineer",
+        start: "2022-02",
+        end: "present",
+        points: [
+          "Built the returns API used by the mobile app.",
+          "Worked in a team of 4 engineers on the order platform.",
+        ],
+      },
+    ],
+  },
+  scriptedAnswers: [
+    "Sure. I build web services for a retail company, mostly APIs and their tests.",
+    "I built our returns API; the tricky part was keeping it consistent with the order system.",
+    "Honestly, I haven't led an incident yet, but I've been on the rota.",
+  ],
+};
+
 /** The fake provider for `AI_FAKE=1`. */
 export function createFakeLiveProvider(): FakeLlmProvider {
   return new FakeLlmProvider()
@@ -215,6 +246,10 @@ export function createFakeLiveProvider(): FakeLlmProvider {
           },
         };
       },
+    )
+    .on(
+      (r) => r.instructions.startsWith("Create a fictional job candidate"),
+      () => ({ kind: "json", value: FAKE_PERSONA }),
     )
     .on(
       (r) => r.instructions.startsWith("You play a fictional job candidate"),

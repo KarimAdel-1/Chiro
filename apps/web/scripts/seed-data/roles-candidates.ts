@@ -453,7 +453,7 @@ export const SEED_CANDIDATES: SeedCandidate[] = [
         title: "UX Designer",
         start: "2023-06",
         end: "present",
-        points: ["Designed the loyalty app (4.8★, 300k installs)."],
+        points: ["Designed the loyalty app (rated 4.8 stars, 300k installs)."],
       },
     ],
   },

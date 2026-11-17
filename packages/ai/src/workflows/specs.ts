@@ -44,6 +44,16 @@ export const WORKFLOW_SPECS = {
     budgetUsd: 0.1,
     maxConcurrency: 2,
   },
+  /** Spec 06 Req 30.5 (D17): a fictional persona with a synthetic CV for one role. */
+  "practice.persona": {
+    type: "practice.persona",
+    input: z.strictObject({
+      roleId: z.uuid(),
+      seniority: z.enum(["junior", "mid", "senior", "lead"]),
+    }),
+    budgetUsd: 0.1,
+    maxConcurrency: 1,
+  },
 } as const;
 
 export type WorkflowType = keyof typeof WORKFLOW_SPECS;

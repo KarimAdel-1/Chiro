@@ -515,3 +515,15 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - Two server-made segments could get the same sequence number and the second was silently dropped; they now come from an in-memory counter above the client range.
   - The practice prompt had a variable in its instructions, which the prompt registry refuses (it would break the cached prefix); moved to the input.
 - **Verification:** `pnpm lint`, `pnpm typecheck` 11/11; `pnpm test`: ai 245, realtime 14, web 70, validation 60 and the rest; `pnpm --filter @ii/ai test:integration` 42 pass (3 skipped); `pnpm --filter @ii/realtime test:integration` 15 pass; `pnpm eval --fixtures` passes.
+
+### 2026-11-17 · Spec 06 tasks 12–15: the practice interview in the browser, end to end
+
+- **What came out:**
+  - The judges' path works: Interviews → "Practice interview" → pick a role, a simulated candidate and weak spots → interview by voice or by typing. The candidate answers aloud like a person (small talk, then a deliberate contradiction with its CV), and the copilot shows cited suggestions with "What a good answer includes", coverage and a neutral clarification question. End shows the review placeholder until spec 03.
+  - Practice API: three seeded fictional personas, a persona-writing workflow, start / token / end / read routes with the daily cap and owner-only access, all in the isolation suite.
+  - `@ii/ui/live`: the transcript, suggestions, coverage and persona panels, now shared by the practice page and the desktop preview (D30).
+  - Daily `practice.purge` and `term_cache.purge` jobs, with a narrow definer function (migration 0014) that lists workspace IDs for scheduled sweeps.
+- **What went wrong and how it was fixed:**
+  - The local seed failed on "★" in a seeded CV (the local database is WIN1252, the same cause as the seed test); reworded as "rated 4.8 stars".
+  - Reporting "AI not configured" before checking the role would have answered 503 instead of 404 for another workspace's role; the role check comes first now (the isolation suite caught the order).
+- **Verification:** `pnpm lint`, `pnpm typecheck` 11/11, `pnpm test` (ai 245, web 70, realtime 14 and the rest); web integration (practice, isolation, api) 231 pass; worker 24, realtime 15, database 123 (2 skipped); end-to-end practice in fake mode at 1440 and 390 px with no console errors (`tests/e2e/capture-practice.mjs`).

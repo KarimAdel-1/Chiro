@@ -1,0 +1,128 @@
+import { randomBytes } from "node:crypto";
+import { getRole, insertPersona, listRequirements, recordAudit } from "@ii/database";
+import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
+import type { AgentExecutor } from "../runtime/executor";
+import { WorkflowError } from "../runtime/nodes";
+import type { WorkflowDefinition } from "../runtime/runner";
+import type { SafetyFilter } from "../safety/classifier";
+import { PRACTICE_PERSONA, type PersonaOutput } from "./copilot-agents";
+import { WORKFLOW_SPECS } from "./specs";
+
+/**
+ * `practice.persona` (spec 06 Req 30.5, D17): a fictional persona with a synthetic CV for one
+ * role, written once by an agent, validated, safety-checked and stored. Nothing comes from a real
+ * candidate: the only input is the role.
+ */
+
+const State = Annotation.Root({
+  roleId: Annotation<string>(),
+  seniority: Annotation<string>(),
+  personaId: Annotation<string | null>({ reducer: (_, b) => b, default: () => null }),
+});
+type S = typeof State.State;
+
+const factId = () => `f_${randomBytes(8).toString("hex")}`;
+
+/** A persona's synthetic CV in the `CandidateProfileData` shape with `ProfileFact` IDs. */
+export function personaProfile(out: PersonaOutput) {
+  const fact = (text: string) => ({
+    id: factId(),
+    text,
+    source: { kind: "added" as const, by: "persona" },
+  });
+  return {
+    headline: fact(out.cv.headline),
+    summary: fact(out.cv.summary),
+    skills: out.cv.skills.map(fact),
+    experience: out.cv.experience.map((e, i) => ({
+      id: `e_${i + 1}`,
+      company: fact(e.company),
+      title: fact(e.title),
+      start: /^\d{4}-\d{2}$/.test(e.start) ? e.start : undefined,
+      end: e.end === "present" || /^\d{4}-\d{2}$/.test(e.end) ? e.end : undefined,
+      points: e.points.map(fact),
+    })),
+    education: [],
+    claims: [],
+  };
+}
+
+export function practicePersonaWorkflow(deps: {
+  executor: AgentExecutor;
+  safety: SafetyFilter;
+}): WorkflowDefinition<{ roleId: string; seniority: string }> {
+  return {
+    ...WORKFLOW_SPECS["practice.persona"],
+    build(runtime, checkpointer) {
+      return new StateGraph(State)
+        .addNode("generate", async (s: S): Promise<Partial<S>> => {
+          const role = await runtime.withScope(async (scope) => {
+            const r = await getRole(scope, s.roleId);
+            if (!r) throw new WorkflowError("ROLE_NOT_FOUND");
+            return {
+              title: r.title,
+              description: r.description,
+              requirements: await listRequirements(scope, r.id),
+            };
+          });
+          const res = await deps.executor.run<PersonaOutput>(
+            PRACTICE_PERSONA.id,
+            {
+              seniority: s.seniority,
+              roleText: [
+                `Title: ${role.title}`,
+                role.description ? `Description: ${role.description}` : "",
+                "Requirements:",
+                ...role.requirements.map(
+                  (r) => `- (${r.priority === "must" ? "must-have" : "nice to have"}) ${r.text}`,
+                ),
+              ]
+                .filter(Boolean)
+                .join("\n"),
+            },
+            runtime.agentContext,
+          );
+          const out = res.output;
+          const texts = [
+            out.background,
+            ...out.strengths,
+            ...out.gaps,
+            out.cv.summary,
+            ...out.cv.experience.flatMap((e) => e.points),
+            ...out.scriptedAnswers,
+          ];
+          const { verdicts } = await deps.safety.check(texts, "report", {
+            workspace: runtime.workspace,
+            workflowRunId: runtime.runId,
+            budget: runtime.budget,
+            signal: runtime.signal,
+          });
+          if (!verdicts.every((v) => v.allowed)) throw new WorkflowError("PERSONA_BLOCKED");
+          const persona = await runtime.withScope(async (scope) => {
+            const p = await insertPersona(scope, {
+              roleId: s.roleId,
+              name: out.name,
+              seniority: out.seniority,
+              background: out.background,
+              strengths: out.strengths,
+              gaps: out.gaps,
+              profile: personaProfile(out),
+              scriptedAnswers: out.scriptedAnswers,
+              origin: "generated",
+              createdBy: runtime.workspace.userId,
+            });
+            await recordAudit(scope, {
+              action: "practice.persona_created",
+              resourceType: "practice_persona",
+              resourceId: p.id,
+            });
+            return p;
+          });
+          return { personaId: persona.id };
+        })
+        .addEdge(START, "generate")
+        .addEdge("generate", END)
+        .compile({ checkpointer });
+    },
+  };
+}

@@ -1,108 +1,121 @@
 "use client";
 
-import { LogoMark } from "../logo";
-import { Icon } from "../icons";
-import { cx } from "../ui";
-import { Pill } from "../app/kit";
-import { COVERAGE, LIVE_LINES, LIVE_NOW, SUGGESTIONS } from "./demo";
 import {
   CoveragePanel,
+  LiveIcon,
+  Pill,
   StatusDot,
   SuggestionsPanel,
-  ToolButton,
   TranscriptPanel,
   Voice,
-} from "./panels";
+} from "@ii/ui/live";
+import { LogoMark } from "../logo";
+import { cx } from "../ui";
+import { COVERAGE, DEMO_LABELS, LIVE_LINES, SUGGESTIONS } from "./demo";
 
-function TitleBar({ compact }: { compact: boolean }) {
+/**
+ * Preview of the desktop live window on demo data, built from the same `@ii/ui/live` panels as
+ * the practice page (D30). Tasks 22–25 build the Electron renderer from these components.
+ */
+
+function Tool({ label }: { label: string }) {
   return (
-    <div className="flex h-11 shrink-0 items-center gap-2.5 border-b border-line/70 bg-canvas pl-4 [-webkit-app-region:drag]">
-      <LogoMark className="h-5 w-5" />
-      <span className="text-[13px] font-semibold tracking-[-0.03em]">Kivra</span>
-      {compact ? null : (
-        <span className="truncate text-[12.5px] text-subtle">
-          Maya Okafor · Technical round · Senior Backend Engineer
-        </span>
-      )}
-      <div className="ml-auto flex h-full items-center [-webkit-app-region:no-drag]">
-        {["—", "▢", "✕"].map((g) => (
-          <span
-            key={g}
-            className="flex h-full w-11 items-center justify-center text-[12px] text-muted"
-          >
-            {g}
-          </span>
-        ))}
-      </div>
-    </div>
+    <button
+      type="button"
+      className="flex h-9 items-center rounded-full border border-line/70 bg-white px-3 text-[12.5px] text-ink hover:bg-surface"
+    >
+      {label}
+    </button>
   );
 }
 
-function StatusStrip({ compact }: { compact: boolean }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3">
-      <span className="flex items-center gap-2 rounded-full bg-white/80 px-3 py-1.5 text-[12.5px]">
-        <StatusDot tone="red" pulse />
-        <span className="font-medium">Recording</span>
-        <span className="text-subtle tabular-nums">13:24</span>
-      </span>
-      <Pill tone="green" dot={false} className="gap-1">
-        <Icon name="shield" className="h-3.5 w-3.5" />
-        {compact ? "Hidden" : "Hidden from screen share"}
-      </Pill>
-      {compact ? null : (
-        <span className="flex items-center gap-1.5 text-[12px] text-subtle">
-          <StatusDot tone="green" />
-          Live · video call · 2 channels
-        </span>
-      )}
-      <div className={cx("flex items-center gap-1.5", compact ? "w-full" : "ml-auto")}>
-        <ToolButton icon="clock" label="Pause" />
-        <ToolButton icon="doc" label="Note" />
-        {compact ? null : <ToolButton icon="bolt" label="Flag moment" />}
-        <ToolButton icon="layers" label={compact ? "Expand" : "Compact"} />
-        <button
-          type="button"
-          className={cx(
-            "flex h-9 items-center rounded-full bg-ink px-4 text-[12.5px] font-medium text-white hover:bg-[#26262c]",
-            compact && "ml-auto",
-          )}
-        >
-          End
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** Desktop live window: transcript | suggestions | coverage, or the compact always-on-top column. */
 export function DesktopLiveWindow({ compact }: { compact: boolean }) {
+  const now = LIVE_LINES.at(-1)!;
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
-      <TitleBar compact={compact} />
-      <StatusStrip compact={compact} />
+      <div className="flex h-11 shrink-0 items-center gap-2.5 border-b border-line/70 bg-canvas pl-4">
+        <LogoMark className="h-5 w-5" />
+        <span className="text-[13px] font-semibold tracking-[-0.03em]">Kivra</span>
+        {compact ? null : (
+          <span className="truncate text-[12.5px] text-subtle">
+            Maya Okafor · Technical round · Senior Backend Engineer
+          </span>
+        )}
+        <div className="ml-auto flex h-full items-center">
+          {["—", "▢", "✕"].map((g) => (
+            <span
+              key={g}
+              className="flex h-full w-11 items-center justify-center text-[12px] text-muted"
+            >
+              {g}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3">
+        <span className="flex items-center gap-2 rounded-full bg-white/80 px-3 py-1.5 text-[12.5px]">
+          <StatusDot tone="red" pulse />
+          <span className="font-medium">Recording</span>
+          <span className="text-subtle tabular-nums">13:24</span>
+        </span>
+        <Pill tone="green" dot={false}>
+          {compact ? "Hidden" : "Hidden from screen share"}
+        </Pill>
+        {compact ? null : (
+          <span className="flex items-center gap-1.5 text-[12px] text-subtle">
+            <StatusDot tone="green" />
+            Live · video call · 2 channels
+          </span>
+        )}
+        <div className={cx("flex items-center gap-1.5", compact ? "w-full" : "ml-auto")}>
+          <Tool label="Pause" />
+          <Tool label="Note" />
+          {compact ? null : <Tool label="Flag moment" />}
+          <Tool label={compact ? "Expand" : "Compact"} />
+          <button
+            type="button"
+            className={cx(
+              "flex h-9 items-center rounded-full bg-ink px-4 text-[12.5px] font-medium text-white",
+              compact && "ml-auto",
+            )}
+          >
+            End
+          </button>
+        </div>
+      </div>
       {compact ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
           <div className="rounded-[18px] border border-white/90 bg-white/70 px-4 py-3 backdrop-blur-xl">
             <p className="flex items-center gap-2 text-[12px] text-subtle">
-              <span className="font-medium text-ink">{LIVE_NOW.name}</span>
-              <span className="tabular-nums">{LIVE_NOW.at}</span>
+              <span className="font-medium text-ink">{now.name}</span>
               <Voice className="ml-auto" />
             </p>
-            <p className="mt-1 line-clamp-2 text-[13.5px] leading-[1.5] text-muted">
-              {LIVE_NOW.text}…
-            </p>
+            <p className="mt-1 line-clamp-2 text-[13.5px] leading-[1.5] text-muted">{now.text}…</p>
           </div>
-          <SuggestionsPanel items={SUGGESTIONS.slice(1)} compact className="shrink-0" />
-          <CoveragePanel rows={COVERAGE} remaining="16 min" />
+          <SuggestionsPanel
+            items={SUGGESTIONS}
+            labels={DEMO_LABELS}
+            onAction={() => {}}
+            compact
+            className="shrink-0"
+          />
+          <CoveragePanel rows={COVERAGE} reminder="Not covered yet: Load testing" />
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_400px_300px] gap-4 p-4">
-          <TranscriptPanel lines={[...LIVE_LINES, LIVE_NOW]} />
-          <SuggestionsPanel items={SUGGESTIONS.slice(1)} />
-          <CoveragePanel rows={COVERAGE} remaining="16 min" className="self-start" />
+          <TranscriptPanel lines={LIVE_LINES} />
+          <SuggestionsPanel items={SUGGESTIONS} labels={DEMO_LABELS} onAction={() => {}} />
+          <CoveragePanel
+            rows={COVERAGE}
+            reminder="Not covered yet: Load testing"
+            className="self-start"
+            onSet={() => {}}
+          />
         </div>
       )}
+      <span className="sr-only">
+        <LiveIcon name="mic" />
+      </span>
     </div>
   );
 }

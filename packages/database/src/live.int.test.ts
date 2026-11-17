@@ -8,7 +8,7 @@ import { createDatabase, type Database } from "./client";
 import type { Scope } from "./context";
 import { deleteCandidate } from "./repositories/candidates";
 import { getCaptureSettings, updateCaptureSettings } from "./repositories/capture";
-import { insertInterview } from "./repositories/interviews";
+import { insertInterview, listInterviews } from "./repositories/interviews";
 import {
   actOnSuggestion,
   addNote,
@@ -28,6 +28,7 @@ import {
   isSessionAlreadyActive,
   isSessionMoveRefused,
   isSuggestionMoveRefused,
+  listSessionStatusSince,
   startInterviewSession,
   startPracticeSession,
   transitionSession,
@@ -611,6 +612,29 @@ describe("notice versions and capture settings (Req 4)", () => {
     expect(settings.recordingRetentionDays).toBe(DEFAULT_CAPTURE_SETTINGS.recordingRetentionDays);
     expect(settings.transcriptRetentionDays).toBe(DEFAULT_CAPTURE_SETTINGS.transcriptRetentionDays);
     expect(settings.practiceRetentionDays).toBe(DEFAULT_CAPTURE_SETTINGS.practiceRetentionDays);
+  });
+});
+
+describe("practice is kept apart from hiring data (Req 33.1, 33.5)", () => {
+  it("has no interview, and no status feed or interview list includes it", async () => {
+    const since = new Date(Date.now() - 86_400_000);
+    await inWs(A, async (s) => {
+      const practice = (await s.tx.select().from(interviewSessions)).filter(
+        (r) => r.kind === "practice",
+      );
+      expect(practice.length).toBeGreaterThan(0);
+      expect(practice.every((p) => p.interviewId === null && p.consentId === null)).toBe(true);
+      const feed = await listSessionStatusSince(s, since);
+      expect(feed.every((f) => f.interviewId !== null)).toBe(true);
+      const ids = new Set(practice.map((p) => p.id));
+      expect(feed.some((f) => ids.has(f.id))).toBe(false);
+      for (const i of await listInterviews(
+        s,
+        { kind: "all" },
+        { limit: 500, includeCancelled: true },
+      ))
+        expect(ids.has(i.id)).toBe(false);
+    });
   });
 });
 

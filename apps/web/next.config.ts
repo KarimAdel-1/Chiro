@@ -9,12 +9,13 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const isProd = process.env.NODE_ENV === "production";
 
+const PERMISSIONS_DEFAULT = "camera=(), microphone=(), geolocation=(), payment=()";
+
 /** Baseline security headers for every response. A nonce-based CSP follows with the app shell. */
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   ...(isProd
     ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]
@@ -33,6 +34,7 @@ const config: NextConfig = {
     "@ii/database",
     "@ii/shared",
     "@ii/storage",
+    "@ii/ui",
     "@ii/validation",
     "geist",
   ],
@@ -47,7 +49,24 @@ const config: NextConfig = {
     turbopackFileSystemCacheForDev: process.env.NEXT_DEV_FS_CACHE !== "0",
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The microphone is blocked everywhere except the practice interview page (spec 06), where
+      // the interviewer's voice is transcribed live (never recorded).
+      {
+        source: "/:path((?!app/[^/]+/interviews/practice/[^/]+$).*)",
+        headers: [{ key: "Permissions-Policy", value: PERMISSIONS_DEFAULT }],
+      },
+      {
+        source: "/app/:workspace/interviews/practice/:sessionId",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(self), geolocation=(), payment=()",
+          },
+        ],
+      },
+    ];
   },
 };
 

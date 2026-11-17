@@ -248,6 +248,9 @@ importers:
       '@ii/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@ii/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@ii/validation':
         specifier: workspace:*
         version: link:../../packages/validation
@@ -499,10 +502,23 @@ importers:
         version: 4.23.15
 
   packages/ui:
+    dependencies:
+      '@ii/validation':
+        specifier: workspace:*
+        version: link:../validation
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      motion:
+        specifier: ^14.11.1
+        version: 14.11.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/validation:
     dependencies:

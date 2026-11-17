@@ -18,6 +18,7 @@
     "@ii/database": "workspace:*",
     "@ii/shared": "workspace:*",
     "@ii/storage": "workspace:*",
+    "@ii/ui": "workspace:*",
     "@ii/validation": "workspace:*",
     "better-auth": "1.7.18",
     "drizzle-orm": "^0.45.4",

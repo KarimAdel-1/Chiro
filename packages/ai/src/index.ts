@@ -48,3 +48,4 @@ export * from "./workflows/copilot-core";
 export * from "./workflows/copilot-agents";
 export * from "./workflows/copilot-live";
 export { createFakeLiveProvider } from "./providers/fake-live";
+export * from "./workflows/practice-persona";

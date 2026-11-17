@@ -1,4 +1,19 @@
-import { loadModelConfig, ModelConfigError, OpenAiProvider, startTracing } from "@ii/ai";
+import {
+  createFakeLiveProvider,
+  loadModelConfig,
+  ModelConfigError,
+  OpenAiProvider,
+  startTracing,
+  type ModelConfig,
+} from "@ii/ai";
+
+const FAKE_MODELS: ModelConfig = {
+  fast: { model: "gpt-6-luna", fallback: null },
+  balanced: { model: "gpt-6-luna", fallback: null },
+  advanced: { model: "gpt-6-luna", fallback: null },
+  small: { model: "gpt-5-nano", fallback: null },
+  embedding: { model: "text-embedding-3-small", fallback: null },
+};
 import { aiConfigured, EnvError } from "@ii/validation";
 import { getWorkerEnv } from "./env";
 import { createLogger } from "./logger";
@@ -17,7 +32,10 @@ const logger = createLogger({ level: env.LOG_LEVEL, nodeEnv: env.NODE_ENV });
 
 // AI is optional: with a key, the model config must be complete and priced, or startup fails.
 let ai: Parameters<typeof startWorker>[0]["ai"];
-if (aiConfigured(env) && env.OPENAI_API_KEY) {
+if (env.AI_FAKE === "1") {
+  // Fake-provider mode (spec 06 D25): fixture-driven answers, no network, refused in production.
+  ai = { provider: createFakeLiveProvider(), models: FAKE_MODELS };
+} else if (aiConfigured(env) && env.OPENAI_API_KEY) {
   try {
     ai = {
       provider: new OpenAiProvider({ apiKey: env.OPENAI_API_KEY }),

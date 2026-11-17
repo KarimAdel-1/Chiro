@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./live": "./src/live/index.ts"
   },
   "scripts": {
     "lint": "eslint src",
@@ -12,6 +13,16 @@
     "test": "vitest run --passWithNoTests"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6"
+    "@types/node": "^26.6.6",
+    "@types/react": "19.3.0",
+    "motion": "^14.11.1",
+    "react": "19.3.1"
+  },
+  "peerDependencies": {
+    "motion": "^14.11.1",
+    "react": "19.3.1"
+  },
+  "dependencies": {
+    "@ii/validation": "workspace:*"
   }
 }

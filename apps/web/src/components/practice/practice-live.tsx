@@ -1,0 +1,491 @@
+"use client";
+
+import {
+  CoveragePanel,
+  LiveIcon,
+  PersonaCard,
+  Pill,
+  StatusDot,
+  SuggestionsPanel,
+  TranscriptPanel,
+  Voice,
+  type CoverageRowView,
+  type SuggestionAction,
+  type TranscriptLine,
+} from "@ii/ui/live";
+import type {
+  CoverageItem,
+  PracticeSessionView,
+  ServerMessage,
+  SuggestionOut,
+} from "@ii/validation";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "@/lib/api-client";
+import { Panel } from "../app/kit";
+import { cx } from "../ui";
+import { BrowserStt, PcmPlayer } from "./audio";
+import { useLiveSocket } from "./use-live-socket";
+
+const SPOT_LABELS: Record<string, string> = {
+  vague_answer: "A vague answer",
+  cv_contradiction: "Contradicts the CV",
+  self_contradiction: "Contradicts an earlier answer",
+  unknown_requirement: "Doesn't know a must-have",
+};
+
+type Targets = { id: string; label: string; must: boolean; type: "requirement" | "competency" }[];
+
+/**
+ * The practice room (spec 06 Req 31–32, D30): the conversation, the copilot's suggestions and
+ * coverage, the same live panels as the desktop app. Speak (live mode) or type; the simulated
+ * candidate answers aloud, and the copilot runs on each answer once it has finished playing.
+ */
+export function PracticeLive({
+  workspaceId,
+  slug,
+  realtimeUrl,
+  initial,
+  targets,
+  you,
+}: {
+  workspaceId: string;
+  slug: string;
+  realtimeUrl: string;
+  initial: PracticeSessionView;
+  targets: Targets;
+  you: string;
+}) {
+  const router = useRouter();
+  const [ended, setEnded] = useState(initial.status !== "in_progress");
+  const [lines, setLines] = useState<TranscriptLine[]>(() =>
+    initial.transcript
+      .filter((t) => t.text)
+      .map((t) => ({
+        id: t.id,
+        who: t.speaker,
+        name: t.speaker === "candidate" ? initial.persona.name : you,
+        atMs: t.startMs,
+        text: t.text!,
+      })),
+  );
+  const [partial, setPartial] = useState("");
+  const [suggestions, setSuggestions] = useState<SuggestionOut[]>([]);
+  const [coverage, setCoverage] = useState<CoverageItem[]>([]);
+  const [status, setStatus] = useState<string | undefined>();
+  const [answering, setAnswering] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [text, setText] = useState("");
+  const [mic, setMic] = useState<"off" | "starting" | "on" | "unavailable" | "demo">("off");
+  const player = useRef(new PcmPlayer());
+  const stt = useRef<BrowserStt | null>(null);
+  const seq = useRef(0);
+  const startedAt = useMemo(() => Date.parse(initial.startedAt), [initial.startedAt]);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const elapsed = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const left = Math.max(0, initial.limitSeconds - elapsed);
+
+  const send = useRef<(m: Parameters<typeof socket.send>[0]) => void>(() => {});
+
+  const onMessage = useCallback(
+    (m: ServerMessage) => {
+      switch (m.type) {
+        case "session.joined":
+          setCoverage(m.coverage);
+          setSuggestions(m.suggestions);
+          if (m.copilot !== "live")
+            setStatus(
+              m.copilot === "ai_off"
+                ? "AI is off: plan questions only."
+                : "Showing plan questions.",
+            );
+          return;
+        case "transcript.updated":
+          setLines((cur) => {
+            const i = cur.findIndex((l) => l.id === m.segmentId);
+            const who =
+              m.channel === "synthetic" || m.speaker === "candidate" ? "candidate" : "interviewer";
+            const line: TranscriptLine = {
+              id: m.segmentId,
+              who,
+              name: who === "candidate" ? initial.persona.name : you,
+              atMs: m.startMs ?? cur[i]?.atMs ?? 0,
+              text: m.text ?? cur[i]?.text ?? "",
+            };
+            if (i >= 0) return cur.map((l, k) => (k === i ? { ...l, text: line.text } : l));
+            return [...cur.filter((l) => !(l.live && l.who === who)), line];
+          });
+          if (m.channel === "synthetic") setAnswering(false);
+          return;
+        case "practice.candidate_text":
+          setAnswering(false);
+          setSpeaking(true);
+          stt.current?.setMuted(true);
+          setLines((cur) => [
+            ...cur,
+            {
+              id: `live-${m.turnSeq}`,
+              who: "candidate",
+              name: initial.persona.name,
+              atMs: elapsed * 1000,
+              text: m.text,
+              live: true,
+              note: m.scripted ? "Scripted" : undefined,
+            },
+          ]);
+          return;
+        case "practice.audio":
+          player.current.play(m.turnSeq, m.data);
+          return;
+        case "practice.audio_end": {
+          const wait = m.durationMs > 0 ? player.current.remainingMs(m.turnSeq) : 0;
+          setTimeout(() => {
+            setSpeaking(false);
+            stt.current?.setMuted(false);
+            setLines((cur) =>
+              cur.map((l) => (l.id === `live-${m.turnSeq}` ? { ...l, live: false } : l)),
+            );
+            send.current({ type: "practice.playback_done", turnSeq: m.turnSeq });
+          }, wait + 150);
+          return;
+        }
+        case "suggestions.update":
+        case "suggestions.append":
+          setSuggestions((cur) => {
+            const known = new Set(cur.map((s) => s.id));
+            return [...cur, ...m.items.filter((s) => !known.has(s.id))];
+          });
+          setStatus(undefined);
+          return;
+        case "suggestion.state":
+          setSuggestions((cur) =>
+            cur.map((s) => (s.id === m.suggestionId ? { ...s, status: m.status } : s)),
+          );
+          return;
+        case "coverage.update":
+          setCoverage(m.items);
+          return;
+        case "copilot.status":
+          setStatus(m.message || undefined);
+          return;
+        case "session.status":
+          if (m.status !== "in_progress") setEnded(true);
+          return;
+        default:
+          return;
+      }
+    },
+    [initial.persona.name, you, elapsed],
+  );
+
+  const socket = useLiveSocket({
+    url: realtimeUrl,
+    workspaceId,
+    sessionId: initial.id,
+    onMessage,
+    enabled: !ended,
+  });
+  send.current = socket.send;
+
+  const startMic = async () => {
+    player.current.unlock();
+    setMic("starting");
+    const res = await api<{ token: string; mode: "live" | "fake" }>(
+      `/workspaces/${workspaceId}/practice-sessions/${initial.id}/stt-token`,
+      { method: "POST", body: {} },
+    );
+    if (!res.ok) {
+      setMic("unavailable");
+      setStatus(res.error.message);
+      return;
+    }
+    if (res.data.mode === "fake") {
+      setMic("demo");
+      return;
+    }
+    const s = new BrowserStt({
+      onPartial: setPartial,
+      onFinal: (seg) => {
+        socket.send({
+          type: "segment.final",
+          seq: seq.current++,
+          channel: "mic",
+          speaker: "interviewer",
+          startMs: seg.startMs,
+          endMs: Math.max(seg.endMs, seg.startMs),
+          text: seg.text.slice(0, 4000),
+          silenceMs: Math.min(600_000, seg.silenceMs),
+        });
+        setLines((cur) => [
+          ...cur,
+          {
+            id: `mine-${seq.current}`,
+            who: "interviewer",
+            name: you,
+            atMs: seg.startMs,
+            text: seg.text,
+          },
+        ]);
+        setAnswering(true);
+      },
+      onError: (why) => {
+        setMic("unavailable");
+        setStatus(
+          why === "mic"
+            ? "No microphone: type your questions instead."
+            : "Live transcription is unavailable: type your questions.",
+        );
+      },
+    });
+    stt.current = s;
+    await s.start(res.data.token);
+    if (stt.current === s) setMic((m) => (m === "starting" ? "on" : m));
+  };
+
+  useEffect(() => {
+    const p = player.current;
+    return () => {
+      stt.current?.stop();
+      p.close();
+    };
+  }, []);
+
+  const ask = () => {
+    const q = text.trim();
+    if (!q || ended) return;
+    player.current.unlock();
+    socket.send({
+      type: "practice.text_turn",
+      turnId: crypto.randomUUID(),
+      text: q.slice(0, 1000),
+    });
+    setText("");
+    setAnswering(true);
+  };
+
+  const onAction = (id: string, action: SuggestionAction) =>
+    socket.send({
+      type: "suggestion.action",
+      actionId: crypto.randomUUID(),
+      suggestionId: id,
+      action,
+    });
+
+  const end = async () => {
+    stt.current?.stop();
+    setMic("off");
+    await api(`/workspaces/${workspaceId}/practice-sessions/${initial.id}/end`, {
+      method: "POST",
+      body: {},
+    });
+    setEnded(true);
+    router.refresh();
+  };
+
+  // End when the timer runs out (the realtime service also ends it at the limit).
+  const endRef = useRef(end);
+  endRef.current = end;
+  useEffect(() => {
+    if (left === 0 && !ended) void endRef.current();
+  }, [left, ended]);
+
+  const labels = useMemo(
+    () => ({
+      requirement: (id: string) => targets.find((t) => t.id === id)?.label,
+      competency: (id: string) => targets.find((t) => t.id === id)?.label,
+    }),
+    [targets],
+  );
+  const rows: CoverageRowView[] = targets.map((t) => {
+    const c = coverage.find((x) => x.targetId === t.id);
+    return {
+      targetType: t.type,
+      targetId: t.id,
+      level: c?.level ?? "not_covered",
+      source: c?.source ?? "ai",
+      label: t.label,
+      must: t.must,
+    };
+  });
+  const shownLines = partial
+    ? [
+        ...lines,
+        {
+          id: "partial",
+          who: "interviewer" as const,
+          name: you,
+          atMs: elapsed * 1000,
+          text: partial,
+          live: true,
+        },
+      ]
+    : lines;
+  const mm = (s: number) =>
+    `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+  const inputBar = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        ask();
+      }}
+      className="flex items-center gap-2 rounded-full border border-line/70 bg-white p-1.5 pl-4"
+    >
+      {speaking ? (
+        <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted">
+          <Voice />
+          <span className="truncate">{initial.persona.name} is answering · your mic is paused</span>
+        </span>
+      ) : answering ? (
+        <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted">
+          <StatusDot tone="amber" pulse />
+          <span className="truncate">{initial.persona.name} is thinking…</span>
+        </span>
+      ) : (
+        <>
+          <label className="sr-only" htmlFor="practice-question">
+            Your question
+          </label>
+          <input
+            id="practice-question"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            disabled={ended}
+            placeholder={mic === "on" ? "Speak, or type a question…" : "Type your question…"}
+            className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-subtle sm:text-[14px]"
+          />
+        </>
+      )}
+      {text.trim() && !speaking && !answering ? (
+        <button
+          type="submit"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-white"
+          aria-label="Ask"
+        >
+          <LiveIcon name="send" className="h-[18px] w-[18px]" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={mic === "on" ? () => (stt.current?.stop(), setMic("off")) : startMic}
+          disabled={ended || mic === "starting" || mic === "unavailable" || mic === "demo"}
+          aria-pressed={mic === "on"}
+          aria-label={mic === "on" ? "Turn the microphone off" : "Speak your questions"}
+          title={mic === "demo" ? "Demo mode: type your questions" : undefined}
+          className={cx(
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40",
+            mic === "on" ? "bg-ink text-white" : "bg-accent-soft text-accent",
+          )}
+        >
+          <LiveIcon name="mic" className="h-[18px] w-[18px]" />
+        </button>
+      )}
+    </form>
+  );
+
+  return (
+    <>
+      <Panel className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3.5">
+        <span className="flex items-center gap-2 text-[13px]">
+          <StatusDot
+            tone={ended ? "grey" : socket.state === "open" ? "green" : "amber"}
+            pulse={!ended && socket.state === "open"}
+          />
+          <span className="font-medium">
+            {ended
+              ? "Practice ended"
+              : socket.state === "open"
+                ? "Practice in progress"
+                : socket.state === "refused"
+                  ? "Can't join this practice"
+                  : "Connecting…"}
+          </span>
+        </span>
+        {!ended ? (
+          <span className="text-[13px] text-subtle tabular-nums">
+            {mm(elapsed)} / {mm(initial.limitSeconds)}
+          </span>
+        ) : null}
+        <Pill tone="violet" className="hidden sm:inline-flex">
+          Simulated candidate
+        </Pill>
+        <span className="hidden text-[12.5px] text-subtle md:inline">
+          {mic === "demo"
+            ? "Demo mode: type your questions"
+            : "Your voice is transcribed, never recorded"}
+        </span>
+        <div className="ml-auto">
+          {!ended ? (
+            <button
+              type="button"
+              onClick={end}
+              className="flex h-9 items-center rounded-full bg-ink px-4 text-[12.5px] font-medium text-white hover:bg-[#26262c]"
+            >
+              End practice
+            </button>
+          ) : (
+            <a
+              href={`/app/${slug}/interviews/practice`}
+              className="flex h-9 items-center rounded-full border border-line/70 bg-white px-4 text-[12.5px] text-ink hover:bg-surface"
+            >
+              New practice
+            </a>
+          )}
+        </div>
+      </Panel>
+
+      {ended ? (
+        <Panel className="p-5">
+          <p className="text-[15px] font-medium">
+            The review appears when assessment is available.
+          </p>
+          <p className="mt-1 text-[13px] text-muted">
+            This practice and its transcript are visible only to you and are deleted after a few
+            days.
+          </p>
+        </Panel>
+      ) : null}
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[300px_minmax(0,1fr)_380px] xl:grid-cols-[320px_minmax(0,1fr)_400px]">
+        <div className="order-3 flex min-w-0 flex-col gap-4 lg:order-none">
+          <PersonaCard
+            name={initial.persona.name}
+            role={initial.roleTitle}
+            seniority={initial.persona.seniority}
+            background={initial.persona.background}
+            weakSpots={initial.weakSpots.map((w) => SPOT_LABELS[w.kind] ?? w.kind)}
+          />
+          <CoveragePanel rows={rows} />
+        </div>
+        <TranscriptPanel
+          title="Conversation"
+          subtitle={
+            ended ? "Transcript of this practice" : "Live · ask your first question to begin"
+          }
+          live={!ended}
+          className="order-1 h-[60dvh] lg:order-none lg:h-[calc(100dvh-280px)] lg:min-h-[620px]"
+          lines={shownLines}
+          footer={!ended ? <div className="mt-4 hidden md:block">{inputBar}</div> : null}
+        />
+        <SuggestionsPanel
+          items={suggestions}
+          labels={labels}
+          onAction={ended ? undefined : onAction}
+          status={status}
+          className="order-2 lg:order-none"
+        />
+      </div>
+
+      {!ended ? (
+        <div className="fixed inset-x-3 bottom-[calc(max(12px,env(safe-area-inset-bottom))+78px)] z-30 md:hidden">
+          {inputBar}
+        </div>
+      ) : null}
+    </>
+  );
+}

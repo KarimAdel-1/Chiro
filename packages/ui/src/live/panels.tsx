@@ -1,0 +1,474 @@
+import { motion } from "motion/react";
+import { useEffect, useRef, type ReactNode } from "react";
+import type { CoverageItem, LiveSourceRef, SuggestionOut } from "@ii/validation";
+import { Avatar, cx, LiveIcon, Panel, PanelHeader, Pill, Voice, type Tone } from "./primitives";
+
+/**
+ * The live panels (spec 06 task 12, D30): the same components in the browser practice page and
+ * the desktop live window. They render what the realtime service pushes; they never show a
+ * score, rating, ranking or verdict, and shown suggestions never move (new ones go below).
+ */
+
+/* ------------------------------------------------------------------------------ transcript */
+
+export type TranscriptLine = {
+  id: string;
+  who: "interviewer" | "candidate" | "other";
+  name: string;
+  atMs: number;
+  text: string;
+  /** Still being spoken (partial text). */
+  live?: boolean;
+  /** In person: the speaker label hasn't arrived yet (D29). */
+  pending?: boolean;
+  note?: string;
+};
+
+export const mmss = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+};
+
+export function TranscriptPanel({
+  lines,
+  title = "Transcript",
+  subtitle = "Live · what you see is what the copilot reads",
+  footer,
+  className,
+  live = true,
+}: {
+  lines: TranscriptLine[];
+  title?: string;
+  subtitle?: string;
+  footer?: ReactNode;
+  className?: string;
+  live?: boolean;
+}) {
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
+  }, [lines.length, lines.at(-1)?.text]);
+  return (
+    <Panel className={cx("flex min-h-0 flex-col p-5", className)} label={title}>
+      <PanelHeader
+        title={title}
+        subtitle={subtitle}
+        action={
+          live ? (
+            <Pill tone="green" className="shrink-0">
+              Live
+            </Pill>
+          ) : undefined
+        }
+      />
+      <ol
+        ref={list}
+        aria-live="polite"
+        className="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1 [scrollbar-width:thin]"
+      >
+        {lines.length === 0 ? (
+          <li className="text-[13px] text-subtle">Nothing said yet.</li>
+        ) : (
+          lines.map((l) => (
+            <motion.li
+              key={l.id}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className="flex gap-3"
+            >
+              <Avatar name={l.name} size={30} tone={l.who === "candidate" ? 1 : 4} />
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-x-2 text-[12px] text-subtle">
+                  <span className="font-medium text-ink">{l.name}</span>
+                  <span>
+                    {l.pending
+                      ? "Speaker?"
+                      : l.who === "candidate"
+                        ? "Candidate"
+                        : l.who === "interviewer"
+                          ? "Interviewer"
+                          : "Other"}
+                  </span>
+                  <span className="tabular-nums">{mmss(l.atMs)}</span>
+                  {l.note ? <span>{l.note}</span> : null}
+                  {l.live ? <Voice className="ml-1" /> : null}
+                </p>
+                <p
+                  className={cx("mt-1 text-[14px] leading-[1.55] text-ink", l.live && "text-muted")}
+                >
+                  {l.text}
+                </p>
+              </div>
+            </motion.li>
+          ))
+        )}
+      </ol>
+      {footer}
+    </Panel>
+  );
+}
+
+/* ----------------------------------------------------------------------------- suggestions */
+
+const KIND: Record<SuggestionOut["type"], { label: string; tone: Tone }> = {
+  follow_up: { label: "Follow-up", tone: "blue" },
+  verify_claim: { label: "Check a claim", tone: "amber" },
+  cover_gap: { label: "Requirement gap", tone: "violet" },
+  consistency: { label: "To clarify", tone: "red" },
+  planned: { label: "From your plan", tone: "grey" },
+};
+
+export type SourceLabels = {
+  requirement?: (id: string) => string | undefined;
+  competency?: (id: string) => string | undefined;
+  planItem?: (id: string) => string | undefined;
+};
+
+export function sourceLabel(s: LiveSourceRef, labels: SourceLabels): string {
+  switch (s.kind) {
+    case "requirement":
+      return `Requirement: ${labels.requirement?.(s.requirementId) ?? "role requirement"}`;
+    case "competency":
+      return `Competency: ${labels.competency?.(s.competencyId) ?? "rubric"}`;
+    case "plan_item":
+      return `Plan: ${labels.planItem?.(s.planItemId) ?? "planned question"}`;
+    case "cv":
+      return `CV: ${s.quote}`;
+    case "transcript":
+      return `Said at ${mmss(s.atMs)}: “${s.quote}”`;
+    case "kb_chunk":
+      return `Question bank: ${s.quote}`;
+    case "previous_report":
+      return "Earlier round";
+  }
+}
+
+export type SuggestionAction = "asked" | "dismissed" | "pinned";
+
+function SuggestionCard({
+  s,
+  open,
+  labels,
+  onAction,
+}: {
+  s: SuggestionOut;
+  open: boolean;
+  labels: SourceLabels;
+  onAction?: (id: string, action: SuggestionAction) => void;
+}) {
+  const kind = KIND[s.type];
+  const done = s.status === "asked" || s.status === "dismissed";
+  return (
+    <motion.article
+      layout="position"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: done ? 0.55 : 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      className={cx(
+        "rounded-[18px] border bg-white p-4",
+        s.type === "consistency" ? "border-[#f6c9c4]" : "border-line/70",
+      )}
+      aria-label={`${kind.label}: ${s.question}`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <Pill tone={kind.tone}>{kind.label}</Pill>
+        <span className="text-[11.5px] text-subtle">
+          {s.status === "pinned"
+            ? "Pinned"
+            : s.status === "asked"
+              ? "Asked"
+              : s.status === "dismissed"
+                ? "Dismissed"
+                : s.origin === "fallback_plan" || s.origin === "fallback_requirement"
+                  ? "From plan"
+                  : ""}
+        </span>
+      </div>
+      <p className="mt-3 text-[15px] leading-[1.45] font-medium tracking-[-0.01em] text-ink">
+        {s.question}
+      </p>
+      <p className="mt-1.5 text-[12.5px] leading-[1.5] text-muted">{s.why}</p>
+      <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Sources">
+        {s.sources.map((src, i) => (
+          <li
+            key={i}
+            className="max-w-full truncate rounded-full border border-line bg-white px-2.5 py-1 text-[12px] text-muted"
+          >
+            {sourceLabel(src, labels)}
+          </li>
+        ))}
+      </ul>
+      {open ? (
+        s.keyPoints.length ? (
+          <div className="mt-3 rounded-[14px] bg-surface/70 p-3">
+            <p className="text-[12px] font-medium text-ink">What a good answer includes</p>
+            <ul className="mt-1.5 space-y-1">
+              {s.keyPoints.map((k) => (
+                <li key={k.text} className="flex gap-2 text-[12.5px] leading-[1.45] text-muted">
+                  <LiveIcon name="check" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink" />
+                  {k.text}
+                </li>
+              ))}
+            </ul>
+            {s.keyPoints.length < 3 ? (
+              <p className="mt-1.5 text-[11.5px] text-subtle">Limited guidance</p>
+            ) : null}
+          </div>
+        ) : s.type !== "consistency" ? (
+          <p className="mt-3 text-[11.5px] text-subtle">Limited guidance</p>
+        ) : null
+      ) : null}
+      {onAction && !done ? (
+        <div className="mt-3 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onAction(s.id, "asked")}
+            className="flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-white hover:bg-[#26262c] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          >
+            <LiveIcon name="check" className="h-3.5 w-3.5" />
+            Asked
+          </button>
+          {s.status !== "pinned" ? (
+            <button
+              type="button"
+              onClick={() => onAction(s.id, "pinned")}
+              className="flex h-8 items-center rounded-full border border-line/70 px-3 text-[12.5px] text-ink hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+            >
+              Pin
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => onAction(s.id, "dismissed")}
+            className="flex h-8 items-center rounded-full px-3 text-[12.5px] text-subtle hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+    </motion.article>
+  );
+}
+
+export function SuggestionsPanel({
+  items,
+  labels = {},
+  onAction,
+  status,
+  compact = false,
+  className,
+}: {
+  items: SuggestionOut[];
+  labels?: SourceLabels;
+  onAction?: (id: string, action: SuggestionAction) => void;
+  /** The copilot's state line ("No suggestions this turn", budget spent, AI off). */
+  status?: string;
+  compact?: boolean;
+  className?: string;
+}) {
+  const visible = items.filter((s) => s.status !== "dismissed").slice(-8);
+  return (
+    <Panel className={cx("flex min-h-0 flex-col p-5", className)} label="Suggested next questions">
+      <PanelHeader
+        title="Suggested next questions"
+        subtitle="After the candidate's last answer · checked before you see them"
+        action={
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-aurora text-white"
+          >
+            <LiveIcon name="spark" className="h-4 w-4" />
+          </span>
+        }
+      />
+      {status ? (
+        <p className="mt-3 text-[12.5px] text-muted" role="status">
+          {status}
+        </p>
+      ) : null}
+      <div className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 [scrollbar-width:thin]">
+        {visible.length === 0 ? (
+          <p className="text-[13px] text-subtle">Suggestions appear after the candidate answers.</p>
+        ) : (
+          visible.map((s, i) => (
+            <SuggestionCard
+              key={s.id}
+              s={s}
+              labels={labels}
+              onAction={onAction}
+              open={
+                !compact &&
+                i === visible.findIndex((x) => x.status === "shown" || x.status === "pinned")
+              }
+            />
+          ))
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+/* -------------------------------------------------------------------------------- coverage */
+
+export type CoverageRowView = CoverageItem & { label: string; must: boolean };
+
+function CoverageBar({ level }: { level: CoverageItem["level"] }) {
+  const w = level === "covered" ? "100%" : level === "touched" ? "45%" : "0%";
+  return (
+    <span
+      className="block h-1.5 w-full overflow-hidden rounded-full bg-ink/[0.07]"
+      aria-hidden="true"
+    >
+      <motion.span
+        className="block h-full rounded-full bg-ink"
+        initial={false}
+        animate={{ width: w }}
+        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+      />
+    </span>
+  );
+}
+
+export function CoveragePanel({
+  rows,
+  reminder,
+  onSet,
+  className,
+}: {
+  rows: CoverageRowView[];
+  reminder?: string | null;
+  onSet?: (row: CoverageRowView, state: "covered" | "not_covered" | "auto") => void;
+  className?: string;
+}) {
+  const covered = rows.filter((r) => r.level === "covered").length;
+  return (
+    <Panel className={cx("p-5", className)} label="Coverage">
+      <PanelHeader
+        title="Coverage"
+        subtitle={
+          rows.length ? `${covered} of ${rows.length} covered` : "No requirements on this role yet"
+        }
+        action={
+          rows.length ? (
+            <span className="text-[26px] leading-none font-light tabular-nums">
+              {Math.round((covered / rows.length) * 100)}%
+            </span>
+          ) : undefined
+        }
+      />
+      <ul className="mt-4 space-y-3.5">
+        {rows.map((r) => (
+          <li key={r.targetId}>
+            <div className="mb-1.5 flex items-center justify-between gap-2 text-[13px]">
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-ink">{r.label}</span>
+                {r.must ? (
+                  <span className="shrink-0 rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-[10.5px] text-muted">
+                    Must
+                  </span>
+                ) : null}
+              </span>
+              {onSet ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSet(
+                      r,
+                      r.source === "manual"
+                        ? "auto"
+                        : r.level === "covered"
+                          ? "not_covered"
+                          : "covered",
+                    )
+                  }
+                  className="shrink-0 rounded-full px-1.5 text-[12px] text-subtle hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                  title={
+                    r.source === "manual"
+                      ? "Set by you · click to go back to automatic"
+                      : "Click to set it yourself"
+                  }
+                >
+                  {r.level === "covered"
+                    ? "Covered"
+                    : r.level === "touched"
+                      ? "Touched"
+                      : "Not yet"}
+                  {r.source === "manual" ? " · you" : ""}
+                </button>
+              ) : (
+                <span className="shrink-0 text-[12px] text-subtle">
+                  {r.level === "covered"
+                    ? "Covered"
+                    : r.level === "touched"
+                      ? "Touched"
+                      : "Not yet"}
+                </span>
+              )}
+            </div>
+            <CoverageBar level={r.level} />
+          </li>
+        ))}
+      </ul>
+      {reminder ? (
+        <p
+          className="mt-4 rounded-[14px] bg-[#fff3df] px-3 py-2 text-[12.5px] text-[#8a5300]"
+          role="status"
+        >
+          {reminder}
+        </p>
+      ) : null}
+    </Panel>
+  );
+}
+
+/* --------------------------------------------------------------------------------- persona */
+
+export function PersonaCard({
+  name,
+  role,
+  seniority,
+  background,
+  weakSpots,
+  className,
+}: {
+  name: string;
+  role: string;
+  seniority: string;
+  background: string;
+  weakSpots: string[];
+  className?: string;
+}) {
+  return (
+    <Panel className={cx("p-5", className)} label="Simulated candidate">
+      <div className="flex items-center gap-3">
+        <Avatar name={name} size={46} tone={1} />
+        <div className="min-w-0">
+          <p className="truncate text-[16px] font-medium tracking-[-0.01em]">{name}</p>
+          <p className="truncate text-[12.5px] text-subtle">
+            {seniority} · {role}
+          </p>
+        </div>
+      </div>
+      <Pill tone="violet" className="mt-3">
+        Simulated candidate
+      </Pill>
+      <p className="mt-3 text-[13px] leading-[1.55] text-muted">{background}</p>
+      {weakSpots.length ? (
+        <>
+          <p className="mt-4 text-[12px] font-medium text-ink">Weak spots in this practice</p>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {weakSpots.map((w) => (
+              <li
+                key={w}
+                className="rounded-full border border-line/70 bg-white px-2.5 py-1 text-[12px] text-muted"
+              >
+                {w}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </Panel>
+  );
+}

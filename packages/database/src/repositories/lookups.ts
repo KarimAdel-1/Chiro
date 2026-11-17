@@ -82,3 +82,12 @@ export async function findInvitationByTokenHash(
     revokedAt: r.revoked_at ? new Date(r.revoked_at) : null,
   };
 }
+
+/**
+ * Every workspace's ID, for scheduled sweeps (spec 06). IDs only, through the narrow definer
+ * function of migration 0014; the sweep then enters each workspace with withWorkspace().
+ */
+export async function listWorkspaceIds(db: Database): Promise<string[]> {
+  const res = await db.execute<{ id: string }>(sql`SELECT app.list_workspace_ids() AS id`);
+  return res.rows.map((r) => r.id);
+}

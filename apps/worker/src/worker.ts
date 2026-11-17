@@ -18,6 +18,7 @@ import {
   processWorkflowRun,
   processWorkflowRunFailed,
 } from "./jobs/ai";
+import { processPracticePurge, processTermCachePurge } from "./jobs/live";
 import { processCandidateFilesDelete } from "./jobs/candidate-files-delete";
 import { processCvExtract, processCvExtractFailed } from "./jobs/cv-extract";
 import { handlePing, SYSTEM_PING } from "./jobs/ping";
@@ -83,6 +84,19 @@ export async function startWorker(options: {
   await boss.work(JOBS.cvExtractFailed, async (jobs) => {
     const results = [];
     for (const job of jobs) results.push(await processCvExtractFailed(deps, job));
+    return results;
+  });
+  // Spec 06 daily sweeps (UTC). pg-boss sends each once per schedule across workers.
+  await boss.schedule(JOBS.practicePurge, "15 3 * * *", {});
+  await boss.schedule(JOBS.termCachePurge, "25 3 * * *", {});
+  await boss.work(JOBS.practicePurge, async (jobs) => {
+    const results = [];
+    for (const _ of jobs) results.push(await processPracticePurge({ db: database.db, logger }));
+    return results;
+  });
+  await boss.work(JOBS.termCachePurge, async (jobs) => {
+    const results = [];
+    for (const _ of jobs) results.push(await processTermCachePurge({ db: database.db, logger }));
     return results;
   });
   await boss.work(JOBS.candidateFilesDelete, async (jobs) => {

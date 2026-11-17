@@ -126,16 +126,25 @@ export default async function InterviewsPage({
         }
       />
 
-      {data.options ? (
-        <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        {can(role, "practice.run") ? (
+          <Link
+            href={`${base}/interviews/practice`}
+            className="flex h-10 items-center gap-2 rounded-full border border-line/70 bg-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-surface"
+          >
+            <Icon name="spark" className="h-4 w-4" />
+            Practice interview
+          </Link>
+        ) : null}
+        {data.options ? (
           <ScheduleInterviewButton
             workspaceId={workspace.workspaceId}
             options={data.options}
             applications={data.applications}
             currentUserId={user.id}
           />
-        </div>
-      ) : null}
+        ) : null}
+      </div>
 
       {/* Next up: briefing at a glance */}
       {next ? (

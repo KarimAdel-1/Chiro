@@ -27,6 +27,7 @@ import { authEnv, databaseEnv, loadEnv, migrationEnv, storageEnv } from "@ii/val
 import { and, eq, like } from "drizzle-orm";
 import { z } from "zod";
 import { createAuth } from "../src/server/auth/config";
+import { seedPracticePersonas } from "./seed-data/seed-practice";
 import { seedInterviews } from "./seed-data/seed-interviews";
 import { seedRolesAndCandidates } from "./seed-data/seed-pipeline";
 
@@ -156,6 +157,9 @@ try {
         pipeline.push(
           `${ws.name}: +${interviews.interviews} interviews (${interviews.cancelled} cancelled), +${interviews.plans} seeded plans${cv}`,
         );
+        // Fictional practice personas for the demo roles (spec 06 task 13.1, D17).
+        const personas = await seedPracticePersonas(scope);
+        pipeline.push(`${ws.name}: +${personas} practice personas`);
       }
     });
   }

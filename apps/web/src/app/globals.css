@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The live panels shared with the desktop app (spec 06 D30). */
+@source "../../../../packages/ui/src";
 
 /*
  * Design system. One source of truth for every page (marketing, auth, app).

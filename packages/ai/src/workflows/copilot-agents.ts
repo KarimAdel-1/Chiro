@@ -213,6 +213,13 @@ export const practicePersonaAgent: AgentDefinition = {
   budget: { maxInputTokens: 3_000, maxOutputTokens: 3_000, maxCostUsd: 0.05 },
   timeoutMs: 60_000,
   retry: { maxAttempts: 2 },
+  promptVariables: (i) => {
+    const input = i as { seniority?: string; roleText?: string };
+    return {
+      request: `Seniority: ${input.seniority ?? "mid"}.`,
+      role: { id: "role", text: input.roleText ?? "" },
+    };
+  },
 };
 
 export const COPILOT_AGENTS = [

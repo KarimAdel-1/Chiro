@@ -24,6 +24,8 @@ import {
   listPlanItems,
   schema,
   withWorkspace,
+  insertPersona,
+  startPracticeSession,
 } from "@ii/database";
 import { can, CV_MIME, type Permission } from "@ii/shared";
 import { makePdf } from "@ii/shared/testing/cv-fixtures";
@@ -67,6 +69,11 @@ import * as plan from "@/app/api/v1/workspaces/[workspaceId]/interviews/[intervi
 import * as planTemplates from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/plan/templates/route";
 import * as interview from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/route";
 import * as interviews from "@/app/api/v1/workspaces/[workspaceId]/interviews/route";
+import * as practicePersonas from "@/app/api/v1/workspaces/[workspaceId]/practice/personas/route";
+import * as practiceSessions from "@/app/api/v1/workspaces/[workspaceId]/practice-sessions/route";
+import * as practiceSession from "@/app/api/v1/workspaces/[workspaceId]/practice-sessions/[sessionId]/route";
+import * as practiceEnd from "@/app/api/v1/workspaces/[workspaceId]/practice-sessions/[sessionId]/end/route";
+import * as practiceToken from "@/app/api/v1/workspaces/[workspaceId]/practice-sessions/[sessionId]/stt-token/route";
 import { call, makeWorkspace, newUser, type TestUser, type WorkspaceFixture } from "./helpers";
 import { makeCandidate, makeRole, scheduleAs } from "./interview-fixtures";
 
@@ -98,6 +105,9 @@ let bItemId: string;
 let bInterviewRequirementId: string;
 let aApplicationId: string;
 let aInterviewId: string;
+// Spec 06: B's persona and B's owner's practice session.
+let bPersonaId: string;
+let bPracticeId: string;
 
 type Ids = {
   workspaceId: string;
@@ -118,6 +128,8 @@ type Ids = {
   /** A's own application and interview: always A's, whatever workspace the request names. */
   aApplicationId: string;
   aInterviewId: string;
+  personaId: string;
+  practiceId: string;
 };
 
 const competency = (name: string) => ({
@@ -138,12 +150,66 @@ type Endpoint = {
   /** Extra request headers (raw-body uploads set their content type here). */
   headers?: Record<string, string>;
   /** Request path with a query string (routes whose input travels in the query). */
-  path?: string;
+  path?: string | ((ids: Ids) => string);
 };
 
 const later = () => new Date(Date.now() + 2 * 86_400_000).toISOString();
 
 const endpoints: Endpoint[] = [
+  // Spec 06: practice interviews (Req 30, 33.2). Every role may practise, so there's no 403 case.
+  {
+    route: "workspaces/[workspaceId]/practice/personas/route.ts",
+    method: "GET",
+    handler: practicePersonas.GET,
+    permission: "practice.run",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    path: (i) => `/api/v1/test?roleId=${i.roleId}`,
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/practice/personas/route.ts",
+    method: "POST",
+    handler: practicePersonas.POST,
+    permission: "practice.run",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    body: (i) => ({ roleId: i.roleId, seniority: "mid" }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/practice-sessions/route.ts",
+    method: "POST",
+    handler: practiceSessions.POST,
+    permission: "practice.run",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    body: (i) => ({ roleId: i.roleId, personaId: i.personaId, weakSpots: [] }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/practice-sessions/[sessionId]/route.ts",
+    method: "GET",
+    handler: practiceSession.GET,
+    permission: "practice.run",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.practiceId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/practice-sessions/[sessionId]/end/route.ts",
+    method: "POST",
+    handler: practiceEnd.POST,
+    permission: "practice.run",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.practiceId }),
+    body: () => ({}),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/practice-sessions/[sessionId]/stt-token/route.ts",
+    method: "POST",
+    handler: practiceToken.POST,
+    permission: "practice.run",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.practiceId }),
+    body: () => ({}),
+    hasResource: true,
+  },
   {
     route: "workspaces/[workspaceId]/route.ts",
     method: "GET",
@@ -687,7 +753,7 @@ function run(ep: Endpoint, as: TestUser, ids: Ids) {
     params: ep.params(ids),
     body: ep.body?.(ids),
     headers: ep.headers,
-    path: ep.path,
+    path: typeof ep.path === "function" ? ep.path(ids) : ep.path,
   });
 }
 
@@ -787,6 +853,32 @@ beforeAll(async () => {
   aInterviewId = (
     await scheduleAs(A.members.owner, A, aApplicationId, [A.members.interviewer.userId])
   ).body.interview.id;
+  // Spec 06: a fictional persona and a practice session in B (inserted directly: practice needs
+  // AI, which is off in these tests).
+  await withWorkspace(app.db, { workspaceId: B.id, userId: B.members.owner.userId }, async (s) => {
+    const persona = await insertPersona(s, {
+      roleId: bRoleId,
+      name: "B Persona",
+      seniority: "mid",
+      background: "Fictional.",
+      strengths: [],
+      gaps: [],
+      profile: {},
+      scriptedAnswers: [],
+      origin: "seed",
+    });
+    bPersonaId = persona.id;
+    bPracticeId = (
+      await startPracticeSession(s, {
+        userId: B.members.owner.userId,
+        roleId: bRoleId,
+        rubricVersionId: null,
+        personaId: persona.id,
+        weakSpots: [],
+        retentionDays: 7,
+      })
+    ).id;
+  });
 });
 
 afterAll(async () => {
@@ -810,6 +902,8 @@ const bIds = (): Ids => ({
   interviewerUserId: B.members.interviewer.userId,
   aApplicationId,
   aInterviewId,
+  personaId: bPersonaId,
+  practiceId: bPracticeId,
 });
 
 describe("tenant isolation", () => {

@@ -1,2 +1,2 @@
-// Shared React components are added with the web UI (task 10).
+// Shared React components: the live panels (spec 06 task 12). Import from "@ii/ui/live".
 export {};
