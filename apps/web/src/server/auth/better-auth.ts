@@ -1,5 +1,6 @@
 import "server-only";
 import { nextCookies } from "better-auth/next-js";
+import { bearer } from "better-auth/plugins";
 import { getDb } from "../db";
 import { sendInBackground } from "../email";
 import { getEnv } from "../env";
@@ -18,7 +19,8 @@ export function getBetterAuth(): Auth {
       appUrl: env.APP_URL,
       production: env.NODE_ENV === "production",
       sendEmail: (message) => sendInBackground(message),
-      plugins: [nextCookies()],
+      // `bearer`: the desktop app sends `Authorization: Bearer <session token>` (spec 06 D1).
+      plugins: [nextCookies(), bearer()],
     });
   }
   return globalForAuth.__iiBetterAuth;

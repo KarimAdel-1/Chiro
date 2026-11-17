@@ -171,11 +171,12 @@ Each task ends with its verification step; report exact commands and results. Th
   - Verify: the owner confirms the run; `curl -sI https://<app host>/api/health` returns 200 and the dev-log entry lists the session's `ai_cost_usd`
   - _Requirements: 13.1, 31.1, 34.4_
 
-- [ ] 17. Desktop sign-in API
-  - [ ] 17.1 Add Better Auth's `bearer` plugin (check the installed `better-auth` 1.7.x plugin API first); `GET /api/v1/me` accepts the bearer token so `WebSessionVerifier` works for the desktop unchanged
-  - [ ] 17.2 `desktop_auth_codes` repository; the signed-in page `apps/web/src/app/desktop/sign-in/page.tsx` (PKCE S256 challenge and `state`, a one-time code valid 60 s, stored as a hash, redirect to `kivra://auth`); `POST /api/v1/desktop/auth/exchange` (code + verifier, once, `DESKTOP_CODE_INVALID`); `POST /api/v1/desktop/auth/revoke`
-  - [ ] 17.3 Audit `desktop.signed_in`, `desktop.signed_out`, `desktop.token_revoked` with the app version from the `KivraDesktop/` user agent
-  - [ ] 17.4 Tests: reused, expired and mismatched codes refused; a wrong verifier refused; a revoked session gets `UNAUTHENTICATED` on the next call and 4401 on the socket re-check; a removed member gets `NOT_FOUND`; the route-coverage test passes
+- [x] 17. Desktop sign-in API
+  - [x] 17.1 Add Better Auth's `bearer` plugin (check the installed `better-auth` 1.7.x plugin API first); `GET /api/v1/me` accepts the bearer token so `WebSessionVerifier` works for the desktop unchanged
+  - [x] 17.2 `desktop_auth_codes` repository; the signed-in page `apps/web/src/app/desktop/sign-in/page.tsx` (PKCE S256 challenge and `state`, a one-time code valid 60 s, stored as a hash, redirect to `kivra://auth`); `POST /api/v1/desktop/auth/exchange` (code + verifier, once, `DESKTOP_CODE_INVALID`); `POST /api/v1/desktop/auth/revoke`
+  - [x] 17.3 Audit `desktop.signed_in`, `desktop.signed_out`, `desktop.token_revoked` with the app version from the `KivraDesktop/` user agent
+  - [x] 17.4 Tests: reused, expired and mismatched codes refused; a wrong verifier refused; a revoked session gets `UNAUTHENTICATED` on the next call and 4401 on the socket re-check; a removed member gets `NOT_FOUND`; the route-coverage test passes
+  - Status: done (17 Nov 2026). Better Auth `bearer` plugin (raw session tokens; `withApi`'s same-origin check passes requests without an Origin, and browsers never send bearer tokens on their own). `/desktop/sign-in` (signed-in page; PKCE S256 challenge and `state` validated; a 60 s one-time code stored as a SHA-256 hash; `kivra://auth` link opened automatically), `POST /api/v1/desktop/auth/exchange` (public; consume-once in one statement; constant-time challenge check; 10 a minute per IP; an ordinary Better Auth session from `internalAdapter.createSession`), `POST /api/v1/desktop/auth/revoke`. `desktop.signed_in` / `desktop.signed_out` audited in each of the user's workspaces with the app version only (sign-in has no workspace of its own). Tests: `test/desktop-auth.int.test.ts` (3).
   - Verify: `pnpm --filter @ii/web test` then `pnpm --filter @ii/web test:integration`
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7_
 
