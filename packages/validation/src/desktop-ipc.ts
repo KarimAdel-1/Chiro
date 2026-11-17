@@ -30,6 +30,8 @@ export const IPC_INVOKE = {
     mode: z.enum(["video_call", "in_person"]),
     screenShareWarningAcknowledged: z.boolean().nullable(),
   }),
+  /** Stops the audio check (nothing was recorded, stored or sent). */
+  "capture:stopCheck": z.strictObject({}),
   "capture:pause": z.strictObject({}),
   "capture:resume": z.strictObject({}),
   "capture:end": z.strictObject({}),
@@ -107,7 +109,31 @@ export const IPC_EVENTS = {
       ])
       .optional(),
     elapsedMs: z.int().min(0).optional(),
+    /** Audio check: which channels have passed (Req 9.2). */
+    checks: z.strictObject({ mic: z.boolean(), system: z.boolean().optional() }).optional(),
+    /** Transcription per channel (Req 7.9): recording continues while it's unavailable. */
+    stt: z.enum(["connected", "reconnecting", "unavailable"]).optional(),
+    sessionId: uuid.optional(),
+    /** The capture window couldn't open a channel (Req 9.2: say what to do). */
+    failure: z.enum(["mic_denied", "mic_missing", "system_unavailable", "audio_failed"]).optional(),
   }),
+  /** The app's own transcript pieces (the server doesn't echo them back). */
+  "event:transcript": z.discriminatedUnion("kind", [
+    z.strictObject({
+      kind: z.literal("final"),
+      seq: z.int().min(0),
+      channel: z.enum(["mic", "system"]),
+      speaker: z.string().max(32),
+      startMs: z.int().min(0),
+      endMs: z.int().min(0),
+      text: z.string().max(4_000),
+    }),
+    z.strictObject({
+      kind: z.literal("partial"),
+      channel: z.enum(["mic", "system"]),
+      text: z.string().max(4_000),
+    }),
+  ]),
   "event:upload": z.strictObject({
     sessionId: uuid,
     uploaded: z.int().min(0),
@@ -116,3 +142,35 @@ export const IPC_EVENTS = {
   }),
 } as const;
 export type IpcEventChannel = keyof typeof IPC_EVENTS;
+
+/**
+ * The hidden capture window (design "Capture path"): main sends it commands; it sends back levels
+ * and, only while a session runs, 24 kHz PCM16 frames. Main checks the sender and every message.
+ */
+export const CaptureCommand = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("start"),
+    mode: z.enum(["video_call", "in_person"]),
+    micDeviceId: z.string().max(256).nullable(),
+    /** false during the audio check: levels only, no audio leaves the capture window. */
+    stream: z.boolean(),
+  }),
+  z.strictObject({ type: z.literal("stop") }),
+  z.strictObject({ type: z.literal("pause"), paused: z.boolean() }),
+]);
+export type CaptureCommand = z.infer<typeof CaptureCommand>;
+
+export const CaptureChannel = z.enum(["mic", "system"]);
+export const CaptureLevel = z.strictObject({
+  channel: CaptureChannel,
+  db: z.number().min(-200).max(10),
+  ms: z.number().min(1).max(1_000),
+});
+/** At most 200 ms of 24 kHz PCM16 per message. */
+export const CapturePcm = z.strictObject({
+  channel: CaptureChannel,
+  pcm: z.instanceof(Uint8Array).refine((b) => b.byteLength <= 9_600 && b.byteLength % 2 === 0),
+});
+export const CaptureFailure = z.strictObject({
+  code: z.enum(["mic_denied", "mic_missing", "system_unavailable", "audio_failed"]),
+});

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
+import { WebSocketServer } from "ws";
 import type { AddressInfo } from "node:net";
 
 /**
@@ -13,7 +14,14 @@ export const WS = randomUUID();
 export const INTERVIEW = randomUUID();
 const REQ = randomUUID();
 
-export type StubApi = { url: string; seen: { userAgent: string[] }; close(): Promise<void> };
+export const SESSION = randomUUID();
+
+export type StubApi = {
+  url: string;
+  realtimeUrl: string;
+  seen: { userAgent: string[]; posts: string[]; segments: { seq: number; text: string }[] };
+  close(): Promise<void>;
+};
 
 function briefing() {
   return {
@@ -64,7 +72,7 @@ function briefing() {
 export async function startStubApi(): Promise<StubApi> {
   let challenge = "";
   const code = "k".repeat(40);
-  const seen = { userAgent: [] as string[] };
+  const seen: StubApi["seen"] = { userAgent: [], posts: [], segments: [] };
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://stub");
     const json = (status: number, body: unknown) => {
@@ -75,6 +83,7 @@ export async function startStubApi(): Promise<StubApi> {
     req.on("data", (c) => (raw += c));
     req.on("end", () => {
       if (url.pathname.startsWith("/api/")) seen.userAgent.push(String(req.headers["user-agent"]));
+      if (req.method === "POST") seen.posts.push(url.pathname);
       if (url.pathname === "/desktop/sign-in") {
         challenge = url.searchParams.get("challenge") ?? "";
         res.writeHead(302, {
@@ -121,6 +130,20 @@ export async function startStubApi(): Promise<StubApi> {
         });
       if (url.pathname === `/api/v1/workspaces/${WS}/interviews/${INTERVIEW}/briefing`)
         return json(200, { briefing: briefing() });
+      const base = `/api/v1/workspaces/${WS}`;
+      if (url.pathname === `${base}/interviews/${INTERVIEW}/consents`)
+        return json(201, { consent: { id: randomUUID(), outcome: "confirmed" } });
+      if (url.pathname === `${base}/interviews/${INTERVIEW}/sessions`)
+        return json(201, { session: { id: SESSION, status: "in_progress" } });
+      if (url.pathname === `${base}/sessions/${SESSION}/stt-token`)
+        return json(200, {
+          token: "fake-token",
+          expiresAt: new Date(Date.now() + 600_000).toISOString(),
+          model: "fake",
+          mode: "fake",
+        });
+      if (url.pathname === `${base}/sessions/${SESSION}/end`)
+        return json(200, { session: { id: SESSION, status: "syncing" } });
       if (url.pathname === "/api/v1/desktop/auth/revoke") {
         res.writeHead(204);
         return res.end();
@@ -130,9 +153,39 @@ export async function startStubApi(): Promise<StubApi> {
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const { port } = server.address() as AddressInfo;
+
+  // A stand-in for apps/realtime: join, then acknowledge every final segment.
+  const rt = new WebSocketServer({ port: 0, host: "127.0.0.1" });
+  rt.on("connection", (ws, req) => {
+    if (req.headers.authorization !== `Bearer ${TOKEN}`) return ws.close(4401);
+    ws.on("message", (raw) => {
+      const m = JSON.parse(String(raw)) as { type: string; seq?: number; text?: string };
+      if (m.type === "session.join")
+        ws.send(
+          JSON.stringify({
+            type: "session.joined",
+            serverSeq: 0,
+            copilot: "live",
+            coverage: [],
+            suggestions: [],
+            speakers: [],
+          }),
+        );
+      if (m.type === "segment.final") {
+        seen.segments.push({ seq: m.seq!, text: m.text! });
+        ws.send(JSON.stringify({ type: "segment.ack", seq: m.seq, segmentId: randomUUID() }));
+      }
+    });
+  });
+  await new Promise((r) => rt.once("listening", r));
+  const rtPort = (rt.address() as AddressInfo).port;
   return {
     url: `http://127.0.0.1:${port}`,
+    realtimeUrl: `ws://127.0.0.1:${rtPort}/ws`,
     seen,
-    close: () => new Promise((r) => server.close(() => r())),
+    close: async () => {
+      rt.close();
+      await new Promise<void>((r) => server.close(() => r()));
+    },
   };
 }

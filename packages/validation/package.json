@@ -7,7 +7,9 @@
     ".": "./src/index.ts",
     "./desktop-ipc": "./src/desktop-ipc.ts",
     "./api/desktop": "./src/api/desktop.ts",
-    "./api/sessions": "./src/api/sessions.ts"
+    "./api/sessions": "./src/api/sessions.ts",
+    "./realtime": "./src/realtime.ts",
+    "./live": "./src/live.ts"
   },
   "scripts": {
     "lint": "eslint src",

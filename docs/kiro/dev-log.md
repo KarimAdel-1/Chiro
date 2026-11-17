@@ -555,3 +555,13 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - Electron's `net.fetch` hides the `Location` header of a manual redirect; the dev-only sign-in follower uses Node's `fetch`.
   - Moving the tokens broke the colour-contrast test, which read `globals.css`; it reads the shared theme now.
 - **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); `pnpm --filter @ii/desktop test` 18; `pnpm --filter @ii/desktop test:e2e` 1 (Electron, stubbed API); `pnpm licenses:check`; `pnpm test:hooks`; the web settings page re-captured at 1440 and 390 px with no console errors after the theme move.
+
+### 2026-11-17 · Spec 06 task 23: capture, audio check, consent and direct transcription (partly)
+
+- **What came out:** the desktop app can now run a session. Setup picks video call or in person; the audio check shows a meter per channel and passes each after 2 seconds of sound, warns about headphones and low disk space, and sends nothing anywhere. The consent screen shows the workspace's script and notice; declining ends without capture. Start opens only when everything has passed. During the session a hidden window captures the audio, main transcribes each channel directly with the provider (a short-lived secret per channel, renewed before it expires), drops echo from the speakers, and sends only the text to the realtime service.
+- **Not built yet:** automatic speaker labels in person (D29). They need file transcription with the provider key, which the app doesn't hold, and routing audio through our server would break the rule that audio never reaches it; the owner's room recording (task 1.5) is also still to come. In person, pieces show as "Speaker?" for now.
+- **What went wrong and how it was fixed:**
+  - The first end-to-end run "passed" the audio check too early: `getByText("Passed")` matched the hint text "each channel has passed" (Playwright matches substrings, ignoring case). The locator is exact now, and the screenshot shows the real pass.
+  - Picking a mode waited for the running check to stop before the radio changed, so a fast click didn't take; the mode now changes at once and the check stops in the background.
+  - Chromium's default fake microphone only beeps, too briefly to hold a 2-second check; the test generates its own tone pattern and plays it through `--use-file-for-fake-audio-capture`.
+- **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); `pnpm --filter @ii/desktop test` 38; `pnpm --filter @ii/desktop test:e2e` 2 (run twice); `pnpm licenses:check`; `pnpm test:hooks`.

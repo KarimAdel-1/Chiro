@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./capture": "./src/capture.ts",
     "./health-server": "./src/health-server.ts",
     "./testing/no-network": "./src/testing/no-network.ts",
     "./testing/cv-fixtures": "./src/testing/cv-fixtures.ts"

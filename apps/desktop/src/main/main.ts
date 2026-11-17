@@ -1,26 +1,57 @@
-import { readFile } from "node:fs/promises";
+import { readFile, statfs } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
-import { IPC_EVENTS, IPC_INVOKE, type IpcEventChannel } from "@ii/validation/desktop-ipc";
-import { BrowserWindow, app, ipcMain, protocol, safeStorage, session, shell } from "electron";
+import {
+  CaptureFailure,
+  CaptureLevel,
+  CapturePcm,
+  IPC_EVENTS,
+  IPC_INVOKE,
+  type CaptureCommand,
+  type IpcEventChannel,
+} from "@ii/validation/desktop-ipc";
+import {
+  BrowserWindow,
+  app,
+  desktopCapturer,
+  ipcMain,
+  protocol,
+  safeStorage,
+  session,
+  shell,
+} from "electron";
 import { ApiError } from "./api";
+import { CaptureController } from "./capture/capture-controller";
+import { FIXTURE_LINES } from "./capture/fixture";
+import { ChannelStt } from "./capture/stt";
 import { DesktopController } from "./controller";
-import { IpcRefused, RENDERER_ORIGIN, dispatch, isRendererUrl } from "./ipc";
+import { RealtimeClient } from "./live/realtime-client";
+import { IpcRefused, RENDERER_ORIGIN, dispatch, isRendererUrl, type IpcHandlers } from "./ipc";
 import { PrefsStore } from "./prefs";
 import { TokenStore } from "./token-store";
 
 /**
  * Electron main (spec 06 task 22.1). The renderer is served from `app://renderer` with a strict
  * CSP, runs sandboxed with context isolation and no Node, can't navigate away or open windows,
- * and talks to main only through the checked IPC surface. API calls, tokens and (later) the
- * transcription connections live here.
+ * and talks to main only through the checked IPC surface. API calls, tokens, the transcription
+ * connections and the realtime socket live here; audio comes from a hidden capture window.
  */
 
 const dev = !app.isPackaged;
 const API_URL = process.env.KIVRA_API_URL ?? (dev ? "http://localhost:3000" : "https://kivra.app");
 const REALTIME_URL =
-  process.env.KIVRA_REALTIME_URL ?? (dev ? "ws://localhost:4200" : "wss://live.kivra.app");
+  process.env.KIVRA_REALTIME_URL ?? (dev ? "ws://localhost:4200/ws" : "wss://kivra.app/ws");
 // Tests point the app at a throwaway profile; packaged builds always use the real one.
 if (dev && process.env.KIVRA_USER_DATA) app.setPath("userData", process.env.KIVRA_USER_DATA);
+// Tests only: Chromium's synthetic microphone (a tone) instead of a real device.
+if (dev && process.env.KIVRA_FAKE_MEDIA === "1") {
+  app.commandLine.appendSwitch("use-fake-device-for-media-stream");
+  app.commandLine.appendSwitch("use-fake-ui-for-media-stream");
+  if (process.env.KIVRA_FAKE_AUDIO_FILE)
+    app.commandLine.appendSwitch(
+      "use-file-for-fake-audio-capture",
+      process.env.KIVRA_FAKE_AUDIO_FILE,
+    );
+}
 
 const RENDERER_DIR = join(__dirname, "renderer");
 const CSP = [
@@ -57,26 +88,88 @@ if (process.defaultApp && process.argv[1])
 else app.setAsDefaultProtocolClient("kivra");
 
 let win: BrowserWindow | null = null;
+let captureWin: BrowserWindow | null = null;
 
 function send<C extends IpcEventChannel>(channel: C, data: unknown) {
   const ok = IPC_EVENTS[channel].safeParse(data);
   if (ok.success && win && !win.isDestroyed()) win.webContents.send(channel, ok.data);
 }
 
+const tokens = new TokenStore(join(app.getPath("userData"), "session.bin"), {
+  isAvailable: () => safeStorage.isEncryptionAvailable(),
+  encrypt: (s) => safeStorage.encryptString(s),
+  decrypt: (b) => safeStorage.decryptString(b),
+});
+const prefs = new PrefsStore(join(app.getPath("userData"), "prefs.json"));
+
 const controller = new DesktopController({
   apiUrl: API_URL,
   version: app.getVersion(),
-  tokens: new TokenStore(join(app.getPath("userData"), "session.bin"), {
-    isAvailable: () => safeStorage.isEncryptionAvailable(),
-    encrypt: (s) => safeStorage.encryptString(s),
-    decrypt: (b) => safeStorage.decryptString(b),
-  }),
-  prefs: new PrefsStore(join(app.getPath("userData"), "prefs.json")),
+  tokens,
+  prefs,
   openExternal: async (url) => {
     if (dev && process.env.KIVRA_E2E_FOLLOW_SIGN_IN === "1") return followRedirect(url);
     await shell.openExternal(url);
   },
   emitAuth: (state) => send("event:auth", state),
+});
+
+/** The hidden window that runs the audio graph (design "Capture path"); created on demand. */
+function captureWindow(): BrowserWindow {
+  if (captureWin && !captureWin.isDestroyed()) return captureWin;
+  captureWin = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      preload: join(__dirname, "capture-preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      // Audio keeps flowing while the window is hidden.
+      backgroundThrottling: false,
+      devTools: dev,
+    },
+  });
+  captureWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  captureWin.webContents.on("will-navigate", (e) => e.preventDefault());
+  void captureWin.loadURL(`${RENDERER_ORIGIN}/capture/index.html`);
+  return captureWin;
+}
+
+function sendCapture(cmd: CaptureCommand) {
+  const w = captureWindow();
+  if (w.webContents.isLoading())
+    w.webContents.once("did-finish-load", () => w.webContents.send("capture-cmd", cmd));
+  else w.webContents.send("capture-cmd", cmd);
+}
+
+const capture = new CaptureController({
+  api: controller.api,
+  workspaceId: () => controller.workspaceId(),
+  window: { send: sendCapture },
+  emit: (channel, data) => send(channel, data),
+  realtime: ({ workspaceId, sessionId, onMessage, onState }) =>
+    new RealtimeClient({
+      url: REALTIME_URL,
+      workspaceId,
+      sessionId,
+      getToken: () => tokens.get(),
+      userAgent: `KivraDesktop/${app.getVersion()}`,
+      events: { onMessage, onState },
+    }),
+  stt: ({ mint, onPartial, onFinal, onState }) =>
+    new ChannelStt({
+      mint,
+      fixtureLines: FIXTURE_LINES,
+      events: { onPartial, onFinal, onState, onError: () => undefined },
+    }),
+  micDeviceId: async () => (await prefs.get()).micDeviceId,
+  freeBytes: async () => {
+    const st = await statfs(app.getPath("userData"));
+    return st.bavail * st.bsize;
+  },
+  version: app.getVersion(),
+  device: { os: process.platform, arch: process.arch },
 });
 
 /** Dev and tests only: follow the sign-in page's redirect instead of opening a browser. */
@@ -105,11 +198,24 @@ app.on("open-url", (e, url) => {
 });
 
 function registerIpc() {
-  const handlers = controller.handlers();
+  const handlers = {
+    ...controller.handlers(),
+    "consent:submit": ({ interviewId, consent }) => capture.consent(interviewId, consent),
+    "capture:check": async ({ mode, micDeviceId }) => capture.check(mode, micDeviceId),
+    "capture:stopCheck": async () => capture.stopCheck(),
+    "capture:start": (p) => capture.start(p),
+    "capture:end": () => capture.end(),
+    "copilot:send": async ({ message }) => {
+      capture.send(message);
+      return { sent: true };
+    },
+  } satisfies IpcHandlers;
   for (const channel of Object.keys(IPC_INVOKE)) {
     ipcMain.handle(channel, async (event, payload: unknown) => {
       const frame = event.senderFrame;
       try {
+        // Only the app's own window may call; the capture window has no invoke bridge anyway.
+        if (event.sender !== win?.webContents) throw new IpcRefused("UNTRUSTED_SENDER");
         const data = await dispatch(handlers, channel, payload, {
           url: frame?.url,
           isMainFrame: !!frame && frame === event.sender.mainFrame,
@@ -128,6 +234,24 @@ function registerIpc() {
       }
     });
   }
+}
+
+/** Messages from the capture window: only from it, each checked (design "Capture path"). */
+function registerCaptureIpc() {
+  const fromCapture = (e: Electron.IpcMainEvent) =>
+    !!captureWin && e.sender === captureWin.webContents;
+  ipcMain.on("capture:level", (e, data: unknown) => {
+    const m = CaptureLevel.safeParse(data);
+    if (fromCapture(e) && m.success) capture.onLevel(m.data.channel, m.data.db, m.data.ms);
+  });
+  ipcMain.on("capture:pcm", (e, data: unknown) => {
+    const m = CapturePcm.safeParse(data);
+    if (fromCapture(e) && m.success) capture.onPcm(m.data.channel, m.data.pcm);
+  });
+  ipcMain.on("capture:failed", (e, data: unknown) => {
+    const m = CaptureFailure.safeParse(data);
+    if (fromCapture(e) && m.success) capture.onFailed(m.data.code);
+  });
 }
 
 function serveRenderer() {
@@ -186,15 +310,30 @@ function createWindow() {
 }
 
 void app.whenReady().then(() => {
-  // Microphone only (the audio check and capture, task 23), and only for the app's own page.
+  // Audio only, and only for the app's own pages: the microphone (the app window lists devices;
+  // the capture window records) and the system loopback for the capture window.
+  const isOurs = (wc: Electron.WebContents | null) =>
+    !!wc && (wc === win?.webContents || wc === captureWin?.webContents);
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
-    cb(permission === "media" && wc === win?.webContents && isRendererUrl(details.requestingUrl));
+    const allowed =
+      (permission === "media" && isOurs(wc)) ||
+      (permission === "display-capture" && wc === captureWin?.webContents);
+    cb(allowed && isRendererUrl(details.requestingUrl));
   });
   session.defaultSession.setPermissionCheckHandler(
-    (_wc, permission, origin) => permission === "media" && isRendererUrl(origin),
+    (wc, permission, origin) => permission === "media" && isOurs(wc) && isRendererUrl(origin),
   );
+  // The system loopback (WASAPI) for the capture window only; the screen track it comes with
+  // is stopped in the window at once and never read.
+  session.defaultSession.setDisplayMediaRequestHandler(async (req, callback) => {
+    if (!captureWin || !req.frame || !isRendererUrl(req.frame.url)) return callback({});
+    const [screen] = await desktopCapturer.getSources({ types: ["screen"] });
+    if (!screen) return callback({});
+    callback({ video: screen, audio: "loopback" });
+  });
   serveRenderer();
   registerIpc();
+  registerCaptureIpc();
   createWindow();
   handleArgv(process.argv);
 });

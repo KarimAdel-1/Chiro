@@ -101,7 +101,7 @@ export class DesktopController {
     }
   }
 
-  private async workspaceId(): Promise<string> {
+  async workspaceId(): Promise<string> {
     const s = await this.state();
     if (!s.signedIn || !s.workspaceId) throw new ApiError(401, "UNAUTHENTICATED", "Sign in first.");
     return s.workspaceId;

@@ -1,14 +1,22 @@
 import { cx } from "@ii/ui/live";
+import type { BriefingView } from "@ii/validation/api/sessions";
 import type { AuthStateView } from "@ii/validation/desktop-ipc";
 import { useEffect, useState } from "react";
 import { call, subscribe } from "./bridge";
 import { Button, LogoMark } from "./kit";
 import { Briefing } from "./screens/briefing";
+import { Live } from "./screens/live";
+import { Setup } from "./screens/setup";
 import { SignIn } from "./screens/sign-in";
 import { Settings } from "./screens/settings";
 import { Today } from "./screens/today";
 
-type Route = { name: "today" } | { name: "briefing"; id: string } | { name: "settings" };
+type Route =
+  | { name: "today" }
+  | { name: "briefing"; id: string }
+  | { name: "setup"; id: string }
+  | { name: "live"; briefing: BriefingView; mode: "video_call" | "in_person" }
+  | { name: "settings" };
 
 /** The desktop app's frame: sign-in, then Today, a briefing and Settings (task 22.3). */
 export function App() {
@@ -67,7 +75,7 @@ export function App() {
               ["settings", "Settings"],
             ] as const
           ).map(([name, label]) => {
-            const active = route.name === name || (name === "today" && route.name === "briefing");
+            const active = route.name === name || (name === "today" && route.name !== "settings");
             return (
               <button
                 key={name}
@@ -101,7 +109,23 @@ export function App() {
             onOpen={(id) => setRoute({ name: "briefing", id })}
           />
         ) : route.name === "briefing" ? (
-          <Briefing interviewId={route.id} onBack={() => setRoute({ name: "today" })} />
+          <Briefing
+            interviewId={route.id}
+            onBack={() => setRoute({ name: "today" })}
+            onSetup={() => setRoute({ name: "setup", id: route.id })}
+          />
+        ) : route.name === "setup" ? (
+          <Setup
+            interviewId={route.id}
+            onBack={() => setRoute({ name: "briefing", id: route.id })}
+            onStarted={({ briefing, mode }) => setRoute({ name: "live", briefing, mode })}
+          />
+        ) : route.name === "live" ? (
+          <Live
+            briefing={route.briefing}
+            mode={route.mode}
+            onEnded={() => setRoute({ name: "today" })}
+          />
         ) : (
           <Settings user={auth.user} workspaceName={ws?.name ?? null} onSignOut={signOut} />
         )}

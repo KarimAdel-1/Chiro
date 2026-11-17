@@ -27,6 +27,7 @@ if (process.argv.includes("--win")) {
 const pkg = JSON.parse(await readFile(join(here, "package.json"), "utf8"));
 await rm(out, { recursive: true, force: true });
 await mkdir(join(out, "renderer", "fonts"), { recursive: true });
+await mkdir(join(out, "renderer", "capture"), { recursive: true });
 
 const common = { bundle: true, logLevel: "warning", legalComments: "none", sourcemap: false };
 await Promise.all([
@@ -51,6 +52,25 @@ await Promise.all([
   }),
   build({
     ...common,
+    entryPoints: [join(src, "preload", "capture-preload.ts")],
+    outfile: join(out, "capture-preload.cjs"),
+    platform: "node",
+    format: "cjs",
+    target: "chrome140",
+    external: ["electron"],
+  }),
+  // The hidden capture window's audio graph (design "Capture path").
+  build({
+    ...common,
+    entryPoints: [join(src, "capture", "capture.ts")],
+    outfile: join(out, "renderer", "capture", "capture.js"),
+    platform: "browser",
+    format: "iife",
+    target: "chrome140",
+    minify: true,
+  }),
+  build({
+    ...common,
     entryPoints: [join(src, "renderer", "main.tsx")],
     outfile: join(out, "renderer", "renderer.js"),
     platform: "browser",
@@ -69,6 +89,8 @@ const css = await postcss([tailwind({ base: here, optimize: { minify: true } })]
 );
 await writeFile(join(out, "renderer", "styles.css"), css.css);
 await copyFile(join(src, "renderer", "index.html"), join(out, "renderer", "index.html"));
+for (const f of ["index.html", "tap-worklet.js"])
+  await copyFile(join(src, "capture", f), join(out, "renderer", "capture", f));
 await copyFile(join(web, "src", "assets", "kivra-mark-128.png"), join(out, "renderer", "mark.png"));
 await copyFile(
   join(web, "node_modules", "geist", "dist", "fonts", "geist-sans", "Geist-Variable.woff2"),

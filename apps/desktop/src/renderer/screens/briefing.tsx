@@ -48,7 +48,15 @@ function Sources({ sources, b }: { sources: Source[]; b: BriefingView }) {
   );
 }
 
-export function Briefing({ interviewId, onBack }: { interviewId: string; onBack: () => void }) {
+export function Briefing({
+  interviewId,
+  onBack,
+  onSetup,
+}: {
+  interviewId: string;
+  onBack: () => void;
+  onSetup: () => void;
+}) {
   const [b, setB] = useState<BriefingView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,12 +93,9 @@ export function Briefing({ interviewId, onBack }: { interviewId: string; onBack:
                   {b.interview.plannedDurationMin} min
                 </p>
               </div>
-              <div className="hidden shrink-0 flex-col items-end gap-1.5 sm:flex">
-                <Button disabled title="Audio setup comes with the next update">
-                  Set up capture
-                </Button>
-                <span className="text-[11.5px] text-subtle">Audio setup is coming next</span>
-              </div>
+              <Button className="shrink-0" onClick={onSetup}>
+                Set up capture
+              </Button>
             </div>
           </Panel>
 
