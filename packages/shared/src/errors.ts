@@ -32,6 +32,21 @@ export type ErrorCode =
   | "PLAN_LIMIT_REACHED"
   | "BLOCKED_CONTENT"
   | "NO_PROFILE"
+  // Spec 06 (desktop, live copilot, practice)
+  | "DESKTOP_CODE_INVALID"
+  | "NOTICE_CHANGED"
+  | "CONSENT_REQUIRED"
+  | "CONSENT_MISMATCH"
+  | "SESSION_IN_PROGRESS"
+  | "SESSION_NOT_ACTIVE"
+  | "SESSION_STATE_INVALID"
+  | "RECORDING_OFF"
+  | "CHUNK_CONFLICT"
+  | "UPLOAD_INCOMPLETE"
+  | "STT_UNAVAILABLE"
+  | "CAPTURE_QUOTA_EXCEEDED"
+  | "RATE_LIMITED"
+  | "PRACTICE_LIMIT_REACHED"
   | "INTERNAL";
 
 export class DomainError extends Error {
@@ -124,6 +139,53 @@ export const errors = {
       "NO_PROFILE",
       "No CV analysis: this candidate has no parsed CV for this interview.",
     ),
+  // Spec 06. Messages never echo transcript, CV or persona content.
+  desktopCodeInvalid: () =>
+    new DomainError("DESKTOP_CODE_INVALID", "This sign-in link has expired. Sign in again."),
+  noticeChanged: () =>
+    new DomainError(
+      "NOTICE_CHANGED",
+      "The recording notice changed. Read the new text to the candidate and confirm again.",
+    ),
+  consentRequired: () =>
+    new DomainError("CONSENT_REQUIRED", "Confirm the candidate's consent before starting."),
+  consentMismatch: () =>
+    new DomainError("CONSENT_MISMATCH", "The session record doesn't match this session's consent."),
+  sessionInProgress: () =>
+    new DomainError(
+      "SESSION_IN_PROGRESS",
+      "This interview is already in progress elsewhere or still syncing.",
+    ),
+  sessionNotActive: () =>
+    new DomainError("SESSION_NOT_ACTIVE", "This session isn't running any more."),
+  sessionStateInvalid: () =>
+    new DomainError("SESSION_STATE_INVALID", "This session can't move to that state."),
+  recordingOff: () =>
+    new DomainError("RECORDING_OFF", "Recording is off for this session; nothing can be uploaded."),
+  chunkConflict: () =>
+    new DomainError(
+      "CHUNK_CONFLICT",
+      "A recording part was sent twice with different content. Stop and report it.",
+    ),
+  uploadIncomplete: (details?: Record<string, unknown>) =>
+    new DomainError("UPLOAD_INCOMPLETE", "Some recording parts are still missing.", details),
+  sttUnavailable: () =>
+    new DomainError(
+      "STT_UNAVAILABLE",
+      "Live transcription is unavailable right now. Recording continues.",
+    ),
+  captureQuotaExceeded: () =>
+    new DomainError(
+      "CAPTURE_QUOTA_EXCEEDED",
+      "This workspace has used its live minutes, or the session reached its maximum length.",
+    ),
+  rateLimited: (retryAfterMs: number) =>
+    new DomainError("RATE_LIMITED", "Too many requests. Try again in a moment.", { retryAfterMs }),
+  practiceLimitReached: () =>
+    new DomainError(
+      "PRACTICE_LIMIT_REACHED",
+      "This workspace has reached today's practice limit. Try again tomorrow.",
+    ),
 };
 
 const HTTP_STATUS: Record<ErrorCode, number> = {
@@ -154,6 +216,20 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   PLAN_LIMIT_REACHED: 409,
   BLOCKED_CONTENT: 422,
   NO_PROFILE: 409,
+  DESKTOP_CODE_INVALID: 400,
+  NOTICE_CHANGED: 409,
+  CONSENT_REQUIRED: 409,
+  CONSENT_MISMATCH: 409,
+  SESSION_IN_PROGRESS: 409,
+  SESSION_NOT_ACTIVE: 409,
+  SESSION_STATE_INVALID: 409,
+  RECORDING_OFF: 409,
+  CHUNK_CONFLICT: 409,
+  UPLOAD_INCOMPLETE: 409,
+  STT_UNAVAILABLE: 503,
+  CAPTURE_QUOTA_EXCEEDED: 429,
+  RATE_LIMITED: 429,
+  PRACTICE_LIMIT_REACHED: 429,
   INTERNAL: 500,
 };
 

@@ -1,17 +1,15 @@
-import { z } from "zod";
-
-/** Close codes (4xxx = application-defined). */
-export const CLOSE_UNAUTHENTICATED = 4401;
-export const CLOSE_INVALID_MESSAGE = 4400;
-
-/** Client → server messages. Every incoming frame is parsed with this schema (Req 12). */
-export const ClientMessage = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("ping"), id: z.string().max(64).optional() }),
-]);
-export type ClientMessage = z.infer<typeof ClientMessage>;
-
-/** Server → client messages. Later phases add transcript, suggestion and coverage messages. */
-export type ServerMessage =
-  { type: "pong"; id?: string } | { type: "error"; code: "INVALID_MESSAGE" };
-
-export const MAX_MESSAGE_BYTES = 64 * 1024;
+/**
+ * The realtime protocol lives in @ii/validation (spec 06 task 2.2) so the desktop app, the
+ * browser and this server share one definition. Re-exported here for the server's imports.
+ */
+export {
+  ClientMessage,
+  ServerMessage,
+  CLOSE_INVALID_MESSAGE,
+  CLOSE_UNAUTHENTICATED,
+  CLOSE_JOIN_REFUSED,
+  CLOSE_REPLACED,
+  MAX_MESSAGE_BYTES,
+  MAX_MESSAGES_PER_SECOND,
+} from "@ii/validation";
+export type { ClientMessageType, ServerMessageType } from "@ii/validation";

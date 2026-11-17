@@ -485,3 +485,17 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - D31: the simulated candidate behaves like a person in an interview (small talk, clarifying questions, a polite steer back from off-topic questions, a polite deflection of protected-topic questions, admitted gaps, always in character, instruction-like text treated as speech), with an eval case for each behaviour in task 14.1.
   - Previews on demo data (D30, one UI): shared live panels in `apps/web/src/components/live/` (transcript, suggestions with sources and key points, coverage with solid ink bars, persona card), the practice page inside the app shell and the desktop live window in normal and compact sizes. Development-only routes; tasks 12–14 move the panels to `packages/ui/src/live/` and connect them. Screenshots: `docs/kiro/media/spec-06-preview-*.png`.
 - **Verification:** `pnpm --filter @ii/web typecheck` and `lint` pass; `node tests/e2e/capture-live.mjs` at 1440, 390, 1280 and 420 px with no console errors.
+
+### 2026-11-17 · Spec 06 tasks 2–3: shared contracts, schema with RLS (0013), repositories
+
+- **Asked:** "proceed with all of the rest pls, commit, don't push till i say so, and log".
+- **What came out:**
+  - Task 2: the live contracts in `@ii/validation` (`live.ts`: suggestions, coverage, claims, weak spots; `realtime.ts`: every socket message with its limits, re-exported by `apps/realtime`; `api/sessions.ts`, `api/practice.ts`, `api/desktop.ts`; `desktop-ipc.ts`), five permissions and 14 error codes in `@ii/shared`, default notice wording and capture settings, `AI_FAKE` with `aiMode()`, the realtime timing defaults from the spike, and seven job names with ID-only payloads.
+  - Task 3: 18 tables in migration `0013_live_copilot.sql` with composite foreign keys, column-level grants, workspace RLS, four triggers (session status machine, consent bound once, suggestion moves, segment references from the same session) and the backfill of notice v1 and settings; repositories for capture settings, sessions and consents, the live tables and media. New workspaces get notice v1 and settings in the same transaction.
+- **Choices recorded in tasks.md:** the live source union is separate from spec 05's plan `SourceRef`, so plans can't accept transcript sources; no `FORCE ROW LEVEL SECURITY`, as in 0006–0012.
+- **What went wrong and how it was fixed:**
+  - The migration failed on the local database: it uses WIN1252, and a `→` inside a PL/pgSQL body can't be stored (22P05). Migration SQL is now ASCII only.
+  - FORCE RLS also binds the table owner, so the migration's own backfill was refused; dropped, matching the earlier migrations.
+  - Requiring `STT_MODEL_REALTIME` whenever AI is on broke workspace creation in the AI integration tests (500 from env validation). Only the token routes need it, so they will refuse instead.
+  - Known local-only failure: `seed.int.test.ts` stores "★" from a seeded CV, which the WIN1252 local database refuses; CI runs PostgreSQL with UTF-8.
+- **Verification:** `pnpm lint`, `pnpm typecheck` 11/11; `pnpm test`: shared 27, validation 60, ai 221, web 69 and the rest; `pnpm --filter @ii/database test:integration`: 122 pass, 2 skipped (21 new, 2 fast-check properties); web integration 297 pass with the two AI files re-run after the env fix (15 pass); format passes.

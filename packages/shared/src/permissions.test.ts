@@ -20,18 +20,25 @@ describe("permissions", () => {
           "interviews.read",
           "members.read",
           "pipeline.move",
+          "practice.run",
           "roles.read",
+          "sessions.read",
           "workspace.read",
         ],
         "interviewer": [
           "interviews.read",
           "plans.edit",
+          "practice.run",
+          "recordings.play",
+          "sessions.read",
+          "sessions.run",
           "workspace.read",
         ],
         "owner": [
           "audit.read",
           "candidates.manage",
           "candidates.read",
+          "capture_settings.manage",
           "interviews.manage",
           "interviews.read",
           "invitations.revoke",
@@ -41,8 +48,12 @@ describe("permissions", () => {
           "members.update_role",
           "pipeline.move",
           "plans.edit",
+          "practice.run",
+          "recordings.play",
           "roles.manage",
           "roles.read",
+          "sessions.read",
+          "sessions.run",
           "workspace.read",
           "workspace.update",
         ],
@@ -54,8 +65,12 @@ describe("permissions", () => {
           "members.read",
           "pipeline.move",
           "plans.edit",
+          "practice.run",
+          "recordings.play",
           "roles.manage",
           "roles.read",
+          "sessions.read",
+          "sessions.run",
           "workspace.read",
         ],
       }
@@ -139,5 +154,30 @@ describe("permissions", () => {
     expect(isRole("owner")).toBe(true);
     expect(isRole("superuser")).toBe(false);
     expect(isRole(42)).toBe(false);
+  });
+});
+
+describe("spec 06 permissions", () => {
+  it("lets owners, recruiters and interviewers run sessions; never hiring managers (D2, D15)", () => {
+    expect(can("owner", "sessions.run")).toBe(true);
+    expect(can("recruiter", "sessions.run")).toBe(true);
+    expect(can("interviewer", "sessions.run")).toBe(true);
+    expect(can("hiring_manager", "sessions.run")).toBe(false);
+  });
+
+  it("gives hiring managers session status only: no recordings (D15)", () => {
+    expect(can("hiring_manager", "sessions.read")).toBe(true);
+    expect(can("hiring_manager", "recordings.play")).toBe(false);
+  });
+
+  it("keeps capture settings with owners", () => {
+    for (const role of ["recruiter", "hiring_manager", "interviewer"] as const)
+      expect(can(role, "capture_settings.manage")).toBe(false);
+    expect(can("owner", "capture_settings.manage")).toBe(true);
+  });
+
+  it("lets every role practise (spec 06 design: practice.run for all four roles)", () => {
+    for (const role of ["owner", "recruiter", "hiring_manager", "interviewer"] as const)
+      expect(can(role, "practice.run")).toBe(true);
   });
 });

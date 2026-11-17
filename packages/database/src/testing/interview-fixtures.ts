@@ -19,6 +19,7 @@ import {
   insertProfile,
 } from "../repositories/candidates";
 import { insertDefaultRoundTypes } from "../repositories/round-types";
+import { insertDefaultCaptureSettings } from "../repositories/capture";
 import type { NewPlanItem } from "../repositories/plans";
 
 /** Spec 05 integration fixtures: a workspace ready for scheduling interviews. Test-only. */
@@ -74,6 +75,7 @@ export async function makeInterviewWorkspace(db: Database, tag: string): Promise
     await insertMembership(s, { userId: managerId, role: "hiring_manager" });
     await insertDefaultStages(s);
     await insertDefaultRoundTypes(s);
+    await insertDefaultCaptureSettings(s);
     const role = await insertRole(s, { title: `Role ${tag}`, createdBy: ownerId });
     const other = await insertRole(s, { title: `Other ${tag}`, createdBy: ownerId });
     const [requirement] = await replaceRequirements(s, role.id, [

@@ -71,3 +71,30 @@ describe("domain errors", () => {
     expect(isDomainError(new Error("x"))).toBe(false);
   });
 });
+
+describe("spec 06 codes", () => {
+  it("maps each new code to its design.md status with a safe message", () => {
+    const cases: [ReturnType<(typeof errors)[keyof typeof errors]>, number][] = [
+      [errors.desktopCodeInvalid(), 400],
+      [errors.noticeChanged(), 409],
+      [errors.consentRequired(), 409],
+      [errors.consentMismatch(), 409],
+      [errors.sessionInProgress(), 409],
+      [errors.sessionNotActive(), 409],
+      [errors.sessionStateInvalid(), 409],
+      [errors.recordingOff(), 409],
+      [errors.chunkConflict(), 409],
+      [errors.uploadIncomplete(), 409],
+      [errors.sttUnavailable(), 503],
+      [errors.captureQuotaExceeded(), 429],
+      [errors.rateLimited(1000), 429],
+      [errors.practiceLimitReached(), 429],
+    ];
+    for (const [e, status] of cases) {
+      expect(httpStatusFor(e.code)).toBe(status);
+      expect(e.message.length).toBeGreaterThan(10);
+      expect(e.code).toMatch(/^[A-Z_]+$/);
+    }
+    expect(errors.rateLimited(2500).details).toEqual({ retryAfterMs: 2500 });
+  });
+});

@@ -17,6 +17,21 @@ export const JOBS = {
   aiWorkflowRun: "ai.workflow.run",
   /** Start the `interview.prep` workflow for a newly scheduled interview (spec 05 Req 4.1). */
   interviewPrepStart: "interview.prep.start",
+  // Spec 06: recordings, sessions, retention and practice. IDs only.
+  /** Verify a channel's uploaded chunks and compose the full recording (Req 11). */
+  mediaFinalize: "media.finalize",
+  /** Move a synced session to completed or failed (Req 25). */
+  sessionFinalize: "session.finalize",
+  /** Every 5 minutes: abandoned sessions, the 7-day limit, open live runs. */
+  sessionSweep: "session.sweep",
+  /** Daily: delete recordings past retention (Req 28.1). */
+  recordingRetention: "recording.retention",
+  /** Daily: blank transcript, claim and note text past retention (Req 28.2). */
+  transcriptRetention: "transcript.retention",
+  /** Daily: delete practice sessions past their expiry (Req 33.3). */
+  practicePurge: "practice.purge",
+  /** Daily: delete expired term explanations (Req 22). */
+  termCachePurge: "term_cache.purge",
 } as const;
 
 export type JobName = (typeof JOBS)[keyof typeof JOBS];
@@ -48,6 +63,22 @@ export const InterviewJobPayload = z.strictObject({
 });
 export type InterviewJobPayload = z.infer<typeof InterviewJobPayload>;
 
+export const SessionJobPayload = z.strictObject({
+  workspaceId: z.uuid(),
+  sessionId: z.uuid(),
+});
+export type SessionJobPayload = z.infer<typeof SessionJobPayload>;
+
+export const MediaJobPayload = z.strictObject({
+  workspaceId: z.uuid(),
+  mediaAssetId: z.uuid(),
+});
+export type MediaJobPayload = z.infer<typeof MediaJobPayload>;
+
+/** Scheduled sweeps carry nothing: they find their own rows, workspace by workspace. */
+export const SweepJobPayload = z.strictObject({});
+export type SweepJobPayload = z.infer<typeof SweepJobPayload>;
+
 export const JOB_PAYLOADS = {
   "cv.extract.failed": DocumentJobPayload,
   "cv.extract": DocumentJobPayload,
@@ -56,6 +87,13 @@ export const JOB_PAYLOADS = {
   "ai.workflow.run.failed": WorkflowJobPayload,
   "ai.workflow.run": WorkflowJobPayload,
   "interview.prep.start": InterviewJobPayload,
+  "media.finalize": MediaJobPayload,
+  "session.finalize": SessionJobPayload,
+  "session.sweep": SweepJobPayload,
+  "recording.retention": SweepJobPayload,
+  "transcript.retention": SweepJobPayload,
+  "practice.purge": SweepJobPayload,
+  "term_cache.purge": SweepJobPayload,
 } as const satisfies Record<JobName, z.ZodType>;
 
 export type JobPayload<N extends JobName> = z.infer<(typeof JOB_PAYLOADS)[N]>;
@@ -71,6 +109,14 @@ type QueueSettings = {
   retentionSeconds: number;
   deadLetter?: JobName;
 };
+
+const SWEEP = {
+  retryLimit: 2,
+  retryDelay: 60,
+  retryBackoff: true,
+  expireInSeconds: 900,
+  retentionSeconds: DAY,
+} as const;
 
 /**
  * Queue settings. pg-boss's `createQueue` keeps the FIRST caller's settings
@@ -132,4 +178,24 @@ export const JOB_QUEUE_OPTIONS = {
     expireInSeconds: 600,
     retentionSeconds: 90 * DAY,
   },
+  // Spec 06. Finalize retries cover slow storage; sweeps are idempotent and rerun on schedule.
+  "media.finalize": {
+    retryLimit: 5,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 900,
+    retentionSeconds: 14 * DAY,
+  },
+  "session.finalize": {
+    retryLimit: 5,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 300,
+    retentionSeconds: 14 * DAY,
+  },
+  "session.sweep": SWEEP,
+  "recording.retention": SWEEP,
+  "transcript.retention": SWEEP,
+  "practice.purge": SWEEP,
+  "term_cache.purge": SWEEP,
 } as const satisfies Record<JobName, QueueSettings>;

@@ -12,12 +12,14 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  real,
   smallint,
   text,
   timestamp,
   unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
   JOB_ROLE_STATUSES,
@@ -40,6 +42,20 @@ import {
   type PlanGap,
   type PlanGeneration,
   type SourceRef,
+  CAPTURE_MODES,
+  CHANNELS,
+  CLAIM_KINDS,
+  COVERAGE_TARGET_TYPES,
+  SESSION_EVENT_TYPES,
+  SESSION_KINDS,
+  SESSION_STATUSES,
+  SPEAKER_ROLES,
+  SUGGESTION_ORIGINS,
+  SUGGESTION_STATUSES,
+  SUGGESTION_TYPES,
+  type LiveKeyPoint,
+  type LiveSourceRef,
+  type WeakSpot,
 } from "@ii/validation";
 
 /**
@@ -1024,3 +1040,613 @@ export type LlmUsageRow = typeof llmUsage.$inferSelect;
 export type WorkspaceAiLimits = typeof workspaceAiLimits.$inferSelect;
 export type KbDocument = typeof kbDocuments.$inferSelect;
 export type KbChunk = typeof kbChunks.$inferSelect;
+
+/* =============================================================================================
+ * Phase 3: desktop app, live copilot and practice interviews (spec 06, design.md "Data model").
+ * Tenant tables use composite foreign keys on the workspace. RLS, grants, the triggers (status
+ * moves, consent binding, suggestion moves, segment references), the `on delete set null (col)`
+ * FKs and the backfill are in the custom part of migration 0013.
+ * ===========================================================================================*/
+
+export const consentMode = pgEnum("consent_mode", ["notice_only", "explicit_agreement"]);
+export const consentOutcome = pgEnum("consent_outcome", ["confirmed", "declined"]);
+export const candidateAgreement = pgEnum("candidate_agreement", [
+  "agreed",
+  "declined",
+  "not_asked",
+]);
+export const sessionKind = pgEnum("session_kind", SESSION_KINDS);
+export const captureMode = pgEnum("capture_mode", CAPTURE_MODES);
+export const sessionStatus = pgEnum("session_status", SESSION_STATUSES);
+export const sessionEndedReason = pgEnum("session_ended_reason", [
+  "ended",
+  "abandoned",
+  "time_limit",
+  "max_duration",
+  "access_lost",
+]);
+export const sessionEventType = pgEnum("session_event_type", SESSION_EVENT_TYPES);
+export const speakerRole = pgEnum("speaker_role", SPEAKER_ROLES);
+export const transcriptChannel = pgEnum("transcript_channel", CHANNELS);
+export const coverageTargetType = pgEnum("coverage_target_type", COVERAGE_TARGET_TYPES);
+export const coverageEventLevel = pgEnum("coverage_event_level", ["touched", "covered"]);
+export const coverageOverrideState = pgEnum("coverage_override_state", ["covered", "not_covered"]);
+export const suggestionType = pgEnum("suggestion_type", SUGGESTION_TYPES);
+export const suggestionOrigin = pgEnum("suggestion_origin", SUGGESTION_ORIGINS);
+export const suggestionStatus = pgEnum("suggestion_status", SUGGESTION_STATUSES);
+export const claimKind = pgEnum("claim_kind", CLAIM_KINDS);
+export const noteKind = pgEnum("note_kind", ["note", "flag"]);
+export const mediaChannel = pgEnum("media_channel", ["mic", "system"]);
+export const uploadStatus = pgEnum("upload_status", ["uploading", "complete", "failed"]);
+export const personaOrigin = pgEnum("persona_origin", ["seed", "generated"]);
+
+/** One-time desktop sign-in codes (D1). Not tenant-owned, like the Better Auth tables. */
+export const desktopAuthCodes = pgTable("desktop_auth_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  codeChallenge: text("code_challenge").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Immutable notice versions (Req 4): a change creates version N+1. */
+export const noticeVersions = pgTable(
+  "notice_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    version: integer("version").notNull(),
+    invitationLine: text("invitation_line").notNull(),
+    noticeText: text("notice_text").notNull(),
+    readAloudScript: text("read_aloud_script").notNull(),
+    consentMode: consentMode("consent_mode").notNull(),
+    recordingEnabled: boolean("recording_enabled").notNull(),
+    /** Null only for the version 1 rows the migration backfilled. */
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("notice_versions_workspace_id_id").on(t.workspaceId, t.id),
+    unique("notice_versions_workspace_version").on(t.workspaceId, t.version),
+    check("notice_versions_version", sql`${t.version} >= 1`),
+  ],
+);
+
+export const workspaceCaptureSettings = pgTable(
+  "workspace_capture_settings",
+  {
+    workspaceId: uuid("workspace_id")
+      .primaryKey()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    currentNoticeVersionId: uuid("current_notice_version_id").notNull(),
+    recordingRetentionDays: integer("recording_retention_days").notNull().default(90),
+    transcriptRetentionDays: integer("transcript_retention_days").notNull().default(365),
+    practiceRetentionDays: integer("practice_retention_days").notNull().default(7),
+    practiceSessionCapUsd: usd("practice_session_cap_usd").notNull().default(0.5),
+    practiceDailyCapUsd: usd("practice_daily_cap_usd").notNull().default(3),
+    liveMinutesQuotaMonth: integer("live_minutes_quota_month"),
+    sessionMaxMinutes: integer("session_max_minutes").notNull().default(120),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "workspace_capture_settings_notice_fk",
+      columns: [t.workspaceId, t.currentNoticeVersionId],
+      foreignColumns: [noticeVersions.workspaceId, noticeVersions.id],
+    }),
+    check(
+      "workspace_capture_settings_valid",
+      sql`${t.recordingRetentionDays} >= 1 AND ${t.transcriptRetentionDays} >= 1
+          AND ${t.practiceRetentionDays} BETWEEN 1 AND 90 AND ${t.practiceSessionCapUsd} >= 0
+          AND ${t.practiceDailyCapUsd} >= 0 AND ${t.sessionMaxMinutes} BETWEEN 10 AND 600
+          AND (${t.liveMinutesQuotaMonth} IS NULL OR ${t.liveMinutesQuotaMonth} >= 0)`,
+    ),
+  ],
+);
+
+/** Consent before capture (Req 5). Server time; bound to one session, once (trigger). */
+export const interviewConsents = pgTable(
+  "interview_consents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    interviewId: uuid("interview_id").notNull(),
+    noticeVersionId: uuid("notice_version_id").notNull(),
+    consentMode: consentMode("consent_mode").notNull(),
+    outcome: consentOutcome("outcome").notNull(),
+    candidateAgreement: candidateAgreement("candidate_agreement").notNull(),
+    recordedBy: uuid("recorded_by")
+      .notNull()
+      .references(() => users.id),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+    sessionId: uuid("session_id").unique("interview_consents_session_unique"),
+  },
+  (t) => [
+    unique("interview_consents_workspace_id_id").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "interview_consents_interview_fk",
+      columns: [t.workspaceId, t.interviewId],
+      foreignColumns: [interviews.workspaceId, interviews.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "interview_consents_notice_fk",
+      columns: [t.workspaceId, t.noticeVersionId],
+      foreignColumns: [noticeVersions.workspaceId, noticeVersions.id],
+    }),
+    check(
+      "interview_consents_agreement",
+      sql`(${t.consentMode} = 'notice_only' AND ${t.candidateAgreement} = 'not_asked')
+          OR (${t.consentMode} = 'explicit_agreement' AND ${t.outcome} = 'confirmed'
+              AND ${t.candidateAgreement} = 'agreed')
+          OR (${t.consentMode} = 'explicit_agreement' AND ${t.outcome} = 'declined')`,
+    ),
+    index("interview_consents_interview_idx").on(t.workspaceId, t.interviewId),
+  ],
+);
+
+/** Fictional practice personas (D17). Never derived from a real candidate. */
+export const practicePersonas = pgTable(
+  "practice_personas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    roleId: uuid("role_id").notNull(),
+    name: text("name").notNull(),
+    seniority: text("seniority").notNull(),
+    background: text("background").notNull(),
+    strengths: text("strengths")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    gaps: text("gaps")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** A synthetic `CandidateProfileData` with ProfileFact IDs. */
+    profile: jsonb("profile").$type<Record<string, unknown>>().notNull(),
+    /** Answers used when the model is down or the budget is spent ("Scripted"). */
+    scriptedAnswers: jsonb("scripted_answers").$type<string[]>().notNull().default([]),
+    origin: personaOrigin("origin").notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("practice_personas_workspace_id_id").on(t.workspaceId, t.id),
+    unique("practice_personas_role_name").on(t.workspaceId, t.roleId, t.name),
+    foreignKey({
+      name: "practice_personas_role_fk",
+      columns: [t.workspaceId, t.roleId],
+      foreignColumns: [jobRoles.workspaceId, jobRoles.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Live and practice sessions (design.md "Status machine"). */
+export const interviewSessions = pgTable(
+  "interview_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    kind: sessionKind("kind").notNull(),
+    interviewId: uuid("interview_id"),
+    consentId: uuid("consent_id").unique("interview_sessions_consent_unique"),
+    noticeVersionId: uuid("notice_version_id"),
+    recordingEnabled: boolean("recording_enabled").notNull(),
+    practiceRoleId: uuid("practice_role_id"),
+    practiceRubricVersionId: uuid("practice_rubric_version_id"),
+    practicePersonaId: uuid("practice_persona_id"),
+    practiceWeakSpots: jsonb("practice_weak_spots").$type<WeakSpot[]>(),
+    startedBy: uuid("started_by")
+      .notNull()
+      .references(() => users.id),
+    captureMode: captureMode("capture_mode").notNull(),
+    status: sessionStatus("status").notNull().default("in_progress"),
+    failureCode: text("failure_code"),
+    endedReason: sessionEndedReason("ended_reason"),
+    scheduledStart: timestamp("scheduled_start", { withTimezone: true }),
+    actualStartedAt: timestamp("actual_started_at", { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    durationMs: integer("duration_ms"),
+    lastClientAt: timestamp("last_client_at", { withTimezone: true }).notNull().defaultNow(),
+    /** FK `on delete set null (copilot_run_id)` in migration 0013. */
+    copilotRunId: uuid("copilot_run_id"),
+    aiCostUsd: usd("ai_cost_usd").notNull().default(0),
+    rollingSummary: text("rolling_summary"),
+    summaryThroughSeq: integer("summary_through_seq"),
+    appVersion: text("app_version"),
+    deviceInfo: jsonb("device_info").$type<{ os: string; arch: string }>(),
+    audioQuality: jsonb("audio_quality").$type<{ warnings: number; codes: string[] }>(),
+    screenShareWarningAcknowledged: boolean("screen_share_warning_acknowledged"),
+    questionsAsked: integer("questions_asked"),
+    finalCoverage: jsonb("final_coverage").$type<unknown[]>(),
+    /** Pauses and reconnects from the session record (counts and offsets only). */
+    record: jsonb("record").$type<Record<string, unknown>>(),
+    recordSyncedAt: timestamp("record_synced_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    textPurgedAt: timestamp("text_purged_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("interview_sessions_workspace_id_id").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "interview_sessions_interview_fk",
+      columns: [t.workspaceId, t.interviewId],
+      foreignColumns: [interviews.workspaceId, interviews.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "interview_sessions_consent_fk",
+      columns: [t.workspaceId, t.consentId],
+      foreignColumns: [interviewConsents.workspaceId, interviewConsents.id],
+    }),
+    foreignKey({
+      name: "interview_sessions_notice_fk",
+      columns: [t.workspaceId, t.noticeVersionId],
+      foreignColumns: [noticeVersions.workspaceId, noticeVersions.id],
+    }),
+    foreignKey({
+      name: "interview_sessions_practice_role_fk",
+      columns: [t.workspaceId, t.practiceRoleId],
+      foreignColumns: [jobRoles.workspaceId, jobRoles.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "interview_sessions_practice_rubric_fk",
+      columns: [t.workspaceId, t.practiceRubricVersionId],
+      foreignColumns: [rubricVersions.workspaceId, rubricVersions.id],
+    }),
+    foreignKey({
+      name: "interview_sessions_practice_persona_fk",
+      columns: [t.workspaceId, t.practicePersonaId],
+      foreignColumns: [practicePersonas.workspaceId, practicePersonas.id],
+    }).onDelete("cascade"),
+    check(
+      "interview_sessions_kind",
+      sql`(${t.kind} = 'interview' AND ${t.interviewId} IS NOT NULL AND ${t.consentId} IS NOT NULL
+           AND ${t.noticeVersionId} IS NOT NULL AND ${t.practiceRoleId} IS NULL
+           AND ${t.practicePersonaId} IS NULL AND ${t.practiceRubricVersionId} IS NULL
+           AND ${t.captureMode} <> 'browser')
+       OR (${t.kind} = 'practice' AND ${t.interviewId} IS NULL AND ${t.consentId} IS NULL
+           AND ${t.noticeVersionId} IS NULL AND ${t.practiceRoleId} IS NOT NULL
+           AND ${t.practicePersonaId} IS NOT NULL AND ${t.recordingEnabled} = false
+           AND ${t.captureMode} = 'browser')`,
+    ),
+    check("interview_sessions_cost", sql`${t.aiCostUsd} >= 0`),
+    uniqueIndex("interview_sessions_one_active")
+      .on(t.workspaceId, t.interviewId)
+      .where(sql`${t.status} IN ('in_progress', 'syncing') AND ${t.interviewId} IS NOT NULL`),
+    index("interview_sessions_interview_idx").on(t.workspaceId, t.interviewId),
+    index("interview_sessions_practice_idx")
+      .on(t.workspaceId, t.startedBy, t.actualStartedAt)
+      .where(sql`${t.kind} = 'practice'`),
+    index("interview_sessions_status_idx").on(t.workspaceId, t.status),
+  ],
+);
+
+/** A composite FK from a session child to its session, cascading. */
+const sessionFk = (name: string, t: { workspaceId: AnyPgColumn; sessionId: AnyPgColumn }) =>
+  foreignKey({
+    name,
+    columns: [t.workspaceId, t.sessionId],
+    foreignColumns: [interviewSessions.workspaceId, interviewSessions.id],
+  }).onDelete("cascade");
+
+export const sessionEvents = pgTable(
+  "session_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    sessionId: uuid("session_id").notNull(),
+    seq: integer("seq").notNull(),
+    atMs: integer("at_ms").notNull(),
+    type: sessionEventType("type").notNull(),
+    code: text("code"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("session_events_session_seq").on(t.sessionId, t.seq),
+    sessionFk("session_events_session_fk", t),
+  ],
+);
+
+export const sessionSpeakers = pgTable(
+  "session_speakers",
+  {
+    workspaceId: workspaceId(),
+    sessionId: uuid("session_id").notNull(),
+    speaker: text("speaker").notNull(),
+    role: speakerRole("role").notNull(),
+    setBy: uuid("set_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "session_speakers_pk", columns: [t.sessionId, t.speaker] }),
+    sessionFk("session_speakers_session_fk", t),
+  ],
+);
+
+export const transcriptSegments = pgTable(
+  "transcript_segments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    sessionId: uuid("session_id").notNull(),
+    seq: integer("seq").notNull(),
+    channel: transcriptChannel("channel").notNull(),
+    startMs: integer("start_ms").notNull(),
+    endMs: integer("end_ms").notNull(),
+    speaker: text("speaker").notNull(),
+    text: text("text"),
+    originalText: text("original_text"),
+    confidence: real("confidence"),
+    editedBy: uuid("edited_by").references(() => users.id, { onDelete: "set null" }),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+    purgedAt: timestamp("purged_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("transcript_segments_workspace_id_id").on(t.workspaceId, t.id),
+    unique("transcript_segments_session_seq").on(t.sessionId, t.seq),
+    sessionFk("transcript_segments_session_fk", t),
+    check("transcript_segments_times", sql`${t.startMs} >= 0 AND ${t.endMs} >= ${t.startMs}`),
+    index("transcript_segments_session_start_idx").on(t.sessionId, t.startMs),
+  ],
+);
+
+export const coverageEvents = pgTable(
+  "coverage_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    sessionId: uuid("session_id").notNull(),
+    turnSeq: integer("turn_seq").notNull(),
+    targetType: coverageTargetType("target_type").notNull(),
+    targetId: text("target_id").notNull(),
+    level: coverageEventLevel("level").notNull(),
+    segmentIds: uuid("segment_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    sessionFk("coverage_events_session_fk", t),
+    index("coverage_events_session_idx").on(t.sessionId, t.targetType, t.targetId),
+  ],
+);
+
+export const coverageOverrides = pgTable(
+  "coverage_overrides",
+  {
+    workspaceId: workspaceId(),
+    sessionId: uuid("session_id").notNull(),
+    targetType: coverageTargetType("target_type").notNull(),
+    targetId: text("target_id").notNull(),
+    state: coverageOverrideState("state").notNull(),
+    setBy: uuid("set_by")
+      .notNull()
+      .references(() => users.id),
+    setAt: timestamp("set_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: "coverage_overrides_pk",
+      columns: [t.sessionId, t.targetType, t.targetId],
+    }),
+    sessionFk("coverage_overrides_session_fk", t),
+  ],
+);
+
+export const suggestedQuestions = pgTable(
+  "suggested_questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    sessionId: uuid("session_id").notNull(),
+    turnSeq: integer("turn_seq").notNull(),
+    type: suggestionType("type").notNull(),
+    question: text("question").notNull(),
+    why: text("why").notNull(),
+    keyPoints: jsonb("key_points").$type<LiveKeyPoint[]>().notNull().default([]),
+    targets: jsonb("targets").$type<string[]>().notNull().default([]),
+    sources: jsonb("sources").$type<LiveSourceRef[]>().notNull(),
+    priority: smallint("priority").notNull().default(2),
+    origin: suggestionOrigin("origin").notNull(),
+    /** FK `on delete set null (plan_item_id)` to interview_plan_items in migration 0013. */
+    planItemId: uuid("plan_item_id"),
+    status: suggestionStatus("status").notNull().default("shown"),
+    shownAt: timestamp("shown_at", { withTimezone: true }).notNull().defaultNow(),
+    actedAt: timestamp("acted_at", { withTimezone: true }),
+    actedBy: uuid("acted_by").references(() => users.id, { onDelete: "set null" }),
+    actionId: uuid("action_id").unique("suggested_questions_action_unique"),
+  },
+  (t) => [
+    unique("suggested_questions_workspace_id_id").on(t.workspaceId, t.id),
+    sessionFk("suggested_questions_session_fk", t),
+    check("suggested_questions_sources", sql`jsonb_array_length(${t.sources}) >= 1`),
+    check("suggested_questions_priority", sql`${t.priority} BETWEEN 1 AND 3`),
+    index("suggested_questions_session_idx").on(t.sessionId, t.turnSeq),
+  ],
+);
+
+export const sessionClaims = pgTable(
+  "session_claims",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    sessionId: uuid("session_id").notNull(),
+    turnSeq: integer("turn_seq").notNull(),
+    kind: claimKind("kind").notNull(),
+    subject: text("subject"),
+    value: text("value"),
+    quote: text("quote"),
+    segmentIds: uuid("segment_ids").array().notNull(),
+    atMs: integer("at_ms").notNull(),
+    purgedAt: timestamp("purged_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("session_claims_workspace_id_id").on(t.workspaceId, t.id),
+    sessionFk("session_claims_session_fk", t),
+    check(
+      "session_claims_lengths",
+      sql`(${t.subject} IS NULL OR char_length(${t.subject}) <= 120)
+          AND (${t.value} IS NULL OR char_length(${t.value}) <= 200)
+          AND (${t.quote} IS NULL OR char_length(${t.quote}) <= 400)`,
+    ),
+    index("session_claims_session_idx").on(t.sessionId, t.kind),
+  ],
+);
+
+export const sessionClashes = pgTable(
+  "session_clashes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    sessionId: uuid("session_id").notNull(),
+    claimId: uuid("claim_id").notNull(),
+    otherClaimId: uuid("other_claim_id"),
+    profileFactId: text("profile_fact_id"),
+    suggestionId: uuid("suggestion_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    sessionFk("session_clashes_session_fk", t),
+    foreignKey({
+      name: "session_clashes_claim_fk",
+      columns: [t.workspaceId, t.claimId],
+      foreignColumns: [sessionClaims.workspaceId, sessionClaims.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "session_clashes_other_claim_fk",
+      columns: [t.workspaceId, t.otherClaimId],
+      foreignColumns: [sessionClaims.workspaceId, sessionClaims.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "session_clashes_suggestion_fk",
+      columns: [t.workspaceId, t.suggestionId],
+      foreignColumns: [suggestedQuestions.workspaceId, suggestedQuestions.id],
+    }).onDelete("cascade"),
+    check(
+      "session_clashes_one_other",
+      sql`(${t.otherClaimId} IS NULL) <> (${t.profileFactId} IS NULL)
+          AND (${t.profileFactId} IS NULL OR ${t.profileFactId} ~ '^f_[a-z0-9]{8,}$')`,
+    ),
+  ],
+);
+
+export const sessionNotes = pgTable(
+  "session_notes",
+  {
+    /** Client-generated, so a retried `note.add` stores one row. */
+    id: uuid("id").primaryKey(),
+    workspaceId: workspaceId(),
+    sessionId: uuid("session_id").notNull(),
+    kind: noteKind("kind").notNull(),
+    atMs: integer("at_ms").notNull(),
+    text: text("text"),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id),
+    purgedAt: timestamp("purged_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    sessionFk("session_notes_session_fk", t),
+    check("session_notes_text", sql`${t.text} IS NULL OR char_length(${t.text}) <= 1000`),
+    index("session_notes_session_idx").on(t.sessionId, t.atMs),
+  ],
+);
+
+export const mediaAssets = pgTable(
+  "media_assets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    sessionId: uuid("session_id").notNull(),
+    channel: mediaChannel("channel").notNull(),
+    mime: text("mime").notNull().default("audio/webm"),
+    /** Never sent to a client; signed URLs only. */
+    storageKey: text("storage_key").notNull(),
+    chunkCount: integer("chunk_count"),
+    sizeBytes: bigint("size_bytes", { mode: "number" }),
+    durationMs: integer("duration_ms"),
+    manifestSha256: text("manifest_sha256"),
+    uploadStatus: uploadStatus("upload_status").notNull().default("uploading"),
+    failureCode: text("failure_code"),
+    finalizeAttempts: integer("finalize_attempts").notNull().default(0),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deleteReason: text("delete_reason"),
+    ...timestamps,
+  },
+  (t) => [
+    unique("media_assets_workspace_id_id").on(t.workspaceId, t.id),
+    unique("media_assets_session_channel").on(t.sessionId, t.channel),
+    sessionFk("media_assets_session_fk", t),
+  ],
+);
+
+export const mediaChunks = pgTable(
+  "media_chunks",
+  {
+    workspaceId: workspaceId(),
+    mediaAssetId: uuid("media_asset_id").notNull(),
+    idx: integer("idx").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    sha256: text("sha256").notNull(),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "media_chunks_pk", columns: [t.mediaAssetId, t.idx] }),
+    foreignKey({
+      name: "media_chunks_asset_fk",
+      columns: [t.workspaceId, t.mediaAssetId],
+      foreignColumns: [mediaAssets.workspaceId, mediaAssets.id],
+    }).onDelete("cascade"),
+    check(
+      "media_chunks_valid",
+      sql`${t.idx} >= 0 AND ${t.sizeBytes} BETWEEN 1 AND 4194304 AND ${t.sha256} ~ '^[a-f0-9]{64}$'`,
+    ),
+  ],
+);
+
+/** Cached term explanations per workspace and role (D22). No session, no candidate. */
+export const termExplanations = pgTable(
+  "term_explanations",
+  {
+    workspaceId: workspaceId(),
+    roleId: uuid("role_id").notNull(),
+    termNorm: text("term_norm").notNull(),
+    text: text("text").notNull(),
+    agentVersion: integer("agent_version").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "term_explanations_pk", columns: [t.workspaceId, t.roleId, t.termNorm] }),
+    foreignKey({
+      name: "term_explanations_role_fk",
+      columns: [t.workspaceId, t.roleId],
+      foreignColumns: [jobRoles.workspaceId, jobRoles.id],
+    }).onDelete("cascade"),
+    check("term_explanations_text", sql`char_length(${t.text}) BETWEEN 1 AND 160`),
+  ],
+);
+
+export type NoticeVersion = typeof noticeVersions.$inferSelect;
+export type WorkspaceCaptureSettings = typeof workspaceCaptureSettings.$inferSelect;
+export type InterviewConsent = typeof interviewConsents.$inferSelect;
+export type InterviewSession = typeof interviewSessions.$inferSelect;
+export type SessionEvent = typeof sessionEvents.$inferSelect;
+export type TranscriptSegment = typeof transcriptSegments.$inferSelect;
+export type CoverageEvent = typeof coverageEvents.$inferSelect;
+export type CoverageOverride = typeof coverageOverrides.$inferSelect;
+export type SuggestedQuestion = typeof suggestedQuestions.$inferSelect;
+export type SessionClaim = typeof sessionClaims.$inferSelect;
+export type SessionNote = typeof sessionNotes.$inferSelect;
+export type MediaAsset = typeof mediaAssets.$inferSelect;
+export type MediaChunk = typeof mediaChunks.$inferSelect;
+export type PracticePersona = typeof practicePersonas.$inferSelect;
+export type TermExplanation = typeof termExplanations.$inferSelect;

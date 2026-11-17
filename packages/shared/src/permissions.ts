@@ -25,11 +25,28 @@ export const PERMISSIONS_LIST = [
   "interviews.read",
   "interviews.manage",
   "plans.edit",
+  // Phase 3 (spec 06): live sessions, recordings, capture settings and practice
+  "sessions.run",
+  "sessions.read",
+  "recordings.play",
+  "capture_settings.manage",
+  "practice.run",
 ] as const;
 export type Permission = (typeof PERMISSIONS_LIST)[number];
 
 /** Spec 05 Req 1.2: schedule, edit, cancel and delete interviews; edit and generate plans. */
 const INTERVIEWS: readonly Permission[] = ["interviews.read", "interviews.manage", "plans.edit"];
+
+/**
+ * Spec 06: running a live session (the service also requires assignment, D2), reading sessions,
+ * playing recordings and practice. Hiring managers read status and the session record only (D15).
+ */
+const SESSIONS: readonly Permission[] = [
+  "sessions.run",
+  "sessions.read",
+  "recordings.play",
+  "practice.run",
+];
 
 const PIPELINE: readonly Permission[] = [
   "roles.read",
@@ -51,8 +68,10 @@ const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     "audit.read",
     ...PIPELINE,
     ...INTERVIEWS,
+    ...SESSIONS,
+    "capture_settings.manage",
   ],
-  recruiter: ["workspace.read", "members.read", ...PIPELINE, ...INTERVIEWS],
+  recruiter: ["workspace.read", "members.read", ...PIPELINE, ...INTERVIEWS, ...SESSIONS],
   // Spec 04 D3: limited further to assigned roles by the services (visibleRoleIds).
   // Spec 05 D2/D3: reads interviews on those roles (schedule only), never plan content.
   hiring_manager: [
@@ -62,9 +81,11 @@ const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     "candidates.read",
     "pipeline.move",
     "interviews.read",
+    "sessions.read",
+    "practice.run",
   ],
   // Spec 04 D2: no role/candidate access. Spec 05 D2/D9: only the interviews they're assigned to.
-  interviewer: ["workspace.read", "interviews.read", "plans.edit"],
+  interviewer: ["workspace.read", "interviews.read", "plans.edit", ...SESSIONS],
 };
 
 /**

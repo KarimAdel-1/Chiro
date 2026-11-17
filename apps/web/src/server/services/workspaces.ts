@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import {
   getWorkspace,
   insertDefaultRoundTypes,
+  insertDefaultCaptureSettings,
   insertDefaultStages,
   insertMembership,
   insertWorkspace,
@@ -60,6 +61,7 @@ export async function createWorkspace(
           await insertMembership(scope, { userId: user.id, role: "owner" });
           await insertDefaultStages(scope); // spec 04 Req 10.1
           await insertDefaultRoundTypes(scope); // spec 05 D1
+          await insertDefaultCaptureSettings(scope); // spec 06 Req 4.7
           await recordAudit(scope, {
             action: "workspace.created",
             resourceType: "workspace",

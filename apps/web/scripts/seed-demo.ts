@@ -10,6 +10,7 @@ import {
   authSchema,
   createDatabase,
   insertDefaultRoundTypes,
+  insertDefaultCaptureSettings,
   insertDefaultStages,
   insertMembership,
   insertWorkspace,
@@ -126,6 +127,7 @@ try {
       }
       // Idempotent per key, so workspaces seeded before spec 05 get them too (spec 05 D1).
       await insertDefaultRoundTypes(scope);
+      await insertDefaultCaptureSettings(scope); // spec 06: notice v1 and capture settings
       for (const role of ROLES) {
         if (!(await isMember(scope, ids[role]))) {
           await insertMembership(scope, { userId: ids[role], role });

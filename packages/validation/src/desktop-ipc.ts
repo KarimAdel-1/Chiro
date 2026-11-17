@@ -1,0 +1,93 @@
+import { z } from "zod";
+import { ConsentBody } from "./api/sessions";
+import { ClientMessage, ServerMessage } from "./realtime";
+
+/**
+ * The desktop app's IPC surface (spec 06 design "IPC surface"). Main and preload both validate
+ * every message with these schemas; anything unknown or malformed is refused. The renderer never
+ * receives the desktop token, client secrets, the session key or signed URLs.
+ */
+
+const uuid = z.uuid();
+
+/** renderer → main (invoke). Each channel has a request schema. */
+export const IPC_INVOKE = {
+  "auth:signIn": z.strictObject({}),
+  "auth:signOut": z.strictObject({}),
+  "auth:state": z.strictObject({}),
+  "interviews:list": z.strictObject({ range: z.enum(["today", "week"]) }),
+  "interviews:briefing": z.strictObject({ interviewId: uuid }),
+  "consent:submit": z.strictObject({ interviewId: uuid, consent: ConsentBody }),
+  "capture:check": z.strictObject({
+    mode: z.enum(["video_call", "in_person"]),
+    micDeviceId: z.string().max(256).optional(),
+  }),
+  "capture:start": z.strictObject({
+    interviewId: uuid,
+    consentId: uuid,
+    mode: z.enum(["video_call", "in_person"]),
+    screenShareWarningAcknowledged: z.boolean().nullable(),
+  }),
+  "capture:pause": z.strictObject({}),
+  "capture:resume": z.strictObject({}),
+  "capture:end": z.strictObject({}),
+  "window:setCompact": z.strictObject({ compact: z.boolean() }),
+  "window:setOnTop": z.strictObject({ onTop: z.boolean() }),
+  /** Live actions forwarded to the realtime socket by main (a subset of client messages). */
+  "copilot:send": z.strictObject({
+    message: ClientMessage.refine((m) =>
+      [
+        "suggestion.action",
+        "note.add",
+        "coverage.set",
+        "transcript.edit",
+        "speaker.assign",
+        "term.explain",
+      ].includes(m.type),
+    ),
+  }),
+  "settings:devices": z.strictObject({}),
+  "settings:get": z.strictObject({}),
+} as const;
+export type IpcInvokeChannel = keyof typeof IPC_INVOKE;
+
+/** main → renderer events. */
+export const IPC_EVENTS = {
+  "event:live": ServerMessage,
+  "event:capture": z.strictObject({
+    state: z.enum([
+      "idle",
+      "checking",
+      "recording",
+      "paused",
+      "transcript_only",
+      "offline",
+      "ended",
+    ]),
+    levels: z
+      .strictObject({ mic: z.number().min(0).max(1), system: z.number().min(0).max(1) })
+      .optional(),
+    warning: z
+      .enum([
+        "use_headphones",
+        "protection_unavailable",
+        "access_lost",
+        "max_duration",
+        "long_silence",
+        "low_disk",
+      ])
+      .optional(),
+    elapsedMs: z.int().min(0).optional(),
+  }),
+  "event:upload": z.strictObject({
+    sessionId: uuid,
+    uploaded: z.int().min(0),
+    total: z.int().min(0),
+    state: z.enum(["uploading", "complete", "failed", "waiting"]),
+  }),
+} as const;
+export type IpcEventChannel = keyof typeof IPC_EVENTS;
+
+export function isIpcInvokeChannel(c: unknown): c is IpcInvokeChannel {
+  return typeof c === "string" && Object.hasOwn(IPC_INVOKE, c);
+}

@@ -57,10 +57,43 @@ export const aiOptionalEnv = z.object({
   AI_DISABLED: z.literal("1").optional(),
 });
 
+/**
+ * Fake-provider mode (spec 06 D25): `AI_FAKE=1` makes web, realtime and worker use the fake LLM,
+ * STT minter and speech providers driven by fixtures, so E2E and CI show the whole live flow with
+ * no paid call. Refused in production.
+ */
+export const aiFakeEnv = z.object({ AI_FAKE: z.literal("1").optional() });
+
 /** Whether AI features run in this process: a key is set and AI isn't switched off. */
 export function aiConfigured(env: { OPENAI_API_KEY?: string; AI_DISABLED?: "1" }): boolean {
   return Boolean(env.OPENAI_API_KEY) && env.AI_DISABLED !== "1";
 }
+
+/** Which AI mode a process runs in (spec 06 design "AI modes"): fake wins over live. */
+export function aiMode(env: {
+  OPENAI_API_KEY?: string;
+  AI_DISABLED?: "1";
+  AI_FAKE?: "1";
+}): "off" | "fake" | "live" {
+  if (env.AI_FAKE === "1") return "fake";
+  return aiConfigured(env) ? "live" : "off";
+}
+
+function refuseFakeInProduction(
+  env: { NODE_ENV: string; AI_FAKE?: "1" },
+  ctx: z.RefinementCtx,
+): void {
+  if (env.NODE_ENV === "production" && env.AI_FAKE === "1")
+    ctx.addIssue({ code: "custom", path: ["AI_FAKE"], message: "not allowed in production" });
+}
+
+/** Live transcription settings shared by the web app (token routes) and the realtime service. */
+export const sttEnv = z.object({
+  /** Realtime transcription model (D26: `gpt-live-transcribe`); live sessions need it. */
+  STT_MODEL_REALTIME: z.string().optional(),
+  /** File transcription with speaker labels for in-person sessions (D29). */
+  STT_MODEL_LABELS: z.string().optional(),
+});
 
 /** Observability (ADR-010). All optional: when unset, exporters are disabled. */
 export const observabilityEnv = z.object({
@@ -85,14 +118,25 @@ export const emailEnv = z.object({
 });
 
 export const webEnv = baseEnv
-  .extend({ APP_URL: url })
+  .extend({
+    APP_URL: url,
+    /** Host desktops and browsers reach for signed storage URLs (spec 06); else the endpoint. */
+    OBJECT_STORAGE_PUBLIC_ENDPOINT: url.optional(),
+    /** The published Windows installer (spec 06 task 26). */
+    DESKTOP_DOWNLOAD_URL: url.optional(),
+  })
   .extend(databaseEnv.shape)
   .extend(authEnv.shape)
   .extend(storageEnv.shape)
   .extend(aiOptionalEnv.shape)
+  .extend(aiFakeEnv.shape)
+  .extend(sttEnv.shape)
   .extend(emailEnv.shape)
   .extend(observabilityEnv.shape)
   .superRefine((env, ctx) => {
+    // STT_MODEL_REALTIME isn't required here: without it the token routes answer
+    // AI_NOT_CONFIGURED and every other AI feature keeps working.
+    refuseFakeInProduction(env, ctx);
     if (env.EMAIL_PROVIDER === "resend") {
       if (!env.RESEND_API_KEY)
         ctx.addIssue({ code: "custom", path: ["RESEND_API_KEY"], message: "required" });
@@ -114,7 +158,11 @@ export const workerEnv = baseEnv
   // CV extraction reads uploaded files (spec 04 task 7.4).
   .extend(storageEnv.shape)
   .extend(aiOptionalEnv.shape)
-  .extend(observabilityEnv.shape);
+  .extend(aiFakeEnv.shape)
+  .extend(observabilityEnv.shape)
+  .superRefine(refuseFakeInProduction);
+
+const ms = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
 
 export const realtimeEnv = baseEnv
   .extend({
@@ -122,10 +170,27 @@ export const realtimeEnv = baseEnv
     APP_URL: url,
     /** How long a socket upgrade waits for the web app's session check. Fails closed on timeout. */
     REALTIME_SESSION_CHECK_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).optional(),
+    // Spec 06: model tiers (validated by @ii/ai's loadModelConfig when AI is live), speech, and
+    // the live copilot's timing and budget (D8, D14, D27).
+    LLM_MODEL_FAST: z.string().optional(),
+    LLM_MODEL_BALANCED: z.string().optional(),
+    LLM_MODEL_ADVANCED: z.string().optional(),
+    LLM_MODEL_SMALL: z.string().optional(),
+    LLM_MODEL_EMBEDDING: z.string().optional(),
+    TTS_MODEL: z.string().optional(),
+    TTS_VOICE: z.string().optional(),
+    COPILOT_SESSION_BUDGET_USD: z.coerce.number().positive().max(20).default(1.5),
+    TURN_GAP_MS: ms(200, 5_000).default(900),
+    COPILOT_FALLBACK_MS: ms(500, 10_000).default(2_500),
+    LLM_LIVE_SERVICE_TIER: z.enum(["priority", "default"]).default("priority"),
   })
   .extend(databaseEnv.shape)
   .extend(authEnv.shape)
-  .extend(observabilityEnv.shape);
+  .extend(aiOptionalEnv.shape)
+  .extend(aiFakeEnv.shape)
+  .extend(sttEnv.shape)
+  .extend(observabilityEnv.shape)
+  .superRefine(refuseFakeInProduction);
 
 export class EnvError extends Error {
   readonly issues: { name: string; problem: string }[];

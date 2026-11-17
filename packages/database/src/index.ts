@@ -30,6 +30,21 @@ export type {
   InterviewParticipant,
   InterviewPlan,
   InterviewPlanItem,
+  NoticeVersion,
+  WorkspaceCaptureSettings,
+  InterviewConsent,
+  InterviewSession,
+  SessionEvent,
+  TranscriptSegment,
+  CoverageEvent,
+  CoverageOverride,
+  SuggestedQuestion,
+  SessionClaim,
+  SessionNote,
+  MediaAsset,
+  MediaChunk,
+  PracticePersona,
+  TermExplanation,
 } from "./schema";
 export { WORKFLOW_RUN_STATUSES } from "./schema";
 export * from "./repositories/lookups";
@@ -50,3 +65,7 @@ export * from "./repositories/graph-checkpoints";
 export * from "./repositories/kb";
 export * as authSchema from "./auth-schema";
 export * from "./pg-errors";
+export * from "./repositories/capture";
+export * from "./repositories/sessions";
+export * from "./repositories/live";
+export * from "./repositories/media";
