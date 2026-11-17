@@ -44,11 +44,63 @@ function toneWav(): Buffer {
 }
 
 let api: StubApi;
-test.beforeAll(async () => {
+test.beforeEach(async () => {
   api = await startStubApi();
 });
-test.afterAll(async () => {
+test.afterEach(async () => {
   await api.close();
+});
+
+async function launch(extra: Record<string, string> = {}) {
+  const dir = await mkdtemp(join(tmpdir(), "kivra-cap-"));
+  const wav = join(dir, "tone.wav");
+  await writeFile(wav, toneWav());
+  const { ELECTRON_RUN_AS_NODE: _drop, ...env } = process.env;
+  const app = await electron.launch({
+    args: [join(dirname(fileURLToPath(import.meta.url)), "..", "..")],
+    env: {
+      ...(env as Record<string, string>),
+      KIVRA_API_URL: api.url,
+      KIVRA_REALTIME_URL: api.realtimeUrl,
+      KIVRA_USER_DATA: join(dir, "profile"),
+      KIVRA_E2E_FOLLOW_SIGN_IN: "1",
+      KIVRA_FAKE_MEDIA: "1",
+      KIVRA_FAKE_AUDIO_FILE: wav,
+      ...extra,
+    },
+  });
+  const page = await app.firstWindow();
+  await page.getByRole("button", { name: "Sign in with your browser" }).click();
+  await page.getByText("Maya Okafor").click();
+  await page.getByRole("button", { name: "Set up capture" }).click();
+  await page.getByRole("radio", { name: /In person/ }).check();
+  await page.getByRole("button", { name: "Start the check" }).click();
+  await expect(page.getByText("Passed", { exact: true })).toBeVisible({ timeout: 20_000 });
+  return { app, page, dir };
+}
+
+/** Content protection of the app's window, read in main (Req 10.2). */
+const protectedNow = (app: Awaited<ReturnType<typeof launch>>["app"]) =>
+  app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((w) => w.isVisible())!
+      .isContentProtected(),
+  );
+
+test("a failed screen-share self-check blocks Start until acknowledged", async () => {
+  const { app, page } = await launch({ KIVRA_E2E_PROTECTION: "fail" });
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  await page.getByRole("button", { name: "The candidate agreed" }).click();
+  await expect(page.getByText(/can.t hide its window from screen sharing/)).toBeVisible();
+  await expect(start).toBeDisabled();
+  await page.getByRole("checkbox", { name: /I understand/ }).check();
+  await expect(start).toBeEnabled();
+  await start.click();
+  await page.getByRole("button", { name: "End" }).click();
+  await expect(page.getByText(/ended/)).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => api.seen.records.length, { timeout: 20_000 }).toBe(1);
+  expect(api.seen.records[0]).toMatchObject({ screenShareWarningAcknowledged: true });
+  await app.close();
 });
 
 test("in person: audio check, consent, live transcript, End", async () => {
@@ -82,6 +134,7 @@ test("in person: audio check, consent, live transcript, End", async () => {
   await page.getByRole("radio", { name: /In person/ }).check();
   const start = page.getByRole("button", { name: "Start", exact: true });
   await expect(start).toBeDisabled();
+  expect(await protectedNow(app)).toBe(false);
 
   await page.getByRole("button", { name: "Start the check" }).click();
   await expect(page.getByText("Passed", { exact: true })).toBeVisible({ timeout: 20_000 });
@@ -106,17 +159,35 @@ test("in person: audio check, consent, live transcript, End", async () => {
   await expect(page.getByText("Recording", { exact: true })).toBeVisible();
   await shot("live");
 
-  // Pause and resume (Req 12.1).
-  await page.getByRole("button", { name: "Pause" }).click();
+  // Content protection: on in the live window (it was off before consent).
+  expect(await protectedNow(app)).toBe(true);
+
+  // Pause and resume with the keyboard only (Req 12.1, 25.3).
+  await page.getByRole("button", { name: "Pause" }).focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByText(/nothing is recorded or transcribed/)).toBeVisible();
-  await page.getByRole("button", { name: "Resume" }).click();
+  await page.getByRole("button", { name: "Resume" }).focus();
+  await page.keyboard.press("Space");
   await expect(page.getByText("Recording", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "End" }).click();
-  // Back on Today ("Maya Okafor" alone would also match the live header).
-  await expect(page.getByRole("button", { name: "Show all upcoming" })).toBeVisible({
-    timeout: 20_000,
+  // Compact mode: narrow and always on top.
+  await page.getByRole("button", { name: "Compact" }).click();
+  const compact = await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((x) => x.isVisible())!;
+    return { width: w.getBounds().width, onTop: w.isAlwaysOnTop() };
   });
+  expect(compact).toEqual({ width: 420, onTop: true });
+  await shot("compact");
+  await page.getByRole("button", { name: "Expand" }).click();
+
+  await page.getByRole("button", { name: "End" }).click();
+  // End & sync.
+  await expect(page.getByText(/Interview with Maya Okafor ended/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Uploaded\. The copy on this computer was deleted\./)).toBeVisible({
+    timeout: 30_000,
+  });
+  expect(await protectedNow(app)).toBe(false);
+  await shot("ended");
   expect(api.seen.posts.some((p) => p.endsWith("/end"))).toBe(true);
   expect(api.seen.posts.some((p) => p.endsWith("/consents"))).toBe(true);
   // End & sync: the record, then the encrypted local chunks decrypted and uploaded; the local

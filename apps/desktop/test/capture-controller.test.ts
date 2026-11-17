@@ -255,7 +255,7 @@ describe("start (Req 5.5, 6, 7)", () => {
       false,
     );
 
-    expect(await t.ctl.end()).toEqual({ sessionId: SESSION });
+    expect(await t.ctl.end()).toMatchObject({ sessionId: SESSION });
     expect(t.posts.at(-1)!.path).toBe(`/workspaces/${WS}/sessions/${SESSION}/end`);
     expect(t.stts.every((s) => s.stopped)).toBe(true);
     expect(t.closed()).toBe(1);
@@ -377,5 +377,25 @@ describe("recording, pause, lost access and End (task 24)", () => {
     expect(t.stores[0]!.record).not.toBeNull();
     // The session wasn't ended through the API with a dead token.
     expect(t.posts.some((p) => p.path.endsWith("/end"))).toBe(false);
+  });
+
+  it("prompts after 5 minutes without speech, and End returns a summary (25.1, 25.2)", async () => {
+    let clock = 2_000_000;
+    const t = setup();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- swap the clock
+    (t.ctl as any).deps.now = () => clock;
+    await start(t);
+    t.ctl.onLevel("mic", -30, 100);
+    clock += 4 * 60_000;
+    t.ctl.onLevel("mic", -80, 100);
+    expect(t.events.some((e) => (e.data as { warning?: string }).warning === "long_silence")).toBe(
+      false,
+    );
+    clock += 61_000;
+    t.ctl.onLevel("mic", -80, 100);
+    expect(t.events.at(-1)!.data).toMatchObject({ warning: "long_silence" });
+    const r = await t.ctl.end();
+    expect(r.summary).toMatchObject({ questionsAsked: 0, covered: 0, recording: true });
+    expect(r.summary!.durationMs).toBe(5 * 60_000 + 1_000);
   });
 });

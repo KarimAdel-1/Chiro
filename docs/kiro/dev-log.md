@@ -574,3 +574,13 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - The end-to-end test thought it was back on the interview list too early, because the candidate's name also appears in the live header; it now waits for the list's own button.
 - **Not built yet:** offering to restart capture after a device failure (the failure is shown and logged).
 - **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); `pnpm --filter @ii/desktop test` 48; `pnpm --filter @ii/desktop test:e2e` 2; `pnpm licenses:check`; `pnpm test:hooks`.
+
+### 2026-11-17 · Spec 06 task 25: the live window and End & sync
+
+- **What came out:** the desktop live view now has a compact always-on-top mode, hides itself from screen sharing only once the session starts, flags moments, pauses, asks after 5 minutes of silence whether the interview is still on, and ends on an End & sync screen that shows what was captured and confirms the upload. Before Start, a self-check confirms that this computer really hides the window from screen sharing; if it can't, the interviewer must acknowledge a warning first.
+- **What went wrong and how it was fixed:**
+  - The first self-check looked at the window's own thumbnail and always said "visible": Windows renders window thumbnails even for protected windows. It now captures the window's area of the whole screen with protection off and on and compares the two, which matches what the capture spike measured.
+  - A unit test showed that lasting warnings (lost access, maximum length, long silence) vanished 100 ms later, replaced by the next level update; they're now kept until their cause ends.
+  - The top navigation stayed clickable during a session, which would have left the live view; it's hidden while live.
+  - On a heavily loaded run the recorders took more than 5 seconds to flush at End and the final chunks were missed; End now waits up to 15 seconds.
+- **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); `pnpm --filter @ii/desktop test` 52; `pnpm --filter @ii/desktop test:e2e` 3 (run three times); `pnpm licenses:check`; `pnpm test:hooks`.

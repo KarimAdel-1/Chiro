@@ -11,6 +11,7 @@ import type { ServerMessage } from "@ii/validation/realtime";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { call, subscribe } from "../bridge";
 import { Button, Notice } from "../kit";
+import type { EndSummary } from "./end-sync";
 import {
   initialLive,
   onServer,
@@ -45,8 +46,10 @@ export function Live({
 }: {
   briefing: BriefingView;
   mode: "video_call" | "in_person";
-  onEnded: () => void;
+  onEnded: (r: { sessionId: string | null; summary?: EndSummary }) => void;
 }) {
+  const [compact, setCompact] = useState(false);
+  const [silenceDismissed, setSilenceDismissed] = useState(false);
   const names = useMemo(() => ({ candidate: briefing.candidate.name, you: "You" }), [briefing]);
   const [state, dispatch] = useReducer(
     (s: LiveState, a: Action) =>
@@ -108,8 +111,27 @@ export function Live({
 
   async function end() {
     setEnding(true);
-    await call("capture:end").catch(() => undefined);
-    onEnded();
+    const r = await call<{ sessionId: string | null; summary?: EndSummary }>("capture:end").catch(
+      () => ({ sessionId: null }),
+    );
+    onEnded(r);
+  }
+
+  async function toggleCompact() {
+    const next = !compact;
+    await call("window:setCompact", { compact: next }).catch(() => undefined);
+    setCompact(next);
+  }
+
+  function flag() {
+    void call("copilot:send", {
+      message: {
+        type: "note.add",
+        noteId: crypto.randomUUID(),
+        kind: "flag",
+        atMs: cap?.elapsedMs ?? 0,
+      },
+    });
   }
 
   return (
@@ -126,12 +148,16 @@ export function Live({
         <span className="text-[12.5px] text-subtle">
           {briefing.candidate.name} · {mode === "video_call" ? "video call" : "in person"}
         </span>
-        <Button
-          variant="secondary"
-          className="ml-auto"
-          disabled={ending}
-          onClick={() => void togglePause()}
-        >
+        <span className="flex items-center gap-1.5 rounded-full bg-[#e7f6ee] px-2.5 py-1 text-[12px] font-medium text-[#11743d]">
+          {compact ? "Hidden" : "Hidden from screen share"}
+        </span>
+        <Button variant="secondary" className="ml-auto" disabled={ending} onClick={flag}>
+          Flag moment
+        </Button>
+        <Button variant="secondary" onClick={() => void toggleCompact()}>
+          {compact ? "Expand" : "Compact"}
+        </Button>
+        <Button variant="secondary" disabled={ending} onClick={() => void togglePause()}>
           {paused ? "Resume" : "Pause"}
         </Button>
         <Button disabled={ending} onClick={() => void end()}>
@@ -148,6 +174,17 @@ export function Live({
             : "Kivra lost the microphone. Check the device; the rest of the session is kept."}
         </Notice>
       ) : null}
+      {cap?.warning === "long_silence" && !silenceDismissed ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Notice tone="warning">
+            No one has spoken for 5 minutes. Is the interview still on?
+          </Notice>
+          <Button variant="secondary" onClick={() => setSilenceDismissed(true)}>
+            Still on
+          </Button>
+          <Button onClick={() => void end()}>End now</Button>
+        </div>
+      ) : null}
       {paused ? (
         <Notice tone="info">Paused: nothing is recorded or transcribed until you resume.</Notice>
       ) : null}
@@ -158,9 +195,30 @@ export function Live({
         <Notice>Your access ended. Recording stops in 5 minutes.</Notice>
       ) : null}
       {state.status ? <Notice tone="info">{state.status}</Notice> : null}
-      <div className="grid min-h-[60vh] gap-4 lg:grid-cols-[minmax(0,1fr)_380px_280px]">
-        <TranscriptPanel lines={[...state.lines, ...partials]} />
+      <div
+        className={
+          compact
+            ? "grid gap-3"
+            : "grid min-h-[60vh] gap-4 lg:grid-cols-[minmax(0,1fr)_380px_280px]"
+        }
+      >
+        {compact ? (
+          (() => {
+            const now = [...state.lines, ...partials].at(-1);
+            return now ? (
+              <div className="rounded-[18px] border border-white/90 bg-white/70 px-4 py-3 backdrop-blur-xl">
+                <p className="text-[12px] font-medium">{now.name}</p>
+                <p className="mt-1 line-clamp-2 text-[13.5px] leading-[1.5] text-muted">
+                  {now.text}
+                </p>
+              </div>
+            ) : null;
+          })()
+        ) : (
+          <TranscriptPanel lines={[...state.lines, ...partials]} />
+        )}
         <SuggestionsPanel
+          compact={compact}
           items={state.suggestions}
           labels={labels}
           onAction={(id, action) =>

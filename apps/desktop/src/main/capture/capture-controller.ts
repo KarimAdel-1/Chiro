@@ -126,6 +126,11 @@ export class CaptureController {
   private headphones = new HeadphonesDetector();
   private lastDb: Record<Channel, number> = { mic: -120, system: -120 };
   private lowDisk = false;
+  /** The 5-minute silence prompt (Req 10.6): when anyone last spoke on any channel. */
+  private lastVoiceAt = 0;
+  private silencePrompted = false;
+  /** Warnings that stay until their cause ends (level updates come every 100 ms). */
+  private sticky = new Set<"access_lost" | "max_duration" | "long_silence">();
   private live: Live | null = null;
   /** The session being ended: its recorders' last chunks still arrive after End. */
   private ending: Live | null = null;
@@ -143,12 +148,17 @@ export class CaptureController {
 
   private emitCapture(extra: Record<string, unknown> = {}) {
     const level = (db: number) => Math.max(0, Math.min(1, (db + 70) / 60));
-    const warning =
-      this.headphones.warn && this.mode === "video_call"
-        ? "use_headphones"
-        : this.lowDisk
-          ? "low_disk"
-          : undefined;
+    const warning = this.sticky.has("access_lost")
+      ? "access_lost"
+      : this.sticky.has("max_duration")
+        ? "max_duration"
+        : this.sticky.has("long_silence")
+          ? "long_silence"
+          : this.headphones.warn && this.mode === "video_call"
+            ? "use_headphones"
+            : this.lowDisk
+              ? "low_disk"
+              : undefined;
     this.deps.emit("event:capture", {
       state:
         this.phase === "checking"
@@ -218,6 +228,17 @@ export class CaptureController {
   /** From the capture window: one level per channel per 100 ms. */
   onLevel(channel: Channel, db: number, ms: number) {
     this.lastDb[channel] = db;
+    if (this.live && this.live.pausedAt === null) {
+      const now = this.now();
+      if (db > -45) {
+        this.lastVoiceAt = now;
+        this.silencePrompted = false;
+        this.sticky.delete("long_silence");
+      } else if (!this.silencePrompted && now - this.lastVoiceAt >= 5 * 60_000) {
+        this.silencePrompted = true;
+        this.sticky.add("long_silence");
+      }
+    }
     if (this.phase === "checking") this.checks[channel]?.push(db, ms);
     if (channel === "mic") this.headphones.push(this.lastDb.system, db);
     if (channel === "mic") this.emitCapture();
@@ -248,7 +269,8 @@ export class CaptureController {
     for (const r of w) r();
   }
 
-  private stopCaptureWindow(timeoutMs = 5_000): Promise<void> {
+  /** Waits for the recorders to flush; generous, because a busy machine can take seconds. */
+  private stopCaptureWindow(timeoutMs = 15_000): Promise<void> {
     return new Promise<void>((resolve) => {
       const t = setTimeout(resolve, timeoutMs);
       this.stoppedWaiters.push(() => {
@@ -333,7 +355,8 @@ export class CaptureController {
         this.deps.accessLostGraceMs ?? 5 * 60_000,
       ),
     );
-    this.emitCapture({ warning: "access_lost" });
+    this.sticky.add("access_lost");
+    this.emitCapture();
   }
 
   /* ------------------------------------------------------------------- consent (Req 5) */
@@ -415,6 +438,9 @@ export class CaptureController {
     };
     this.live = live;
     this.phase = "live";
+    this.lastVoiceAt = this.now();
+    this.silencePrompted = false;
+    this.sticky.clear();
     for (const channel of this.channels()) {
       live.stt[channel] = this.deps.stt({
         mint: async () => {
@@ -444,7 +470,10 @@ export class CaptureController {
     const maxMs = maxMinutes * 60_000;
     live.timers.push(
       setTimeout(
-        () => this.emitCapture({ warning: "max_duration" }),
+        () => {
+          this.sticky.add("max_duration");
+          this.emitCapture();
+        },
         Math.max(0, maxMs - 5 * 60_000),
       ),
       setTimeout(() => {
@@ -541,7 +570,10 @@ export class CaptureController {
    * End & sync (Req 25): stop capture and wait for the last chunks, end the session, save the
    * record encrypted, then upload in the background. Works offline and while paused.
    */
-  async end(): Promise<{ sessionId: string | null }> {
+  async end(): Promise<{
+    sessionId: string | null;
+    summary?: { durationMs: number; questionsAsked: number; covered: number; recording: boolean };
+  }> {
     const live = this.live;
     if (!live) {
       this.deps.window.send({ type: "stop" });
@@ -586,7 +618,15 @@ export class CaptureController {
     this.deps.emit("event:capture", { state: "ended", sessionId: live.sessionId });
     // Uploads wait for the same user after lost access (D24); the upload loop checks that.
     this.deps.recording.upload(live.store);
-    return { sessionId: live.sessionId };
+    return {
+      sessionId: live.sessionId,
+      summary: {
+        durationMs: endMs - live.pauses.reduce((n, p) => n + (p.toMs - p.fromMs), 0),
+        questionsAsked: live.questionsAsked,
+        covered: live.coverage.filter((c) => c.level === "covered").length,
+        recording: live.recording,
+      },
+    };
   }
 
   get isLive(): boolean {

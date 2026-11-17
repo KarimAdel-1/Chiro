@@ -37,6 +37,13 @@ export const IPC_INVOKE = {
   "capture:end": z.strictObject({}),
   "window:setCompact": z.strictObject({ compact: z.boolean() }),
   "window:setOnTop": z.strictObject({ onTop: z.boolean() }),
+  /**
+   * Screen-share self-check (Req 10): turns content protection on for a moment, looks at the
+   * app's own window through the OS capture API, and turns it off again until the live window.
+   */
+  "capture:protectionCheck": z.strictObject({}),
+  /** Opens the interview in the web dashboard in the system browser (End & sync). */
+  "window:openDashboard": z.strictObject({ interviewId: uuid }),
   /** Live actions forwarded to the realtime socket by main (a subset of client messages). */
   "copilot:send": z.strictObject({
     message: ClientMessage.refine((m) =>

@@ -72,6 +72,9 @@ export function Setup({
   const [noticeChanged, setNoticeChanged] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Screen-share self-check (Req 10): null until it has run. */
+  const [protectedOk, setProtectedOk] = useState<boolean | null>(null);
+  const [acknowledged, setAcknowledged] = useState(false);
 
   const load = () =>
     call<{ briefing: BriefingView }>("interviews:briefing", { interviewId })
@@ -92,6 +95,10 @@ export function Setup({
     setError(null);
     await call("capture:check", { mode }).catch((e: Error) => setError(e.message));
     setChecking(true);
+    if (protectedOk === null)
+      void call<{ protected: boolean }>("capture:protectionCheck")
+        .then((r) => setProtectedOk(r.protected))
+        .catch(() => setProtectedOk(false));
   }
 
   function changeMode(m: Mode) {
@@ -139,7 +146,7 @@ export function Setup({
         interviewId,
         consentId: consent.id,
         mode,
-        screenShareWarningAcknowledged: null,
+        screenShareWarningAcknowledged: protectedOk === false ? acknowledged : null,
       });
       onStarted({ sessionId: r.sessionId, mode, briefing });
     } catch (e) {
@@ -156,8 +163,8 @@ export function Setup({
     mode,
     checks,
     consent: consent === "declined" ? "declined" : consent ? "confirmed" : null,
-    screenShareWarning: false,
-    warningAcknowledged: false,
+    screenShareWarning: protectedOk === false,
+    warningAcknowledged: acknowledged,
   });
   const explicit = briefing.notice.consentMode === "explicit_agreement";
 
@@ -323,6 +330,30 @@ export function Setup({
         )}
       </Panel>
 
+      {protectedOk === false ? (
+        <Panel className="p-5 sm:p-6" label="Screen sharing">
+          <PanelHeader title="Screen sharing" />
+          <p className="mt-3 text-[13px] leading-relaxed text-muted">
+            On this computer Kivra can&apos;t hide its window from screen sharing. If you share your
+            whole screen during the interview, the candidate may see the copilot. Share a single
+            window instead.
+          </p>
+          <label className="mt-4 flex items-start gap-3 text-[13px]">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-[var(--color-ink)]"
+              checked={acknowledged}
+              onChange={(e) => setAcknowledged(e.target.checked)}
+            />
+            I understand. I won&apos;t share the screen this window is on.
+          </label>
+        </Panel>
+      ) : protectedOk ? (
+        <p className="text-[12px] text-subtle">
+          The live window is hidden from screen sharing on this computer. A phone camera or some
+          capture tools can still see it.
+        </p>
+      ) : null}
       {error ? <Notice>{error}</Notice> : null}
       <div className="flex items-center justify-end gap-3">
         {!ready ? (

@@ -17,6 +17,7 @@ import {
   ipcMain,
   protocol,
   safeStorage,
+  screen,
   session,
   shell,
 } from "electron";
@@ -28,6 +29,7 @@ import { SessionStore } from "./recording/local-store";
 import { Uploader } from "./recording/uploader";
 import { DesktopController } from "./controller";
 import { RealtimeClient } from "./live/realtime-client";
+import { protectionSelfCheck } from "./window/protection";
 import { IpcRefused, RENDERER_ORIGIN, dispatch, isRendererUrl, type IpcHandlers } from "./ipc";
 import { PrefsStore } from "./prefs";
 import { TokenStore } from "./token-store";
@@ -282,8 +284,68 @@ function registerIpc() {
     "consent:submit": ({ interviewId, consent }) => capture.consent(interviewId, consent),
     "capture:check": async ({ mode, micDeviceId }) => capture.check(mode, micDeviceId),
     "capture:stopCheck": async () => capture.stopCheck(),
-    "capture:start": (p) => capture.start(p),
-    "capture:end": () => capture.end(),
+    "capture:start": async (p) => {
+      const r = await capture.start(p);
+      // The live window opens after consent: exclude it from screen capture now (Req 10.2).
+      win?.setContentProtection(true);
+      return r;
+    },
+    "capture:end": async () => {
+      const r = await capture.end();
+      win?.setContentProtection(false);
+      setCompact(false);
+      return r;
+    },
+    "capture:protectionCheck": async () => {
+      if (dev && process.env.KIVRA_E2E_PROTECTION === "fail") return { protected: false };
+      const w = win;
+      if (!w) return { protected: false };
+      return protectionSelfCheck({
+        setProtection: (on) => w.setContentProtection(on),
+        wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+        captureRegion: async () => {
+          // The window's area of the screen it's on, scaled down (Windows Graphics Capture).
+          const bounds = w.getBounds();
+          const display = screen.getDisplayMatching(bounds);
+          const scale = display.scaleFactor;
+          const sources = await desktopCapturer.getSources({
+            types: ["screen"],
+            thumbnailSize: {
+              width: Math.round(display.size.width * scale),
+              height: Math.round(display.size.height * scale),
+            },
+          });
+          const src = sources.find((x) => x.display_id === String(display.id)) ?? sources[0];
+          if (!src || src.thumbnail.isEmpty()) return null;
+          const area = src.thumbnail.crop({
+            x: Math.max(0, Math.round((bounds.x - display.bounds.x) * scale)),
+            y: Math.max(0, Math.round((bounds.y - display.bounds.y) * scale)),
+            width: Math.round(bounds.width * scale),
+            height: Math.round(bounds.height * scale),
+          });
+          return area.isEmpty() ? null : area.resize({ width: 160, height: 100 }).toBitmap();
+        },
+      });
+    },
+    "window:setCompact": async ({ compact }) => {
+      setCompact(compact);
+      return { compact };
+    },
+    "window:setOnTop": async ({ onTop }) => {
+      win?.setAlwaysOnTop(onTop, "floating");
+      return { onTop };
+    },
+    "window:openDashboard": async ({ interviewId }) => {
+      const state = await controller.state();
+      const ws = state.signedIn
+        ? state.workspaces.find((w) => w.workspaceId === state.workspaceId)
+        : undefined;
+      if (!ws) return { opened: false };
+      await shell.openExternal(
+        new URL(`/app/${ws.slug}/interviews/${interviewId}`, API_URL).toString(),
+      );
+      return { opened: true };
+    },
     "capture:pause": async () => capture.pause(),
     "capture:resume": async () => capture.resume(),
     "copilot:send": async ({ message }) => {
@@ -314,6 +376,23 @@ function registerIpc() {
         };
       }
     });
+  }
+}
+
+let normalBounds: Electron.Rectangle | null = null;
+
+/** Compact mode (Req 10.1): a narrow always-on-top window beside the call. */
+function setCompact(compact: boolean) {
+  if (!win) return;
+  if (compact) {
+    normalBounds ??= win.getBounds();
+    const { x, y, height } = win.getBounds();
+    win.setBounds({ x, y, width: 420, height: Math.max(640, Math.min(height, 820)) });
+    win.setAlwaysOnTop(true, "floating");
+  } else if (normalBounds) {
+    win.setBounds(normalBounds);
+    normalBounds = null;
+    win.setAlwaysOnTop(false);
   }
 }
 

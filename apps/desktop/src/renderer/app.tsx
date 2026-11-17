@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { call, subscribe } from "./bridge";
 import { Button, LogoMark } from "./kit";
 import { Briefing } from "./screens/briefing";
+import { EndSync, type EndSummary } from "./screens/end-sync";
 import { Live } from "./screens/live";
 import { Setup } from "./screens/setup";
 import { SignIn } from "./screens/sign-in";
@@ -16,6 +17,7 @@ type Route =
   | { name: "briefing"; id: string }
   | { name: "setup"; id: string }
   | { name: "live"; briefing: BriefingView; mode: "video_call" | "in_person" }
+  | { name: "ended"; sessionId: string; briefing: BriefingView; summary: EndSummary | null }
   | { name: "settings" };
 
 /** The desktop app's frame: sign-in, then Today, a briefing and Settings (task 22.3). */
@@ -68,35 +70,38 @@ export function App() {
         ) : (
           <span className="ml-2 truncate text-[12.5px] text-subtle">{ws?.name}</span>
         )}
-        <nav aria-label="Main" className="ml-auto flex items-center gap-1">
-          {(
-            [
-              ["today", "Interviews"],
-              ["settings", "Settings"],
-            ] as const
-          ).map(([name, label]) => {
-            const active = route.name === name || (name === "today" && route.name !== "settings");
-            return (
-              <button
-                key={name}
-                type="button"
-                aria-current={active ? "page" : undefined}
-                onClick={() =>
-                  setRoute(name === "today" ? { name: "today" } : { name: "settings" })
-                }
-                className={cx(
-                  "h-9 rounded-full px-4 text-[12.5px]",
-                  active ? "bg-ink text-white" : "text-muted hover:text-ink",
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-          <Button variant="ghost" className="h-9" onClick={signOut}>
-            Sign out
-          </Button>
-        </nav>
+        {/* During a session the app stays on the live view: no navigation away (task 25). */}
+        {route.name === "live" ? null : (
+          <nav aria-label="Main" className="ml-auto flex items-center gap-1">
+            {(
+              [
+                ["today", "Interviews"],
+                ["settings", "Settings"],
+              ] as const
+            ).map(([name, label]) => {
+              const active = route.name === name || (name === "today" && route.name !== "settings");
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-current={active ? "page" : undefined}
+                  onClick={() =>
+                    setRoute(name === "today" ? { name: "today" } : { name: "settings" })
+                  }
+                  className={cx(
+                    "h-9 rounded-full px-4 text-[12.5px]",
+                    active ? "bg-ink text-white" : "text-muted hover:text-ink",
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+            <Button variant="ghost" className="h-9" onClick={signOut}>
+              Sign out
+            </Button>
+          </nav>
+        )}
       </header>
       <main className="mx-auto max-w-[1180px] p-4 sm:p-6">
         {!auth.workspaceId ? (
@@ -124,7 +129,25 @@ export function App() {
           <Live
             briefing={route.briefing}
             mode={route.mode}
-            onEnded={() => setRoute({ name: "today" })}
+            onEnded={(r) =>
+              setRoute(
+                r.sessionId
+                  ? {
+                      name: "ended",
+                      sessionId: r.sessionId,
+                      briefing: route.briefing,
+                      summary: r.summary ?? null,
+                    }
+                  : { name: "today" },
+              )
+            }
+          />
+        ) : route.name === "ended" ? (
+          <EndSync
+            sessionId={route.sessionId}
+            briefing={route.briefing}
+            summary={route.summary}
+            onDone={() => setRoute({ name: "today" })}
           />
         ) : (
           <Settings user={auth.user} workspaceName={ws?.name ?? null} onSignOut={signOut} />
