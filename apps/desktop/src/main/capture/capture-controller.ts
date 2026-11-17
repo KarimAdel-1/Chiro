@@ -1,5 +1,6 @@
 import type { ConsentBody } from "@ii/validation/api/sessions";
 import type { CaptureCommand, IpcEventChannel } from "@ii/validation/desktop-ipc";
+import type { CoverageItem } from "@ii/validation/live";
 import type { ClientMessage, ServerMessage } from "@ii/validation/realtime";
 import { ApiError, type ApiClient } from "../api";
 import {
@@ -20,7 +21,10 @@ import type { MintedToken, Piece } from "./stt";
  * - nothing is minted, opened or joined before the server has bound a confirmed consent to a
  *   session (Req 5.5);
  * - audio goes from the capture window to main and from main straight to the provider; only
- *   text goes to our servers (Req 7).
+ *   text goes to our servers (Req 7);
+ * - recording chunks are encrypted locally and uploaded after End (task 24); paused time records
+ *   and sends nothing (Req 12); lost access stops live text at once and recording within 5
+ *   minutes (D24).
  */
 
 type Channel = "mic" | "system";
@@ -37,6 +41,12 @@ export type RealtimeLike = {
   sendSegment(f: Extract<ClientMessage, { type: "segment.final" }>): void;
   send(m: ClientMessage): void;
   close(): void;
+};
+
+export type StoreLike = {
+  addChunk(channel: Channel, data: Uint8Array, durationMs: number): Promise<unknown>;
+  flush(): Promise<void>;
+  saveRecord(record: object): Promise<void>;
 };
 
 export type CaptureDeps = {
@@ -60,7 +70,18 @@ export type CaptureDeps = {
   freeBytes: () => Promise<number>;
   version: string;
   device: { os: string; arch: string };
+  /** The local store (encrypted chunks and the record) and the upload loop (task 24). */
+  recording: {
+    create(meta: {
+      sessionId: string;
+      workspaceId: string;
+      channels: Channel[];
+    }): Promise<StoreLike>;
+    upload(store: StoreLike): void;
+  };
   now?: () => number;
+  /** How long recording continues after access is lost (D24). */
+  accessLostGraceMs?: number;
 };
 
 /** Opus at ~32 kbit/s per channel (spike 1.1) for the longest session, with room to spare. */
@@ -70,8 +91,26 @@ const DEFAULT_MAX_MINUTES = 120;
 type Live = {
   workspaceId: string;
   sessionId: string;
+  consentId: string;
   mode: Mode;
   startedAt: number;
+  startedIso: string;
+  recording: boolean;
+  store: StoreLike;
+  screenShareWarningAcknowledged: boolean | null;
+  pausedAt: number | null;
+  pauses: { fromMs: number; toMs: number }[];
+  eventSeq: number;
+  pendingEvents: { seq: number; atMs: number; type: string; code?: string }[];
+  offline: boolean;
+  reconnects: number;
+  warningCodes: Set<string>;
+  questionsAsked: number;
+  coverage: CoverageItem[];
+  flags: number;
+  notes: number;
+  timers: NodeJS.Timeout[];
+  accessLost: boolean;
   seq: number;
   vad: Record<Channel, EnergyVad>;
   clockMs: Record<Channel, number>;
@@ -88,6 +127,9 @@ export class CaptureController {
   private lastDb: Record<Channel, number> = { mic: -120, system: -120 };
   private lowDisk = false;
   private live: Live | null = null;
+  /** The session being ended: its recorders' last chunks still arrive after End. */
+  private ending: Live | null = null;
+  private stoppedWaiters: (() => void)[] = [];
 
   constructor(private readonly deps: CaptureDeps) {}
 
@@ -112,7 +154,13 @@ export class CaptureController {
         this.phase === "checking"
           ? "checking"
           : this.phase === "live"
-            ? "recording"
+            ? this.live?.pausedAt !== null && this.live?.pausedAt !== undefined
+              ? "paused"
+              : this.live?.offline
+                ? "offline"
+                : this.live && !this.live.recording
+                  ? "transcript_only"
+                  : "recording"
             : this.phase === "ended"
               ? "ended"
               : "idle",
@@ -152,6 +200,7 @@ export class CaptureController {
       mode,
       micDeviceId: micDeviceId ?? (await this.deps.micDeviceId()),
       stream: false,
+      record: false,
     });
     this.emitCapture();
     return { started: true };
@@ -175,7 +224,116 @@ export class CaptureController {
   }
 
   onFailed(code: "mic_denied" | "mic_missing" | "system_unavailable" | "audio_failed") {
+    if (this.live) {
+      // Req 12.7: a visible alert and a quality event; the session goes on.
+      this.live.warningCodes.add(code);
+      void this.postEvent("quality_warning", code);
+    }
     this.emitCapture({ failure: code });
+  }
+
+  /** From the capture window: one recorder chunk (Opus/WebM). */
+  onChunk(channel: Channel, data: Uint8Array, durationMs: number) {
+    const live = this.live ?? this.ending;
+    if (!live || !live.recording || (live === this.live && live.pausedAt !== null)) return;
+    void live.store.addChunk(channel, data, durationMs).catch(() => {
+      live.warningCodes.add("disk_write_failed");
+    });
+  }
+
+  /** The capture window has stopped its recorders and sent their last chunks. */
+  onStopped() {
+    const w = this.stoppedWaiters;
+    this.stoppedWaiters = [];
+    for (const r of w) r();
+  }
+
+  private stopCaptureWindow(timeoutMs = 5_000): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const t = setTimeout(resolve, timeoutMs);
+      this.stoppedWaiters.push(() => {
+        clearTimeout(t);
+        resolve();
+      });
+      this.deps.window.send({ type: "stop" });
+    });
+  }
+
+  private elapsed(live: Live) {
+    return Math.max(0, Math.round(this.now() - live.startedAt));
+  }
+
+  /** Session events (Req 12), idempotent by seq; kept and resent while offline. */
+  private async postEvent(type: string, code?: string) {
+    const live = this.live;
+    if (!live) return;
+    live.pendingEvents.push({
+      seq: ++live.eventSeq,
+      atMs: this.elapsed(live),
+      type,
+      ...(code ? { code } : {}),
+    });
+    const batch = live.pendingEvents.slice(0, 100);
+    try {
+      await this.deps.api.post(
+        `/workspaces/${live.workspaceId}/sessions/${live.sessionId}/events`,
+        { events: batch },
+      );
+      live.pendingEvents = live.pendingEvents.filter((e) => !batch.includes(e));
+    } catch {
+      // Offline: kept and sent with the next event.
+    }
+  }
+
+  /* ---------------------------------------------------------------- pause (Req 12.1) */
+
+  pause(): { paused: true } {
+    const live = this.live;
+    if (live && live.pausedAt === null) {
+      live.pausedAt = this.elapsed(live);
+      this.deps.window.send({ type: "pause", paused: true });
+      live.realtime.send({ type: "capture.state", state: "paused", atMs: live.pausedAt });
+      void this.postEvent("paused");
+      this.emitCapture();
+    }
+    return { paused: true };
+  }
+
+  resume(): { resumed: true } {
+    const live = this.live;
+    if (live && live.pausedAt !== null) {
+      live.pauses.push({ fromMs: live.pausedAt, toMs: this.elapsed(live) });
+      live.pausedAt = null;
+      this.deps.window.send({ type: "pause", paused: false });
+      live.realtime.send({
+        type: "capture.state",
+        state: live.recording ? "recording" : "transcript_only",
+        atMs: this.elapsed(live),
+      });
+      void this.postEvent("resumed");
+      this.emitCapture();
+    }
+    return { resumed: true };
+  }
+
+  /* ------------------------------------------------------------ lost access (D24) */
+
+  /** Stops live text at once; recording stops at End or after the grace period. */
+  loseAccess() {
+    const live = this.live;
+    if (!live || live.accessLost) return;
+    live.accessLost = true;
+    for (const s of Object.values(live.stt)) s.stop();
+    live.realtime.close();
+    live.timers.push(
+      setTimeout(
+        () => {
+          if (this.live === live) void this.end();
+        },
+        this.deps.accessLostGraceMs ?? 5 * 60_000,
+      ),
+    );
+    this.emitCapture({ warning: "access_lost" });
   }
 
   /* ------------------------------------------------------------------- consent (Req 5) */
@@ -200,36 +358,54 @@ export class CaptureController {
     const workspaceId = await this.deps.workspaceId();
     // The server binds the consent and refuses without one (CONSENT_REQUIRED); nothing below
     // runs until it has.
-    const res = await this.deps.api.post<{ session: { id: string } }>(
-      `/workspaces/${workspaceId}/interviews/${opts.interviewId}/sessions`,
-      {
-        consentId: opts.consentId,
-        captureMode: opts.mode,
-        appVersion: this.deps.version,
-        device: this.deps.device,
-      },
-    );
+    const res = await this.deps.api.post<{
+      session: { id: string; recordingEnabled?: boolean; sessionMaxMinutes?: number };
+    }>(`/workspaces/${workspaceId}/interviews/${opts.interviewId}/sessions`, {
+      consentId: opts.consentId,
+      captureMode: opts.mode,
+      appVersion: this.deps.version,
+      device: this.deps.device,
+    });
     const sessionId = res.session.id;
+    const recording = res.session.recordingEnabled ?? true;
+    const maxMinutes = res.session.sessionMaxMinutes ?? DEFAULT_MAX_MINUTES;
     this.mode = opts.mode;
     this.deps.window.send({ type: "stop" });
+    // The store always exists: it also holds the encrypted record until the server has it.
+    const store = await this.deps.recording.create({
+      sessionId,
+      workspaceId,
+      channels: recording ? this.channels() : [],
+    });
     const realtime = this.deps.realtime({
       workspaceId,
       sessionId,
-      onMessage: (m) => this.deps.emit("event:live", m),
-      onState: (s) =>
-        this.emitCapture(
-          s === "offline"
-            ? { state: "offline" }
-            : s === "access_lost"
-              ? { warning: "access_lost" }
-              : {},
-        ),
+      onMessage: (m) => this.onServerMessage(m),
+      onState: (s) => this.onRealtimeState(s),
     });
     const live: Live = {
       workspaceId,
       sessionId,
+      consentId: opts.consentId,
       mode: opts.mode,
       startedAt: this.now(),
+      startedIso: new Date(this.now()).toISOString(),
+      recording,
+      store,
+      screenShareWarningAcknowledged: opts.screenShareWarningAcknowledged,
+      pausedAt: null,
+      pauses: [],
+      eventSeq: 0,
+      pendingEvents: [],
+      offline: false,
+      reconnects: 0,
+      warningCodes: new Set(),
+      questionsAsked: 0,
+      coverage: [],
+      flags: 0,
+      notes: 0,
+      timers: [],
+      accessLost: false,
       seq: 0,
       vad: { mic: new EnergyVad(), system: new EnergyVad() },
       clockMs: { mic: 0, system: 0 },
@@ -261,9 +437,48 @@ export class CaptureController {
       mode: opts.mode,
       micDeviceId: await this.deps.micDeviceId(),
       stream: true,
+      record: recording,
     });
+    void this.postEvent("started");
+    // Req 12.6: a warning 5 minutes before the maximum length, then the session ends.
+    const maxMs = maxMinutes * 60_000;
+    live.timers.push(
+      setTimeout(
+        () => this.emitCapture({ warning: "max_duration" }),
+        Math.max(0, maxMs - 5 * 60_000),
+      ),
+      setTimeout(() => {
+        if (this.live === live) void this.end();
+      }, maxMs),
+    );
     this.emitCapture();
     return { sessionId };
+  }
+
+  private onServerMessage(m: ServerMessage) {
+    const live = this.live;
+    if (live) {
+      if (m.type === "suggestion.state" && m.status === "asked") live.questionsAsked++;
+      if (m.type === "coverage.update") live.coverage = m.items;
+      if (m.type === "session.joined") live.coverage = m.coverage;
+    }
+    this.deps.emit("event:live", m);
+  }
+
+  private onRealtimeState(s: "connected" | "offline" | "access_lost" | "refused") {
+    const live = this.live;
+    if (!live) return;
+    if (s === "access_lost") return this.loseAccess();
+    if (s === "offline" && !live.offline) {
+      // Req 12.4: keep recording; live suggestions pause.
+      live.offline = true;
+      void this.postEvent("disconnected");
+    } else if (s === "connected" && live.offline) {
+      live.offline = false;
+      live.reconnects++;
+      void this.postEvent("reconnected");
+    }
+    this.emitCapture();
   }
 
   /** From the capture window, only while a session runs. */
@@ -313,24 +528,64 @@ export class CaptureController {
   }
 
   send(m: ClientMessage) {
-    this.live?.realtime.send(m);
+    const live = this.live;
+    if (!live || live.accessLost) return;
+    if (m.type === "note.add") {
+      if (m.kind === "flag") live.flags++;
+      else live.notes++;
+    }
+    live.realtime.send(m);
   }
 
+  /**
+   * End & sync (Req 25): stop capture and wait for the last chunks, end the session, save the
+   * record encrypted, then upload in the background. Works offline and while paused.
+   */
   async end(): Promise<{ sessionId: string | null }> {
     const live = this.live;
-    this.deps.window.send({ type: "stop" });
     if (!live) {
+      this.deps.window.send({ type: "stop" });
       this.phase = "idle";
       return { sessionId: null };
     }
-    for (const s of Object.values(live.stt)) s.stop();
-    await this.deps.api
-      .post(`/workspaces/${live.workspaceId}/sessions/${live.sessionId}/end`, {})
-      .catch(() => undefined);
-    live.realtime.close();
-    this.phase = "ended";
-    this.emitCapture({ state: "ended" });
     this.live = null;
+    this.ending = live;
+    for (const t of live.timers) clearTimeout(t);
+    const endMs = this.elapsed(live);
+    if (live.pausedAt !== null) live.pauses.push({ fromMs: live.pausedAt, toMs: endMs });
+    await this.stopCaptureWindow();
+    this.ending = null;
+    for (const s of Object.values(live.stt)) s.stop();
+    if (!live.accessLost) {
+      await this.deps.api
+        .post(`/workspaces/${live.workspaceId}/sessions/${live.sessionId}/end`, {})
+        .catch(() => undefined);
+      live.realtime.close();
+    }
+    await live.store.flush();
+    await live.store.saveRecord({
+      consentId: live.consentId,
+      startedAt: live.startedIso,
+      endedAt: new Date(live.startedAt + endMs).toISOString(),
+      durationMs: endMs,
+      captureMode: live.mode,
+      pauses: live.pauses.slice(0, 200),
+      reconnects: live.reconnects,
+      audioQuality: {
+        warnings: live.warningCodes.size,
+        codes: [...live.warningCodes].slice(0, 20),
+      },
+      screenShareWarningAcknowledged: live.screenShareWarningAcknowledged,
+      questionsAsked: live.questionsAsked,
+      finalCoverage: live.coverage.slice(0, 200),
+      flags: live.flags,
+      notes: live.notes,
+      appVersion: this.deps.version,
+    });
+    this.phase = "ended";
+    this.deps.emit("event:capture", { state: "ended", sessionId: live.sessionId });
+    // Uploads wait for the same user after lost access (D24); the upload loop checks that.
+    this.deps.recording.upload(live.store);
     return { sessionId: live.sessionId };
   }
 

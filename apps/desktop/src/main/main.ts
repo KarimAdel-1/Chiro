@@ -1,6 +1,7 @@
 import { readFile, statfs } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import {
+  CaptureChunk,
   CaptureFailure,
   CaptureLevel,
   CapturePcm,
@@ -23,6 +24,8 @@ import { ApiError } from "./api";
 import { CaptureController } from "./capture/capture-controller";
 import { FIXTURE_LINES } from "./capture/fixture";
 import { ChannelStt } from "./capture/stt";
+import { SessionStore } from "./recording/local-store";
+import { Uploader } from "./recording/uploader";
 import { DesktopController } from "./controller";
 import { RealtimeClient } from "./live/realtime-client";
 import { IpcRefused, RENDERER_ORIGIN, dispatch, isRendererUrl, type IpcHandlers } from "./ipc";
@@ -101,6 +104,14 @@ const tokens = new TokenStore(join(app.getPath("userData"), "session.bin"), {
   decrypt: (b) => safeStorage.decryptString(b),
 });
 const prefs = new PrefsStore(join(app.getPath("userData"), "prefs.json"));
+const keyCipher = {
+  isAvailable: () => safeStorage.isEncryptionAvailable(),
+  encrypt: (s: string) => safeStorage.encryptString(s),
+  decrypt: (b: Buffer) => safeStorage.decryptString(b),
+};
+// %APPDATA%/Kivra/sessions/<sessionId>/<channel>/ (design "Local store and upload").
+const SESSIONS_DIR = join(app.getPath("userData"), "sessions");
+const RECEIPTS_DIR = join(app.getPath("userData"), "receipts");
 
 const controller = new DesktopController({
   apiUrl: API_URL,
@@ -111,7 +122,12 @@ const controller = new DesktopController({
     if (dev && process.env.KIVRA_E2E_FOLLOW_SIGN_IN === "1") return followRedirect(url);
     await shell.openExternal(url);
   },
-  emitAuth: (state) => send("event:auth", state),
+  emitAuth: (state) => {
+    send("event:auth", state);
+    // D24: a revoked token stops live text at once; uploads wait for the same user.
+    if (!state.signedIn) capture.loseAccess();
+    else void resumeUploads();
+  },
 });
 
 /** The hidden window that runs the audio graph (design "Capture path"); created on demand. */
@@ -170,7 +186,70 @@ const capture = new CaptureController({
   },
   version: app.getVersion(),
   device: { os: process.platform, arch: process.arch },
+  recording: {
+    create: async ({ sessionId, workspaceId, channels }) => {
+      const state = await controller.state();
+      return SessionStore.create(
+        SESSIONS_DIR,
+        {
+          sessionId,
+          workspaceId,
+          userEmail: state.signedIn ? state.user.email : "",
+          channels,
+          createdAt: new Date().toISOString(),
+          endedAt: null,
+        },
+        keyCipher,
+      );
+    },
+    upload: (store) => void uploadStore(store as SessionStore),
+  },
 });
+
+const uploader = new Uploader({
+  api: controller.api,
+  put: async (url, body) => {
+    // Straight to storage with the signed type and length; no token goes with it.
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "content-type": "audio/webm", "content-length": String(body.byteLength) },
+      body: new Uint8Array(body),
+    });
+    return { ok: res.ok, status: res.status };
+  },
+  receiptsDir: RECEIPTS_DIR,
+  onProgress: (p) => send("event:upload", p),
+});
+const uploading = new Set<string>();
+
+/** Uploads one stored session if it belongs to the signed-in user (D24); retries later if not. */
+async function uploadStore(store: SessionStore): Promise<void> {
+  if (uploading.has(store.meta.sessionId)) return;
+  const state = await controller.state().catch(() => null);
+  if (!state?.signedIn || state.user.email !== store.meta.userEmail) return;
+  uploading.add(store.meta.sessionId);
+  try {
+    const r = await uploader.run(store);
+    if (r === "waiting") setTimeout(() => void uploadStore(store), 60_000);
+  } finally {
+    uploading.delete(store.meta.sessionId);
+  }
+}
+
+/**
+ * On start and after sign-in: resume the upload of every ended session left on this computer
+ * (crash recovery, task 24.2; never resumes capture), and delete local copies older than 7 days.
+ */
+async function resumeUploads(): Promise<void> {
+  for (const store of await SessionStore.list(SESSIONS_DIR, keyCipher)) {
+    if ((await store.ageMs()) > 7 * 24 * 3_600_000) {
+      await store.removeWithReceipt(RECEIPTS_DIR);
+      continue;
+    }
+    if (capture.isLive) continue;
+    void uploadStore(store);
+  }
+}
 
 /** Dev and tests only: follow the sign-in page's redirect instead of opening a browser. */
 async function followRedirect(url: string) {
@@ -205,6 +284,8 @@ function registerIpc() {
     "capture:stopCheck": async () => capture.stopCheck(),
     "capture:start": (p) => capture.start(p),
     "capture:end": () => capture.end(),
+    "capture:pause": async () => capture.pause(),
+    "capture:resume": async () => capture.resume(),
     "copilot:send": async ({ message }) => {
       capture.send(message);
       return { sent: true };
@@ -247,6 +328,14 @@ function registerCaptureIpc() {
   ipcMain.on("capture:pcm", (e, data: unknown) => {
     const m = CapturePcm.safeParse(data);
     if (fromCapture(e) && m.success) capture.onPcm(m.data.channel, m.data.pcm);
+  });
+  ipcMain.on("capture:chunk", (e, data: unknown) => {
+    const m = CaptureChunk.safeParse(data);
+    if (fromCapture(e) && m.success)
+      capture.onChunk(m.data.channel, m.data.data, m.data.durationMs);
+  });
+  ipcMain.on("capture:stopped", (e) => {
+    if (fromCapture(e)) capture.onStopped();
   });
   ipcMain.on("capture:failed", (e, data: unknown) => {
     const m = CaptureFailure.safeParse(data);
@@ -335,6 +424,7 @@ void app.whenReady().then(() => {
   registerIpc();
   registerCaptureIpc();
   createWindow();
+  void resumeUploads().catch(() => undefined);
   handleArgv(process.argv);
 });
 

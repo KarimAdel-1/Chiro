@@ -154,6 +154,8 @@ export const CaptureCommand = z.discriminatedUnion("type", [
     micDeviceId: z.string().max(256).nullable(),
     /** false during the audio check: levels only, no audio leaves the capture window. */
     stream: z.boolean(),
+    /** Record each channel locally (MediaRecorder, 10 s chunks); false with recording off. */
+    record: z.boolean(),
   }),
   z.strictObject({ type: z.literal("stop") }),
   z.strictObject({ type: z.literal("pause"), paused: z.boolean() }),
@@ -170,6 +172,12 @@ export const CaptureLevel = z.strictObject({
 export const CapturePcm = z.strictObject({
   channel: CaptureChannel,
   pcm: z.instanceof(Uint8Array).refine((b) => b.byteLength <= 9_600 && b.byteLength % 2 === 0),
+});
+/** One recorder timeslice (Opus/WebM, ~10 s); at most 4 MiB (D5). */
+export const CaptureChunk = z.strictObject({
+  channel: CaptureChannel,
+  data: z.instanceof(Uint8Array).refine((b) => b.byteLength > 0 && b.byteLength <= 4 * 1024 * 1024),
+  durationMs: z.number().min(0).max(60_000),
 });
 export const CaptureFailure = z.strictObject({
   code: z.enum(["mic_denied", "mic_missing", "system_unavailable", "audio_failed"]),

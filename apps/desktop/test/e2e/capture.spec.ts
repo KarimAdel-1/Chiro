@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -103,12 +103,36 @@ test("in person: audio check, consent, live transcript, End", async () => {
   await expect.poll(() => api.seen.segments.length, { timeout: 20_000 }).toBeGreaterThan(0);
   expect(api.seen.segments[0]).toMatchObject({ seq: 1 });
   await expect(page.getByText("Speaker?").first()).toBeVisible();
+  await expect(page.getByText("Recording", { exact: true })).toBeVisible();
   await shot("live");
 
+  // Pause and resume (Req 12.1).
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByText(/nothing is recorded or transcribed/)).toBeVisible();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page.getByText("Recording", { exact: true })).toBeVisible();
+
   await page.getByRole("button", { name: "End" }).click();
-  await expect(page.getByText("Maya Okafor")).toBeVisible();
+  // Back on Today ("Maya Okafor" alone would also match the live header).
+  await expect(page.getByRole("button", { name: "Show all upcoming" })).toBeVisible({
+    timeout: 20_000,
+  });
   expect(api.seen.posts.some((p) => p.endsWith("/end"))).toBe(true);
   expect(api.seen.posts.some((p) => p.endsWith("/consents"))).toBe(true);
+  // End & sync: the record, then the encrypted local chunks decrypted and uploaded; the local
+  // copy goes once the server confirms.
+  await expect.poll(() => api.seen.records.length, { timeout: 20_000 }).toBe(1);
+  await expect.poll(() => api.seen.stored.size, { timeout: 30_000 }).toBeGreaterThan(0);
+  const first = api.seen.stored.get("mic/0")!;
+  expect(first.subarray(0, 4).toString("hex")).toBe("1a45dfa3"); // a WebM (EBML) header
+  expect(api.seen.records[0]).toMatchObject({ captureMode: "in_person" });
+  expect((api.seen.records[0] as { pauses: unknown[] }).pauses).toHaveLength(1);
+  expect(api.seen.events).toEqual(expect.arrayContaining(["started", "paused", "resumed"]));
+  await expect
+    .poll(async () => (await readdir(join(dir, "profile", "sessions")).catch(() => [])).length, {
+      timeout: 30_000,
+    })
+    .toBe(0);
   expect(errors).toEqual([]);
   await app.close();
 });

@@ -1,4 +1,5 @@
 import {
+  CaptureChunk,
   CaptureCommand,
   CaptureFailure,
   CaptureLevel,
@@ -27,6 +28,11 @@ contextBridge.exposeInMainWorld("kivraCapture", {
     const m = CapturePcm.safeParse({ channel, pcm });
     if (m.success) ipcRenderer.send("capture:pcm", m.data);
   },
+  chunk: (channel: unknown, data: unknown, durationMs: unknown) => {
+    const m = CaptureChunk.safeParse({ channel, data, durationMs });
+    if (m.success) ipcRenderer.send("capture:chunk", m.data);
+  },
+  stopped: () => ipcRenderer.send("capture:stopped"),
   failed: (code: unknown) => {
     const m = CaptureFailure.safeParse({ code });
     if (m.success) ipcRenderer.send("capture:failed", m.data);

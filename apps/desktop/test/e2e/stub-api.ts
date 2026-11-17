@@ -19,7 +19,14 @@ export const SESSION = randomUUID();
 export type StubApi = {
   url: string;
   realtimeUrl: string;
-  seen: { userAgent: string[]; posts: string[]; segments: { seq: number; text: string }[] };
+  seen: {
+    userAgent: string[];
+    posts: string[];
+    segments: { seq: number; text: string }[];
+    stored: Map<string, Buffer>;
+    records: unknown[];
+    events: string[];
+  };
   close(): Promise<void>;
 };
 
@@ -72,7 +79,16 @@ function briefing() {
 export async function startStubApi(): Promise<StubApi> {
   let challenge = "";
   const code = "k".repeat(40);
-  const seen: StubApi["seen"] = { userAgent: [], posts: [], segments: [] };
+  const seen: StubApi["seen"] = {
+    userAgent: [],
+    posts: [],
+    segments: [],
+    stored: new Map(),
+    records: [],
+    events: [],
+  };
+  const expected = new Map<string, string>();
+  const manifests = new Map<string, string>();
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://stub");
     const json = (status: number, body: unknown) => {
@@ -80,7 +96,11 @@ export async function startStubApi(): Promise<StubApi> {
       res.end(JSON.stringify(body));
     };
     let raw = "";
-    req.on("data", (c) => (raw += c));
+    const bytes: Buffer[] = [];
+    req.on("data", (c: Buffer) => {
+      raw += c;
+      bytes.push(c);
+    });
     req.on("end", () => {
       if (url.pathname.startsWith("/api/")) seen.userAgent.push(String(req.headers["user-agent"]));
       if (req.method === "POST") seen.posts.push(url.pathname);
@@ -104,7 +124,7 @@ export async function startStubApi(): Promise<StubApi> {
             })
           : json(400, { error: { code: "INVALID_CODE", message: "Sign in again." } });
       }
-      if (req.headers.authorization !== `Bearer ${TOKEN}`)
+      if (req.headers.authorization !== `Bearer ${TOKEN}` && !url.pathname.startsWith("/storage/"))
         return json(401, { error: { code: "UNAUTHENTICATED", message: "Sign in." } });
       if (url.pathname === "/api/v1/me")
         return json(200, {
@@ -134,7 +154,9 @@ export async function startStubApi(): Promise<StubApi> {
       if (url.pathname === `${base}/interviews/${INTERVIEW}/consents`)
         return json(201, { consent: { id: randomUUID(), outcome: "confirmed" } });
       if (url.pathname === `${base}/interviews/${INTERVIEW}/sessions`)
-        return json(201, { session: { id: SESSION, status: "in_progress" } });
+        return json(201, {
+          session: { id: SESSION, recordingEnabled: true, sessionMaxMinutes: 120 },
+        });
       if (url.pathname === `${base}/sessions/${SESSION}/stt-token`)
         return json(200, {
           token: "fake-token",
@@ -142,6 +164,59 @@ export async function startStubApi(): Promise<StubApi> {
           model: "fake",
           mode: "fake",
         });
+      // Storage stand-in: PUT a chunk (no token on this request, like a presigned URL).
+      if (url.pathname.startsWith("/storage/") && req.method === "PUT") {
+        seen.stored.set(url.pathname.slice("/storage/".length), Buffer.concat(bytes));
+        res.writeHead(200);
+        return res.end();
+      }
+      if (url.pathname === `${base}/sessions/${SESSION}/record`) {
+        seen.records.push(JSON.parse(raw));
+        return json(200, { stored: true });
+      }
+      if (url.pathname === `${base}/sessions/${SESSION}/events`) {
+        for (const e of (JSON.parse(raw) as { events: { type: string }[] }).events)
+          seen.events.push(e.type);
+        return json(200, { added: 1 });
+      }
+      const media = url.pathname.match(
+        /\/sessions\/[^/]+\/media\/(mic|system)(\/chunks|\/complete)?$/,
+      );
+      if (media) {
+        const ch = media[1]!;
+        if (media[2] === "/chunks") {
+          const b = JSON.parse(raw) as { chunks: { idx: number; sha256: string }[] };
+          return json(200, {
+            chunks: b.chunks.map((c) => {
+              expected.set(`${ch}/${c.idx}`, c.sha256);
+              return {
+                idx: c.idx,
+                state: "upload",
+                url: `http://127.0.0.1:${port}/storage/${ch}/${c.idx}`,
+                expiresAt: new Date(Date.now() + 300_000).toISOString(),
+              };
+            }),
+          });
+        }
+        if (media[2] === "/complete") {
+          manifests.set(ch, (JSON.parse(raw) as { manifestSha256: string }).manifestSha256);
+          return json(200, { queued: true });
+        }
+        const keys = [...expected.keys()].filter((k) => k.startsWith(`${ch}/`));
+        const missing = keys
+          .filter((k) => {
+            const obj = seen.stored.get(k);
+            return !obj || createHash("sha256").update(obj).digest("hex") !== expected.get(k);
+          })
+          .map((k) => Number(k.split("/")[1]));
+        return json(200, {
+          channel: ch,
+          uploadStatus: manifests.has(ch) && !missing.length ? "complete" : "uploading",
+          verified: keys.length - missing.length,
+          missing,
+          manifestSha256: manifests.get(ch) ?? null,
+        });
+      }
       if (url.pathname === `${base}/sessions/${SESSION}/end`)
         return json(200, { session: { id: SESSION, status: "syncing" } });
       if (url.pathname === "/api/v1/desktop/auth/revoke") {

@@ -24,7 +24,13 @@ import {
  * adds the compact window, content protection and End & sync).
  */
 
-type CaptureEvent = { state: string; elapsedMs?: number; stt?: string; warning?: string };
+type CaptureEvent = {
+  state: string;
+  elapsedMs?: number;
+  stt?: string;
+  warning?: string;
+  failure?: string;
+};
 type Action = { t: "server"; m: ServerMessage } | { t: "transcript"; e: TranscriptEvent };
 
 const mmss = (ms: number) => {
@@ -88,6 +94,18 @@ export function Live({
       live: true,
     }));
 
+  const paused = cap?.state === "paused";
+  const STATE: Record<string, string> = {
+    recording: "Recording",
+    transcript_only: "Transcript only",
+    paused: "Paused",
+    offline: "Live suggestions paused",
+  };
+
+  async function togglePause() {
+    await call(paused ? "capture:resume" : "capture:pause").catch(() => undefined);
+  }
+
   async function end() {
     setEnding(true);
     await call("capture:end").catch(() => undefined);
@@ -98,21 +116,43 @@ export function Live({
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <span className="flex items-center gap-2 rounded-full bg-white/80 px-3 py-1.5 text-[12.5px]">
-          <StatusDot tone={cap?.state === "offline" ? "amber" : "red"} pulse />
-          <span className="font-medium">
-            {cap?.state === "offline" ? "Live suggestions paused" : "Live"}
-          </span>
+          <StatusDot
+            tone={paused ? "grey" : cap?.state === "offline" ? "amber" : "red"}
+            pulse={!paused}
+          />
+          <span className="font-medium">{STATE[cap?.state ?? ""] ?? "Live"}</span>
           <span className="text-subtle tabular-nums">{mmss(cap?.elapsedMs ?? 0)}</span>
         </span>
         <span className="text-[12.5px] text-subtle">
           {briefing.candidate.name} · {mode === "video_call" ? "video call" : "in person"}
         </span>
-        <Button className="ml-auto" disabled={ending} onClick={() => void end()}>
+        <Button
+          variant="secondary"
+          className="ml-auto"
+          disabled={ending}
+          onClick={() => void togglePause()}
+        >
+          {paused ? "Resume" : "Pause"}
+        </Button>
+        <Button disabled={ending} onClick={() => void end()}>
           {ending ? "Ending…" : "End"}
         </Button>
       </div>
       {cap?.stt === "reconnecting" || cap?.stt === "unavailable" ? (
         <Notice tone="warning">Transcription is reconnecting. Recording continues.</Notice>
+      ) : null}
+      {cap?.failure ? (
+        <Notice>
+          {cap.failure === "system_unavailable"
+            ? "Kivra lost the call's audio. Check that the call plays through this computer's default output."
+            : "Kivra lost the microphone. Check the device; the rest of the session is kept."}
+        </Notice>
+      ) : null}
+      {paused ? (
+        <Notice tone="info">Paused: nothing is recorded or transcribed until you resume.</Notice>
+      ) : null}
+      {cap?.warning === "max_duration" ? (
+        <Notice tone="warning">5 minutes left: the session ends at its maximum length.</Notice>
       ) : null}
       {cap?.warning === "access_lost" ? (
         <Notice>Your access ended. Recording stops in 5 minutes.</Notice>

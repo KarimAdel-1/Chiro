@@ -3,12 +3,20 @@
  * the system loopback (`system`) and the microphone (`mic`); in person: the microphone only.
  * Each channel is tapped at 24 kHz; every 100 ms the window reports the level, and only while a
  * session runs (`stream: true`) it also sends the PCM16 frame to main. The audio check sends
- * levels only. No voice features are computed (Req 8.6).
+ * levels only. With `record`, each channel also has a MediaRecorder (Opus/WebM, 10 s timeslices,
+ * ~32 kbit/s) whose chunks go to main for encryption (task 24.1). No voice features are computed
+ * (Req 8.6).
  */
 
 type Channel = "mic" | "system";
 type Command =
-  | { type: "start"; mode: "video_call" | "in_person"; micDeviceId: string | null; stream: boolean }
+  | {
+      type: "start";
+      mode: "video_call" | "in_person";
+      micDeviceId: string | null;
+      stream: boolean;
+      record: boolean;
+    }
   | { type: "stop" }
   | { type: "pause"; paused: boolean };
 
@@ -19,6 +27,8 @@ declare global {
       level(channel: Channel, db: number, ms: number): void;
       pcm(channel: Channel, pcm: Uint8Array): void;
       failed(code: "mic_denied" | "mic_missing" | "system_unavailable" | "audio_failed"): void;
+      chunk(channel: Channel, data: Uint8Array, durationMs: number): void;
+      stopped(): void;
     };
   }
 }
@@ -30,6 +40,40 @@ let ctx: AudioContext | null = null;
 let streams: MediaStream[] = [];
 let streaming = false;
 let paused = false;
+let recorders: MediaRecorder[] = [];
+const TIMESLICE_MS = 10_000;
+
+function record(name: Channel, stream: MediaStream) {
+  const rec = new MediaRecorder(stream, {
+    mimeType: "audio/webm;codecs=opus",
+    audioBitsPerSecond: 32_000,
+  });
+  let since = performance.now();
+  rec.ondataavailable = async (ev) => {
+    const now = performance.now();
+    const ms = Math.min(60_000, now - since);
+    since = now;
+    if (ev.data.size)
+      window.kivraCapture.chunk(name, new Uint8Array(await ev.data.arrayBuffer()), ms);
+  };
+  rec.start(TIMESLICE_MS);
+  recorders.push(rec);
+}
+
+/** Stops the recorders and waits for their last chunk. */
+async function stopRecorders() {
+  await Promise.all(
+    recorders.map(
+      (r) =>
+        new Promise<void>((resolve) => {
+          if (r.state === "inactive") return resolve();
+          r.addEventListener("stop", () => setTimeout(resolve, 50), { once: true });
+          r.stop();
+        }),
+    ),
+  );
+  recorders = [];
+}
 
 function dbOf(f: Float32Array): number {
   let sum = 0;
@@ -60,6 +104,7 @@ async function addChannel(c: AudioContext, name: Channel, stream: MediaStream) {
 }
 
 async function stop() {
+  await stopRecorders();
   for (const s of streams) s.getTracks().forEach((t) => t.stop());
   streams = [];
   streaming = false;
@@ -98,6 +143,7 @@ async function start(cmd: Extract<Command, { type: "start" }>) {
   }
   streams.push(mic);
   await addChannel(c, "mic", mic);
+  if (cmd.record) record("mic", mic);
   if (cmd.mode === "video_call") {
     try {
       // The system loopback comes with a screen track that the API requires; it is stopped at
@@ -110,6 +156,7 @@ async function start(cmd: Extract<Command, { type: "start" }>) {
       const sys = new MediaStream(display.getAudioTracks());
       streams.push(display);
       await addChannel(c, "system", sys);
+      if (cmd.record) record("system", sys);
     } catch {
       window.kivraCapture.failed("system_unavailable");
     }
@@ -119,8 +166,15 @@ async function start(cmd: Extract<Command, { type: "start" }>) {
 
 window.kivraCapture.onCommand((cmd) => {
   if (cmd.type === "start") void start(cmd).catch(() => window.kivraCapture.failed("audio_failed"));
-  else if (cmd.type === "stop") void stop();
-  else paused = cmd.paused;
+  else if (cmd.type === "stop") void stop().then(() => window.kivraCapture.stopped());
+  else {
+    // Paused: nothing is recorded or sent (Req 12.1).
+    paused = cmd.paused;
+    for (const r of recorders) {
+      if (cmd.paused && r.state === "recording") r.pause();
+      else if (!cmd.paused && r.state === "paused") r.resume();
+    }
+  }
 });
 
 export {};

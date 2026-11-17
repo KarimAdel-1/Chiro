@@ -26,7 +26,7 @@ function pcm(db: number, ms = 100): Uint8Array {
   return new Uint8Array(a.buffer);
 }
 
-function setup(opts: { refuseStart?: boolean } = {}) {
+function setup(opts: { refuseStart?: boolean; recordingOff?: boolean } = {}) {
   const posts: { path: string; body: unknown }[] = [];
   const windowCmds: CaptureCommand[] = [];
   const events: { channel: string; data: unknown }[] = [];
@@ -37,6 +37,12 @@ function setup(opts: { refuseStart?: boolean } = {}) {
     final(p: Piece): void;
   })[] = [];
   const sent: unknown[] = [];
+  const stores: {
+    meta: { channels: string[] };
+    chunks: { channel: string; bytes: number }[];
+    record: Record<string, unknown> | null;
+  }[] = [];
+  const uploads: unknown[] = [];
   let realtimeOpened = 0;
   let realtimeClosed = 0;
   const api: ApiClient = {
@@ -46,7 +52,9 @@ function setup(opts: { refuseStart?: boolean } = {}) {
       if (path.endsWith("/sessions")) {
         if (opts.refuseStart)
           throw new ApiError(409, "CONSENT_REQUIRED", "Confirm the candidate was told first.");
-        return { session: { id: SESSION } } as T;
+        return {
+          session: { id: SESSION, recordingEnabled: !opts.recordingOff, sessionMaxMinutes: 120 },
+        } as T;
       }
       if (path.endsWith("/stt-token"))
         return {
@@ -62,7 +70,14 @@ function setup(opts: { refuseStart?: boolean } = {}) {
   const ctl = new CaptureController({
     api,
     workspaceId: async () => WS,
-    window: { send: (c) => windowCmds.push(c) },
+    window: {
+      // The fake capture window acknowledges "stop" at once, like the real one after its
+      // recorders flush.
+      send: (c) => {
+        windowCmds.push(c);
+        if (c.type === "stop") queueMicrotask(() => ctl.onStopped());
+      },
+    },
     emit: (channel, data) => events.push({ channel, data }),
     realtime: (): RealtimeLike => {
       realtimeOpened++;
@@ -95,6 +110,26 @@ function setup(opts: { refuseStart?: boolean } = {}) {
     },
     micDeviceId: async () => null,
     freeBytes: async () => 50 * 1024 ** 3,
+    recording: {
+      create: async (meta) => {
+        const store = {
+          meta,
+          chunks: [] as { channel: string; bytes: number }[],
+          record: null as Record<string, unknown> | null,
+          addChunk: async (channel: string, data: Uint8Array) => {
+            store.chunks.push({ channel, bytes: data.byteLength });
+          },
+          flush: async () => undefined,
+          saveRecord: async (r: object) => {
+            store.record = r as Record<string, unknown>;
+          },
+        };
+        stores.push(store);
+        return store;
+      },
+      upload: (st) => uploads.push(st),
+    },
+    accessLostGraceMs: 50,
     version: "0.1.0",
     device: { os: "win32", arch: "x64" },
   });
@@ -105,6 +140,8 @@ function setup(opts: { refuseStart?: boolean } = {}) {
     events,
     stts,
     sent,
+    stores,
+    uploads,
     opened: () => realtimeOpened,
     closed: () => realtimeClosed,
   };
@@ -119,7 +156,7 @@ describe("audio check (Req 9)", () => {
   it("asks the capture window for levels only, and opens nothing", async () => {
     await t.ctl.check("video_call", undefined);
     expect(t.windowCmds).toEqual([
-      { type: "start", mode: "video_call", micDeviceId: null, stream: false },
+      { type: "start", mode: "video_call", micDeviceId: null, stream: false, record: false },
     ]);
     // Even if a frame arrived during the check, it goes nowhere.
     t.ctl.onPcm("mic", pcm(-20));
@@ -237,5 +274,108 @@ describe("start (Req 5.5, 6, 7)", () => {
     t.ctl.onPcm("system", pcm(-20));
     t.stts[0]!.final({ startMs: 0, endMs: 900, text: "Hello, thanks for coming in." });
     expect(t.sent).toMatchObject([{ channel: "mic", speaker: "pending" }]);
+  });
+});
+
+describe("recording, pause, lost access and End (task 24)", () => {
+  const start = (t: ReturnType<typeof setup>, mode: "video_call" | "in_person" = "in_person") =>
+    t.ctl.start({
+      interviewId: INTERVIEW,
+      consentId: randomUUID(),
+      mode,
+      screenShareWarningAcknowledged: null,
+    });
+  const chunk = new Uint8Array(1000).fill(1);
+
+  it("stores chunks, saves one record at End and starts the upload", async () => {
+    const t = setup();
+    await start(t, "video_call");
+    expect(t.windowCmds.at(-1)).toMatchObject({ type: "start", stream: true, record: true });
+    t.ctl.onChunk("mic", chunk, 10_000);
+    t.ctl.onChunk("system", chunk, 10_000);
+    t.ctl.send({ type: "note.add", noteId: randomUUID(), kind: "flag", atMs: 1000 });
+    t.ctl.send({ type: "note.add", noteId: randomUUID(), kind: "note", atMs: 2000, text: "x" });
+    await t.ctl.end();
+    const store = t.stores[0]!;
+    expect(store.meta.channels).toEqual(["system", "mic"]);
+    expect(store.chunks).toEqual([
+      { channel: "mic", bytes: 1000 },
+      { channel: "system", bytes: 1000 },
+    ]);
+    expect(store.record).toMatchObject({
+      captureMode: "video_call",
+      flags: 1,
+      notes: 1,
+      pauses: [],
+    });
+    expect(JSON.stringify(store.record)).not.toMatch(/"(text|audio|transcript)"/);
+    expect(t.uploads).toEqual([store]);
+    expect(t.posts.some((p) => p.path.endsWith("/events"))).toBe(true);
+  });
+
+  it("keeps the recorders' last chunks that arrive while End stops the capture window", async () => {
+    const t = setup();
+    await start(t);
+    // The real window flushes each recorder's final timeslice before it says "stopped".
+    const send = t.windowCmds.push.bind(t.windowCmds);
+    t.windowCmds.push = (...c) => {
+      if (c[0]?.type === "stop") t.ctl.onChunk("mic", chunk, 4_000);
+      return send(...c);
+    };
+    await t.ctl.end();
+    expect(t.stores[0]!.chunks).toEqual([{ channel: "mic", bytes: 1000 }]);
+  });
+
+  it("with recording off, writes no audio and still keeps the record", async () => {
+    const t = setup({ recordingOff: true });
+    await start(t);
+    expect(t.windowCmds.at(-1)).toMatchObject({ record: false });
+    expect(t.events.at(-1)!.data).toMatchObject({ state: "transcript_only" });
+    t.ctl.onChunk("mic", chunk, 10_000);
+    await t.ctl.end();
+    expect(t.stores[0]!.meta.channels).toEqual([]);
+    expect(t.stores[0]!.chunks).toEqual([]);
+    expect(t.stores[0]!.record).not.toBeNull();
+  });
+
+  it("records and sends nothing while paused, and the record shows the gap", async () => {
+    let clock = 1_000_000;
+    const t = setup();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- swap the clock
+    (t.ctl as any).deps.now = () => clock;
+    await start(t);
+    clock += 5_000;
+    t.ctl.pause();
+    expect(t.windowCmds.at(-1)).toEqual({ type: "pause", paused: true });
+    expect(t.events.at(-1)!.data).toMatchObject({ state: "paused" });
+    t.ctl.onChunk("mic", chunk, 10_000);
+    clock += 7_000;
+    t.ctl.resume();
+    t.ctl.onChunk("mic", chunk, 10_000);
+    clock += 3_000;
+    await t.ctl.end();
+    expect(t.stores[0]!.chunks).toHaveLength(1);
+    expect(t.stores[0]!.record).toMatchObject({
+      durationMs: 15_000,
+      pauses: [{ fromMs: 5_000, toMs: 12_000 }],
+    });
+    expect(t.sent).toContainEqual({ type: "capture.state", state: "paused", atMs: 5_000 });
+  });
+
+  it("on lost access, stops live text at once and recording after the grace period (D24)", async () => {
+    const t = setup();
+    await start(t);
+    t.ctl.loseAccess();
+    expect(t.stts.every((s) => s.stopped)).toBe(true);
+    expect(t.closed()).toBe(1);
+    expect(t.events.at(-1)!.data).toMatchObject({ warning: "access_lost" });
+    // Nothing more goes to the socket.
+    t.ctl.send({ type: "note.add", noteId: randomUUID(), kind: "note", atMs: 1, text: "x" });
+    expect(t.sent).toEqual([]);
+    expect(t.ctl.isLive).toBe(true);
+    await expect.poll(() => t.ctl.isLive, { timeout: 2_000 }).toBe(false);
+    expect(t.stores[0]!.record).not.toBeNull();
+    // The session wasn't ended through the API with a dead token.
+    expect(t.posts.some((p) => p.path.endsWith("/end"))).toBe(false);
   });
 });

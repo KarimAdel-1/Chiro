@@ -565,3 +565,12 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - Picking a mode waited for the running check to stop before the radio changed, so a fast click didn't take; the mode now changes at once and the check stops in the background.
   - Chromium's default fake microphone only beeps, too briefly to hold a 2-second check; the test generates its own tone pattern and plays it through `--use-file-for-fake-audio-capture`.
 - **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); `pnpm --filter @ii/desktop test` 38; `pnpm --filter @ii/desktop test:e2e` 2 (run twice); `pnpm licenses:check`; `pnpm test:hooks`.
+
+### 2026-11-17 · Spec 06 task 24: recording, encryption, upload, pause and lost access
+
+- **What came out:** the desktop app records each channel in 10-second chunks, encrypts every chunk on disk with a per-session key held by the OS key store, and after End uploads them straight to storage, re-sending whatever the server says is missing. The local copy is deleted only once the server has verified the whole recording. Pause records and sends nothing and shows up as a gap in the session record. If the network drops, recording goes on; if access is revoked, live text stops at once and recording ends within 5 minutes, and uploads wait until the same person signs in again. Unfinished uploads resume when the app starts.
+- **What went wrong and how it was fixed:**
+  - The first end-to-end run uploaded the record but no audio: End cleared the running session before the recorders delivered their final chunks, so those chunks were dropped. The ending session now stays reachable until the capture window confirms it has stopped, and a unit test covers it.
+  - The end-to-end test thought it was back on the interview list too early, because the candidate's name also appears in the live header; it now waits for the list's own button.
+- **Not built yet:** offering to restart capture after a device failure (the failure is shown and logged).
+- **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); `pnpm --filter @ii/desktop test` 48; `pnpm --filter @ii/desktop test:e2e` 2; `pnpm licenses:check`; `pnpm test:hooks`.
