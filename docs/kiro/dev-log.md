@@ -532,3 +532,14 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 - **What came out:** three fixture suites with recorded replies. `copilot.suggest` checks that every kept suggestion is cited, made-up IDs, mismatched quotes, protected topics and duplicates are dropped, and instructions planted in a CV or spoken in the transcript never come back. `copilot.claims` checks grounding and the neutral clash wording. `practice.candidate` has one case per D31 behaviour (small talk, an unclear question, an off-topic question, a protected topic, a question beyond the persona, instruction-like text, a normal answer).
 - **Verification:** `pnpm eval --fixtures`: 9 suites pass; baselines recorded for the 3 new ones only (the others were restored after `--update-baseline` rewrote their timestamps).
+
+### 2026-11-17 · Spec 06 tasks 18–21: capture settings, briefing, consent, sessions and recording upload
+
+- **What came out:**
+  - Settings → "Recording & consent" for owners: the notice kit (labelled "not legal advice"), the "transcribed, not recorded" wording, consent mode, retention, practice caps, the monthly live-minute quota and the longest session. A notice change creates a new version; running sessions keep theirs. "Copy notice line" on the interview page puts the current invitation line on the clipboard.
+  - The desktop app's server side: assigned-interview list, interviewer-only briefing (no score, rating or ranking), consent on the current notice, session start that binds the consent once, transcription tokens, events, end, the session record and retry. All in the isolation suite.
+  - Recording upload in chunks: presigned URLs with the size signed, re-upload of missing chunks, and worker jobs that verify every chunk's hash, assemble the recording, complete or fail the session, and sweep abandoned ones.
+- **What went wrong and how it was fixed:**
+  - The monthly live-minute quota was checked only when a session started, through a raw query in the web service; it is now a repository function and also stops new transcription tokens.
+  - The web test that scans `@ii/ai` imports timed out once under the full parallel run (it passes in under a second alone); it has a 30 s limit now.
+- **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (32 tasks); `pnpm prettier --check .`; web integration 395 pass; worker integration 29 pass; database integration 123 pass (2 skipped); `tests/e2e/capture-settings.mjs` at 1440 and 390 px with no console errors.

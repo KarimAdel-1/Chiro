@@ -26,6 +26,9 @@ import {
   withWorkspace,
   insertPersona,
   startPracticeSession,
+  getCaptureSettings,
+  insertConsent,
+  startInterviewSession,
 } from "@ii/database";
 import { can, CV_MIME, type Permission } from "@ii/shared";
 import { makePdf } from "@ii/shared/testing/cv-fixtures";
@@ -69,6 +72,20 @@ import * as plan from "@/app/api/v1/workspaces/[workspaceId]/interviews/[intervi
 import * as planTemplates from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/plan/templates/route";
 import * as interview from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/route";
 import * as interviews from "@/app/api/v1/workspaces/[workspaceId]/interviews/route";
+import * as captureSettings from "@/app/api/v1/workspaces/[workspaceId]/capture-settings/route";
+import * as desktopInterviews from "@/app/api/v1/workspaces/[workspaceId]/desktop/interviews/route";
+import * as briefing from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/briefing/route";
+import * as consents from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/consents/route";
+import * as startSession from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/sessions/route";
+import * as sessionGet from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/route";
+import * as sessionToken from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/stt-token/route";
+import * as sessionEvents from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/events/route";
+import * as sessionEnd from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/end/route";
+import * as sessionRecord from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/record/route";
+import * as sessionRetry from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/retry/route";
+import * as mediaState from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/media/[channel]/route";
+import * as mediaChunks from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/media/[channel]/chunks/route";
+import * as mediaComplete from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/media/[channel]/complete/route";
 import * as practicePersonas from "@/app/api/v1/workspaces/[workspaceId]/practice/personas/route";
 import * as practiceSessions from "@/app/api/v1/workspaces/[workspaceId]/practice-sessions/route";
 import * as practiceSession from "@/app/api/v1/workspaces/[workspaceId]/practice-sessions/[sessionId]/route";
@@ -108,6 +125,9 @@ let aInterviewId: string;
 // Spec 06: B's persona and B's owner's practice session.
 let bPersonaId: string;
 let bPracticeId: string;
+// B's live interview session (B's assigned interviewer) and its consent.
+let bSessionId: string;
+let bConsentId: string;
 
 type Ids = {
   workspaceId: string;
@@ -130,6 +150,8 @@ type Ids = {
   aInterviewId: string;
   personaId: string;
   practiceId: string;
+  sessionId: string;
+  consentId: string;
 };
 
 const competency = (name: string) => ({
@@ -156,6 +178,151 @@ type Endpoint = {
 const later = () => new Date(Date.now() + 2 * 86_400_000).toISOString();
 
 const endpoints: Endpoint[] = [
+  // Spec 06: capture settings, the desktop list and briefing, consent, sessions and uploads.
+  {
+    route: "workspaces/[workspaceId]/capture-settings/route.ts",
+    method: "GET",
+    handler: captureSettings.GET,
+    permission: "workspace.read",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+  },
+  {
+    route: "workspaces/[workspaceId]/capture-settings/route.ts",
+    method: "PUT",
+    handler: captureSettings.PUT,
+    permission: "capture_settings.manage",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    body: () => ({
+      noticeText: "x",
+      readAloudScript: "x",
+      invitationLine: "x",
+      consentMode: "notice_only",
+      recordingEnabled: false,
+      recordingRetentionDays: 1,
+      transcriptRetentionDays: 1,
+      practiceRetentionDays: 1,
+      practiceSessionCapUsd: 0,
+      practiceDailyCapUsd: 0,
+      liveMinutesQuotaMonth: null,
+      sessionMaxMinutes: 10,
+    }),
+  },
+  {
+    route: "workspaces/[workspaceId]/desktop/interviews/route.ts",
+    method: "GET",
+    handler: desktopInterviews.GET,
+    permission: "sessions.run",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/briefing/route.ts",
+    method: "GET",
+    handler: briefing.GET,
+    permission: "sessions.run",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/consents/route.ts",
+    method: "POST",
+    handler: consents.POST,
+    permission: "sessions.run",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    body: (i) => ({
+      noticeVersionId: i.consentId,
+      outcome: "declined",
+      candidateAgreement: "declined",
+    }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/sessions/route.ts",
+    method: "POST",
+    handler: startSession.POST,
+    permission: "sessions.run",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
+    body: (i) => ({
+      consentId: i.consentId,
+      captureMode: "video_call",
+      appVersion: "0.1.0",
+      device: { os: "win32", arch: "x64" },
+    }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/sessions/[sessionId]/route.ts",
+    method: "GET",
+    handler: sessionGet.GET,
+    permission: "sessions.read",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.sessionId }),
+    hasResource: true,
+  },
+  ...(
+    [
+      ["stt-token", sessionToken.POST, () => ({ channel: "mic" })],
+      ["events", sessionEvents.POST, () => ({ events: [{ seq: 99, atMs: 1, type: "paused" }] })],
+      ["end", sessionEnd.POST, () => ({})],
+      ["retry", sessionRetry.POST, () => ({})],
+    ] as const
+  ).map(([name, handler, body]): Endpoint => ({
+    route: `workspaces/[workspaceId]/sessions/[sessionId]/${name}/route.ts`,
+    method: "POST",
+    handler,
+    permission: "sessions.run",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.sessionId }),
+    body,
+    hasResource: true,
+  })),
+  {
+    route: "workspaces/[workspaceId]/sessions/[sessionId]/record/route.ts",
+    method: "POST",
+    handler: sessionRecord.POST,
+    permission: "sessions.run",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.sessionId }),
+    body: (i) => ({
+      consentId: i.consentId,
+      startedAt: new Date().toISOString(),
+      endedAt: new Date().toISOString(),
+      durationMs: 1,
+      captureMode: "video_call",
+      pauses: [],
+      reconnects: 0,
+      audioQuality: { warnings: 0, codes: [] },
+      screenShareWarningAcknowledged: null,
+      questionsAsked: 0,
+      finalCoverage: [],
+      flags: 0,
+      notes: 0,
+      appVersion: "0.1.0",
+    }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/sessions/[sessionId]/media/[channel]/route.ts",
+    method: "GET",
+    handler: mediaState.GET,
+    permission: "sessions.run",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.sessionId, channel: "mic" }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/sessions/[sessionId]/media/[channel]/chunks/route.ts",
+    method: "POST",
+    handler: mediaChunks.POST,
+    permission: "sessions.run",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.sessionId, channel: "mic" }),
+    body: () => ({ chunks: [{ idx: 0, sizeBytes: 10, sha256: "a".repeat(64) }] }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/sessions/[sessionId]/media/[channel]/complete/route.ts",
+    method: "POST",
+    handler: mediaComplete.POST,
+    permission: "sessions.run",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.sessionId, channel: "mic" }),
+    body: () => ({ chunkCount: 1, sizeBytes: 10, durationMs: 1, manifestSha256: "a".repeat(64) }),
+    hasResource: true,
+  },
   // Spec 06: practice interviews (Req 30, 33.2). Every role may practise, so there's no 403 case.
   {
     route: "workspaces/[workspaceId]/practice/personas/route.ts",
@@ -879,6 +1046,33 @@ beforeAll(async () => {
       })
     ).id;
   });
+  // A live session on B's interview, started by B's assigned interviewer.
+  await withWorkspace(
+    app.db,
+    { workspaceId: B.id, userId: B.members.interviewer.userId },
+    async (s) => {
+      const { notice } = await getCaptureSettings(s);
+      const consent = await insertConsent(s, {
+        interviewId: bInterviewId,
+        noticeVersionId: notice.id,
+        consentMode: notice.consentMode,
+        outcome: "confirmed",
+        candidateAgreement: notice.consentMode === "explicit_agreement" ? "agreed" : "not_asked",
+        recordedBy: B.members.interviewer.userId,
+      });
+      bConsentId = consent.id;
+      const started = await startInterviewSession(s, {
+        interviewId: bInterviewId,
+        consentId: consent.id,
+        userId: B.members.interviewer.userId,
+        captureMode: "video_call",
+        appVersion: "0.1.0",
+        device: { os: "win32", arch: "x64" },
+      });
+      if ("error" in started) throw new Error(started.error);
+      bSessionId = started.session.id;
+    },
+  );
 });
 
 afterAll(async () => {
@@ -904,6 +1098,8 @@ const bIds = (): Ids => ({
   aInterviewId,
   personaId: bPersonaId,
   practiceId: bPracticeId,
+  sessionId: bSessionId,
+  consentId: bConsentId,
 });
 
 describe("tenant isolation", () => {

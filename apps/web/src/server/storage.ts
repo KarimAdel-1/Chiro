@@ -10,6 +10,10 @@ export function getStorage(): Storage {
     const env = getEnv();
     globalForStorage.__iiStorage = createStorage({
       endpoint: env.OBJECT_STORAGE_ENDPOINT,
+      // Presigned URLs for desktops and browsers use the host they can reach (spec 06 task 21.1).
+      ...(env.OBJECT_STORAGE_PUBLIC_ENDPOINT
+        ? { publicEndpoint: env.OBJECT_STORAGE_PUBLIC_ENDPOINT }
+        : {}),
       region: env.OBJECT_STORAGE_REGION,
       bucket: env.OBJECT_STORAGE_BUCKET,
       accessKeyId: env.OBJECT_STORAGE_ACCESS_KEY_ID,

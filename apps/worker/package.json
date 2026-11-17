@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "fast-check": "4.10.2",
     "tsx": "^4.23.15"
   }
 }

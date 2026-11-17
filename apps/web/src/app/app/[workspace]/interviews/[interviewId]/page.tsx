@@ -1,8 +1,10 @@
+import { getCaptureSettings } from "@ii/database";
 import { can, isDomainError } from "@ii/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { CopyNoticeLine } from "@/components/app/copy-notice-line";
 import { InterviewActions } from "@/components/app/interview-actions";
 import { Panel, PanelHeader, Pill, RoundButton } from "@/components/app/kit";
 import { LocalDateTime } from "@/components/app/local-time";
@@ -50,6 +52,14 @@ const load = cache(async (slug: string, interviewId: string) => {
         detail,
         plan,
         options: can(workspace.role, "interviews.manage") ? await getScheduleOptions(scope) : null,
+        // The invitation line of the current notice (spec 06 task 18.3), for people who send
+        // invitations or run the session. Hiring managers don't get it.
+        notice:
+          can(workspace.role, "interviews.manage") || can(workspace.role, "sessions.run")
+            ? (({ notice: n }) => ({ line: n.invitationLine, version: n.version }))(
+                await getCaptureSettings(scope),
+              )
+            : null,
       };
     });
   } catch (err) {
@@ -72,7 +82,7 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
   const { workspace: slug, interviewId } = await params;
   const data = await load(slug, interviewId);
   if (data.denied) return <PermissionDenied what="interviews" />;
-  const { workspace, detail, plan, options } = data;
+  const { workspace, detail, plan, options, notice } = data;
   const { interview: i, context } = detail;
   const base = `/app/${slug}`;
   const role = workspace.role;
@@ -168,6 +178,7 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
                 <Icon name="desktop" className="h-4 w-4" /> Start live session
               </button>
               <span className="text-[12px] text-subtle">Available in the desktop app</span>
+              {notice ? <CopyNoticeLine line={notice.line} version={notice.version} /> : null}
             </span>
           ) : (
             <p className="text-[13px] text-subtle">

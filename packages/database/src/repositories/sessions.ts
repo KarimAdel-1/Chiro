@@ -469,6 +469,29 @@ export async function getPersona(scope: Scope, id: string): Promise<PracticePers
  * Today's practice spend (UTC day): finished sessions' `ai_cost_usd` plus the budgets still
  * reserved by running practice runs (D18 daily cap).
  */
+/**
+ * Live interview minutes used this calendar month (UTC), for the monthly quota (spec 06 Req 7.1):
+ * ended sessions count their duration, running ones the time since they started.
+ */
+export async function liveMinutesThisMonth(scope: Scope): Promise<number> {
+  const [row] = await scope.tx
+    .select({
+      ms: sql<string>`coalesce(sum(coalesce(${interviewSessions.durationMs}, extract(epoch from (now() - ${interviewSessions.actualStartedAt})) * 1000)), 0)`,
+    })
+    .from(interviewSessions)
+    .where(
+      and(
+        wSess(scope),
+        eq(interviewSessions.kind, "interview"),
+        gte(
+          interviewSessions.actualStartedAt,
+          sql`date_trunc('month', now() at time zone 'utc') at time zone 'utc'`,
+        ),
+      ),
+    );
+  return Number(row?.ms ?? 0) / 60_000;
+}
+
 export async function practiceSpendToday(scope: Scope): Promise<number> {
   const [row] = await scope.tx
     .select({
@@ -547,4 +570,36 @@ export async function listSessionStatusSince(
     )
     .orderBy(asc(interviewSessions.updatedAt))
     .limit(200);
+}
+
+/**
+ * `session.sweep` (design.md "Status machine"): interview sessions with no client contact for
+ * `idleMinutes` (still `in_progress`), and sessions stuck in `syncing` for `maxSyncDays`.
+ */
+export async function listStaleSessions(
+  scope: Scope,
+  opts: { idleMinutes: number; maxSyncDays: number },
+): Promise<{ abandoned: string[]; expired: string[] }> {
+  const abandoned = await scope.tx
+    .select({ id: interviewSessions.id })
+    .from(interviewSessions)
+    .where(
+      and(
+        wSess(scope),
+        eq(interviewSessions.kind, "interview"),
+        eq(interviewSessions.status, "in_progress"),
+        lt(interviewSessions.lastClientAt, sql`now() - make_interval(mins => ${opts.idleMinutes})`),
+      ),
+    );
+  const expired = await scope.tx
+    .select({ id: interviewSessions.id })
+    .from(interviewSessions)
+    .where(
+      and(
+        wSess(scope),
+        eq(interviewSessions.status, "syncing"),
+        lt(interviewSessions.updatedAt, sql`now() - make_interval(days => ${opts.maxSyncDays})`),
+      ),
+    );
+  return { abandoned: abandoned.map((r) => r.id), expired: expired.map((r) => r.id) };
 }

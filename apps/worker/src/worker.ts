@@ -19,6 +19,7 @@ import {
   processWorkflowRunFailed,
 } from "./jobs/ai";
 import { processPracticePurge, processTermCachePurge } from "./jobs/live";
+import { processMediaFinalize, processSessionFinalize, processSessionSweep } from "./jobs/sessions";
 import { processCandidateFilesDelete } from "./jobs/candidate-files-delete";
 import { processCvExtract, processCvExtractFailed } from "./jobs/cv-extract";
 import { handlePing, SYSTEM_PING } from "./jobs/ping";
@@ -89,6 +90,26 @@ export async function startWorker(options: {
   // Spec 06 daily sweeps (UTC). pg-boss sends each once per schedule across workers.
   await boss.schedule(JOBS.practicePurge, "15 3 * * *", {});
   await boss.schedule(JOBS.termCachePurge, "25 3 * * *", {});
+  await boss.schedule(JOBS.sessionSweep, "*/5 * * * *", {});
+  const enqueueFinalize = async (workspaceId: string, sessionId: string) => {
+    await boss.send(JOBS.sessionFinalize, { workspaceId, sessionId });
+  };
+  const sessionDeps = { db: database.db, storage, logger, enqueueFinalize };
+  await boss.work(JOBS.mediaFinalize, async (jobs) => {
+    const results = [];
+    for (const job of jobs) results.push(await processMediaFinalize(sessionDeps, job));
+    return results;
+  });
+  await boss.work(JOBS.sessionFinalize, async (jobs) => {
+    const results = [];
+    for (const job of jobs) results.push(await processSessionFinalize(sessionDeps, job));
+    return results;
+  });
+  await boss.work(JOBS.sessionSweep, async (jobs) => {
+    const results = [];
+    for (const _ of jobs) results.push(await processSessionSweep(sessionDeps));
+    return results;
+  });
   await boss.work(JOBS.practicePurge, async (jobs) => {
     const results = [];
     for (const _ of jobs) results.push(await processPracticePurge({ db: database.db, logger }));

@@ -1,0 +1,192 @@
+import { createHash } from "node:crypto";
+import {
+  getMediaAsset,
+  getSession,
+  listChunks,
+  listMediaAssets,
+  listStaleSessions,
+  listWorkspaceIds,
+  markChunkVerified,
+  recordAudit,
+  transitionSession,
+  updateMediaAsset,
+  withWorkspace,
+  type Database,
+} from "@ii/database";
+import type { Storage } from "@ii/storage";
+import { MediaJobPayload, SessionJobPayload } from "@ii/validation";
+import type { Job } from "pg-boss";
+import type { Logger } from "pino";
+
+/**
+ * Spec 06 session jobs (Req 11, 25; design.md "Status machine"). IDs only in payloads; every
+ * read and write goes through withWorkspace(). Logs and audit rows hold codes and counts.
+ */
+
+type Deps = {
+  db: Database;
+  storage: Storage;
+  logger: Logger;
+  enqueueFinalize?: (workspaceId: string, sessionId: string) => Promise<void>;
+};
+
+const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
+export const MAX_FINALIZE_ATTEMPTS = 5;
+
+/**
+ * `media.finalize`: read every chunk back, check its size and SHA-256, compose the full recording,
+ * check the manifest, delete the chunk objects. A bad or missing chunk is left unverified (the
+ * app re-uploads it); after 5 attempts the channel is `failed`.
+ */
+export async function processMediaFinalize(deps: Deps, job: Pick<Job<unknown>, "id" | "data">) {
+  const parsed = MediaJobPayload.safeParse(job.data);
+  if (!parsed.success) return { outcome: "invalid_payload" as const };
+  const { workspaceId, mediaAssetId } = parsed.data;
+  const ctx = { workspaceId, userId: null };
+  const loaded = await withWorkspace(deps.db, ctx, async (s) => {
+    const asset = await getMediaAsset(s, mediaAssetId);
+    return asset ? { asset, chunks: await listChunks(s, asset.id) } : null;
+  });
+  if (!loaded || loaded.asset.uploadStatus === "complete") return { outcome: "skipped" as const };
+  const { asset, chunks } = loaded;
+  const prefix = asset.storageKey.replace(/\/full$/, "");
+  const count = asset.chunkCount ?? chunks.length;
+  const parts: Uint8Array[] = [];
+  const missing: number[] = [];
+  for (let idx = 0; idx < count; idx++) {
+    const c = chunks.find((x) => x.idx === idx);
+    if (!c) {
+      missing.push(idx);
+      continue;
+    }
+    const bytes = await deps.storage
+      .getObject({ workspaceId }, { key: `${prefix}/c${idx}` })
+      .catch(() => null);
+    if (!bytes || bytes.byteLength !== c.sizeBytes || sha256(bytes) !== c.sha256) {
+      missing.push(idx);
+      continue;
+    }
+    parts.push(bytes);
+    if (!c.verifiedAt)
+      await withWorkspace(deps.db, ctx, (s) => markChunkVerified(s, asset.id, idx));
+  }
+  const manifest = createHash("sha256")
+    .update(
+      chunks
+        .slice(0, count)
+        .map((c) => c.sha256)
+        .join("\n"),
+    )
+    .digest("hex");
+  if (missing.length || (asset.manifestSha256 && manifest !== asset.manifestSha256)) {
+    const failed = asset.finalizeAttempts + 1 >= MAX_FINALIZE_ATTEMPTS;
+    await withWorkspace(deps.db, ctx, async (s) => {
+      await updateMediaAsset(s, asset.id, {
+        bumpAttempts: true,
+        ...(failed
+          ? {
+              uploadStatus: "failed",
+              failureCode: missing.length ? "UPLOAD_FAILED" : "CHECKSUM_MISMATCH",
+            }
+          : {}),
+      });
+      if (failed)
+        await recordAudit(s, {
+          action: "recording.upload_failed",
+          resourceType: "session",
+          resourceId: asset.sessionId,
+          metadata: { channel: asset.channel, missing: missing.length },
+        });
+    });
+    deps.logger.info(
+      { job: "media.finalize", mediaAssetId, missing: missing.length, failed },
+      "recording incomplete",
+    );
+    if (failed) await deps.enqueueFinalize?.(workspaceId, asset.sessionId);
+    return { outcome: failed ? ("failed" as const) : ("incomplete" as const), missing };
+  }
+  const total = parts.reduce((n, p) => n + p.byteLength, 0);
+  const full = new Uint8Array(total);
+  let o = 0;
+  for (const p of parts) {
+    full.set(p, o);
+    o += p.byteLength;
+  }
+  await deps.storage.putObject(
+    { workspaceId },
+    { key: asset.storageKey, body: full, contentType: asset.mime },
+  );
+  for (let idx = 0; idx < count; idx++)
+    await deps.storage.deleteObject({ workspaceId }, { key: `${prefix}/c${idx}` }).catch(() => {});
+  await withWorkspace(deps.db, ctx, async (s) => {
+    await updateMediaAsset(s, asset.id, {
+      uploadStatus: "complete",
+      sizeBytes: total,
+      failureCode: null,
+    });
+    await recordAudit(s, {
+      action: "recording.uploaded",
+      resourceType: "session",
+      resourceId: asset.sessionId,
+      metadata: { channel: asset.channel, chunks: count },
+    });
+  });
+  await deps.enqueueFinalize?.(workspaceId, asset.sessionId);
+  return { outcome: "complete" as const };
+}
+
+/**
+ * `session.finalize`: a `syncing` session becomes `completed` once its record is stored and every
+ * recorded channel is complete (or recording is off), `failed` when a channel failed. Otherwise it
+ * waits for the next upload.
+ */
+export async function processSessionFinalize(deps: Deps, job: Pick<Job<unknown>, "id" | "data">) {
+  const parsed = SessionJobPayload.safeParse(job.data);
+  if (!parsed.success) return { outcome: "invalid_payload" as const };
+  const { workspaceId, sessionId } = parsed.data;
+  return withWorkspace(deps.db, { workspaceId, userId: null }, async (s) => {
+    const session = await getSession(s, sessionId);
+    if (!session || session.status !== "syncing") return { outcome: "skipped" as const };
+    if (!session.recordSyncedAt) return { outcome: "waiting" as const };
+    const assets = await listMediaAssets(s, sessionId);
+    if (session.recordingEnabled) {
+      if (assets.some((a) => a.uploadStatus === "failed")) {
+        await transitionSession(s, sessionId, "failed", { code: "UPLOAD_FAILED" });
+        return { outcome: "failed" as const };
+      }
+      if (assets.length === 0 || assets.some((a) => a.uploadStatus !== "complete"))
+        return { outcome: "waiting" as const };
+    }
+    await transitionSession(s, sessionId, "completed");
+    await recordAudit(s, {
+      action: "session.completed",
+      resourceType: "session",
+      resourceId: sessionId,
+    });
+    return { outcome: "completed" as const };
+  });
+}
+
+/**
+ * `session.sweep` (every 5 minutes): sessions with no client contact for 10 minutes move to
+ * `syncing` (abandoned); sessions still syncing after 7 days fail (UPLOAD_ABANDONED).
+ */
+export async function processSessionSweep(deps: Pick<Deps, "db" | "logger">) {
+  let abandoned = 0;
+  let expired = 0;
+  for (const workspaceId of await listWorkspaceIds(deps.db)) {
+    await withWorkspace(deps.db, { workspaceId, userId: null }, async (s) => {
+      const stale = await listStaleSessions(s, { idleMinutes: 10, maxSyncDays: 7 });
+      for (const id of stale.abandoned) {
+        await transitionSession(s, id, "syncing", { reason: "abandoned" });
+        abandoned++;
+      }
+      for (const id of stale.expired) {
+        await transitionSession(s, id, "failed", { code: "UPLOAD_ABANDONED" });
+        expired++;
+      }
+    });
+  }
+  deps.logger.info({ job: "session.sweep", abandoned, expired }, "session sweep done");
+  return { abandoned, expired };
+}

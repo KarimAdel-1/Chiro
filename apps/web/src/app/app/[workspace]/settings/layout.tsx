@@ -17,6 +17,9 @@ export default async function SettingsLayout({
   const tabs = [
     { href: base, label: "General" },
     ...(can(workspace.role, "members.read") ? [{ href: `${base}/members`, label: "Members" }] : []),
+    ...(can(workspace.role, "capture_settings.manage")
+      ? [{ href: `${base}/recording`, label: "Recording & consent" }]
+      : []),
     ...(can(workspace.role, "audit.read") ? [{ href: `${base}/audit`, label: "Audit log" }] : []),
   ];
   return (

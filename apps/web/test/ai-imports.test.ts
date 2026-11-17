@@ -31,5 +31,6 @@ describe("@ii/ai imports in the web app", () => {
       }
     }
     expect(bad).toEqual([]);
-  });
+    // Walking every source file is slow when the whole monorepo's tests run in parallel.
+  }, 30_000);
 });

@@ -13,6 +13,11 @@ import { assertKeyInScope, StorageError } from "./keys";
 
 export type StorageConfig = {
   endpoint: string;
+  /**
+   * The host desktops and browsers reach for presigned URLs (spec 06 task 21.1); the server keeps
+   * using `endpoint`. Unset: presigned URLs use `endpoint` too.
+   */
+  publicEndpoint?: string;
   region: string;
   bucket: string;
   accessKeyId: string;
@@ -56,6 +61,16 @@ export function createStorage(config: StorageConfig, options: { maxUploadBytes?:
     responseChecksumValidation: "WHEN_REQUIRED",
   });
 
+  const signer = config.publicEndpoint
+    ? new S3Client({
+        endpoint: config.publicEndpoint,
+        region: config.region,
+        forcePathStyle: true,
+        credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+        requestChecksumCalculation: "WHEN_REQUIRED",
+        responseChecksumValidation: "WHEN_REQUIRED",
+      })
+    : client;
   return {
     /** Presigned PUT for one object in the caller's workspace. */
     async signUpload(ctx: StorageContext, input: SignUploadInput): Promise<SignedRequest> {
@@ -70,7 +85,7 @@ export function createStorage(config: StorageConfig, options: { maxUploadBytes?:
         throw new StorageError("INVALID_UPLOAD", "Invalid content type or size.");
       }
       const url = await getSignedUrl(
-        client,
+        signer,
         new PutObjectCommand({
           Bucket: config.bucket,
           Key: input.key,
@@ -90,7 +105,7 @@ export function createStorage(config: StorageConfig, options: { maxUploadBytes?:
       assertKeyInScope(ctx.workspaceId, input.key);
       const ttl = resolveTtl(input.ttlSeconds);
       const url = await getSignedUrl(
-        client,
+        signer,
         new GetObjectCommand({ Bucket: config.bucket, Key: input.key }),
         { expiresIn: ttl },
       );

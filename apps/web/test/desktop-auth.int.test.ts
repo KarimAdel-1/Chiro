@@ -36,11 +36,10 @@ const exchange = (body: { code: string; verifier: string }) =>
 beforeAll(async () => {
   const ctx = await getBetterAuth().$context;
   const email = `desk${Date.now()}@test.dev`;
-  const baUser = await ctx.internalAdapter.createUser({
-    email,
-    name: "Desk User",
-    emailVerified: true,
-  });
+  const baUser = await ctx.internalAdapter.createUser(
+    { email, name: "Desk User", emailVerified: true },
+    { method: "admin" },
+  );
   userId = await upsertUser(app.db, { authProviderId: baUser.id, email });
 });
 afterAll(async () => {
