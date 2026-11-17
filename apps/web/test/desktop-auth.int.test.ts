@@ -3,6 +3,7 @@ import { createDatabase, insertDesktopCode, upsertUser } from "@ii/database";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import * as exchangeRoute from "@/app/api/v1/desktop/auth/exchange/route";
 import { getBetterAuth } from "@/server/auth/better-auth";
+import { getDesktopPresence, revokeAllDesktopSessions } from "@/server/services/desktop-auth";
 import { call } from "./helpers";
 
 /** Spec 06 task 17.4: desktop sign-in codes, PKCE and bearer sessions. */
@@ -10,6 +11,7 @@ import { call } from "./helpers";
 const urls = inject("db");
 const app = createDatabase(urls.appUrl, { max: 3 });
 let userId: string;
+let authId: string;
 
 const s256 = (v: string) => createHash("sha256").update(v).digest("base64url");
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -40,6 +42,7 @@ beforeAll(async () => {
     { email, name: "Desk User", emailVerified: true },
     { method: "admin" },
   );
+  authId = baUser.id;
   userId = await upsertUser(app.db, { authProviderId: baUser.id, email });
 });
 afterAll(async () => {
@@ -84,5 +87,24 @@ describe("desktop sign-in (Req 1, D1)", () => {
 
   it("refuses a malformed body", async () => {
     expect((await exchange({ code: "short", verifier: "x" })).status).toBe(400);
+  });
+});
+
+describe("signing the desktop app out from the web (Req 1.7, 27.2)", () => {
+  it("shows the app as signed in, then revokes every desktop session", async () => {
+    const res = await exchange(await code());
+    const token = res.body.token as string;
+    expect(await getDesktopPresence(authId)).toMatchObject({ version: "0.1.0" });
+    const r = await revokeAllDesktopSessions(app.db, { id: userId, authProviderId: authId });
+    expect(r.revoked).toBeGreaterThanOrEqual(1);
+    expect(
+      await getBetterAuth().api.getSession({
+        headers: new Headers({ authorization: `Bearer ${token}` }),
+      }),
+    ).toBeNull();
+    expect(await getDesktopPresence(authId)).toBeNull();
+    expect(
+      (await revokeAllDesktopSessions(app.db, { id: userId, authProviderId: authId })).revoked,
+    ).toBe(0);
   });
 });

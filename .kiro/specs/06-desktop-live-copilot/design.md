@@ -714,6 +714,21 @@ No test calls a paid provider. Fixtures only; fake mode for running processes.
 
 The one-day capture spike (task 1) is the only manual check besides the paid run and the screen-share check.
 
+### Property tests (task 29.3)
+
+Each property in the table above, and where it runs (fast-check):
+
+| Property                                        | Test                                                                                                                                                                                              |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Safety filter blocks protected topics           | `packages/ai/src/safety/blocklist.test.ts` (protected-topic questions are always blocked; job-related ones stay allowed); `packages/ai/src/workflows/copilot.test.ts` (blocked in key points too) |
+| Validation rejects unknown IDs and wrong quotes | `packages/ai/src/workflows/copilot.test.ts` (any source not in the pack is rejected); `packages/ai/src/safety/locate.test.ts` (any slice is found, and only as an exact slice)                    |
+| One generation at a time                        | `apps/realtime/test/generation.test.ts` (any start/stop sequence leaves at most one live generation)                                                                                              |
+| Status moves                                    | `packages/database/src/live.int.test.ts` (random move sequences only follow the status machine)                                                                                                   |
+| Chunk verification                              | `apps/worker/test/session-jobs.int.test.ts` (any upload order and a retried bad chunk give exactly the uploaded bytes)                                                                            |
+| Live spend ≤ budget                             | `packages/ai/src/runtime/live-runner.int.test.ts` (never above the run budget under random turn sequences); `packages/ai/src/gateway/budget.test.ts`                                              |
+| Tenant isolation                                | `packages/database/src/live.int.test.ts` (each workspace reads only its own session rows under random writes)                                                                                     |
+| Turns and segments                              | `apps/realtime/test/turns.test.ts` (no segment lost or duplicated under random timings); `apps/desktop/test/audio-math.test.ts` (every VAD commit is a non-empty span after the previous one)     |
+
 ## Hosting notes
 
 - The Cloudflare Tunnel routes `/ws` on the app host to `apps/realtime`, so browsers send the session cookie and pass the `Origin` check.

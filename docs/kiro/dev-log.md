@@ -598,3 +598,11 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 - **What came out:** two daily jobs apply each workspace's retention settings. Recordings past their retention are deleted from storage and marked deleted; transcript, claim and note text past its retention is blanked while the rows stay, so coverage, suggestions and claims still point at real segments. Deleting a candidate now also removes any live copilot run left from their sessions, and the candidate's storage folder already holds the session recordings, so they go with it.
 - **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); worker integration 32 pass; database integration 123 pass (2 skipped); web integration 406 pass.
+
+### 2026-11-17 · Spec 06 task 29: audit, isolation, properties and logs
+
+- **What came out:** a check that every audit event spec 06 lists is written under exactly that name; a test that a failed audit write takes the action down with it; a realtime test where one workspace's user sends another workspace's IDs in every kind of message; a single list of the property tests; and a check that, after a full live and practice replay, no transcript, suggestion, CV or persona text reaches the logs, the traces or the audit trail.
+- **What went wrong and how it was fixed:**
+  - `desktop.token_revoked` was never written: nothing revoked desktop sessions except the app's own sign-out. The desktop card now offers "Sign out the desktop app", which revokes them and writes the event.
+  - The cross-workspace message test found that a coverage override could be stored for another workspace's requirement ID (nothing in that workspace changed, but the ID was kept). The live session now accepts only its own requirements and competencies.
+- **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); web integration 409 pass; realtime integration 17 pass; realtime unit 16 pass.

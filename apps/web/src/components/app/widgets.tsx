@@ -2,7 +2,9 @@
 
 import { motion } from "motion/react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { api } from "@/lib/api-client";
 import { Icon } from "../icons";
 import { CountUp } from "../motion/count-up";
 import { EASE_OUT } from "../motion/reveal";
@@ -330,6 +332,27 @@ export function RatioCard({
 
 /* ------------------------------------------------------------------ Desktop app card */
 
+/** Revokes the desktop app's sessions for this user (spec 06 Req 1.7). */
+function SignOutDesktop() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        await api("/desktop/sessions", { method: "DELETE" });
+        setBusy(false);
+        router.refresh();
+      }}
+      className="w-fit text-muted underline-offset-2 hover:text-ink hover:underline disabled:opacity-50"
+    >
+      {busy ? "Signing out…" : "Sign out the desktop app"}
+    </button>
+  );
+}
+
 /**
  * Spec 06 Req 27.2: the download link (when one is configured) and whether the desktop app is
  * signed in for this user, from their latest `KivraDesktop/` session. It never claims a device.
@@ -352,11 +375,14 @@ export function DesktopAppCard({
         is told, and syncs the session here.
       </p>
       {presence ? (
-        <div className="mt-4 flex items-center gap-2 text-[12px] text-success">
-          <span className="h-2 w-2 rounded-full bg-success" />
-          <span>
-            Desktop app signed in, last active <LocalDateTime iso={presence.lastActiveAt} />
+        <div className="mt-4 grid gap-2 text-[12px]">
+          <span className="flex items-center gap-2 text-success">
+            <span className="h-2 w-2 rounded-full bg-success" />
+            <span>
+              Desktop app signed in, last active <LocalDateTime iso={presence.lastActiveAt} />
+            </span>
           </span>
+          <SignOutDesktop />
         </div>
       ) : (
         <div className="mt-4 flex items-center gap-2 text-[12px] text-subtle">

@@ -136,3 +136,34 @@ export async function getDesktopPresence(
     lastActiveAt: new Date(desktop.updatedAt).toISOString(),
   };
 }
+
+/**
+ * Sign the desktop app out from the web (spec 06 Req 1.6, 1.7): revokes every unexpired
+ * `KivraDesktop/` session of this user. A capture in progress then follows D24 (live text stops
+ * at once, recording within 5 minutes). Audited as `desktop.token_revoked` with a count only.
+ */
+export async function revokeAllDesktopSessions(
+  db: Database,
+  user: { id: string; authProviderId: string },
+): Promise<{ revoked: number }> {
+  const ctx = await getBetterAuth().$context;
+  const sessions = (await ctx.internalAdapter.listSessions(user.authProviderId)) as {
+    token: string;
+    userAgent?: string | null;
+  }[];
+  const desktop = sessions.filter((x) => x.userAgent?.startsWith(DESKTOP_USER_AGENT_PREFIX));
+  for (const x of desktop) await ctx.internalAdapter.deleteSession(x.token);
+  if (desktop.length) {
+    for (const w of await listMyWorkspaces(db, user.id)) {
+      await withWorkspace(db, { workspaceId: w.workspaceId, userId: user.id }, (s) =>
+        recordAudit(s, {
+          action: "desktop.token_revoked",
+          resourceType: "user",
+          resourceId: user.id,
+          metadata: { sessions: desktop.length },
+        }),
+      );
+    }
+  }
+  return { revoked: desktop.length };
+}

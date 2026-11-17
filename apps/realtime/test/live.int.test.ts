@@ -4,7 +4,9 @@ import {
   createFakeLiveProvider,
   FakeSpeechProvider,
   PROMPTS_DIR,
+  startTracing,
   type ModelConfig,
+  type TracingHandle,
 } from "@ii/ai";
 import {
   createDatabase,
@@ -12,13 +14,21 @@ import {
   insertConsent,
   insertInterview,
   insertPersona,
+  insertSegment,
+  insertSuggestions,
+  listCoverageOverrides,
+  listSuggestions,
+  schema,
   startInterviewSession,
   startPracticeSession,
   withWorkspace,
+  listSegments,
   type InterviewSession,
 } from "@ii/database";
 import { makeInterviewWorkspace, type InterviewWs } from "@ii/database/testing/interviews";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
+import pino from "pino";
 import WebSocket from "ws";
 import { createLogger } from "../src/logger";
 import { startRealtime, type RunningRealtime } from "../src/server";
@@ -90,6 +100,10 @@ class Client {
 }
 
 let server: RunningRealtime;
+// Task 29.4: everything the service logs (debug and up) and every span it exports.
+const logLines: string[] = [];
+const spans = new InMemorySpanExporter();
+let tracing: TracingHandle;
 let A: InterviewWs;
 let B: InterviewWs;
 let aSession: InterviewSession;
@@ -129,6 +143,7 @@ async function startSession(ws: InterviewWs): Promise<InterviewSession> {
 }
 
 beforeAll(async () => {
+  tracing = startTracing({ serviceName: "realtime-test", env: {}, exporter: spans });
   const ai = createAiRuntime({
     db,
     provider,
@@ -142,7 +157,12 @@ beforeAll(async () => {
     appUrl: "http://localhost:3000",
     databaseUrl: urls.appUrl,
     verifier,
-    logger: createLogger({ level: (process.env.TEST_LOG as "warn" | undefined) ?? "silent" }),
+    logger: process.env.TEST_LOG
+      ? createLogger({ level: process.env.TEST_LOG })
+      : pino(
+          { level: "debug", base: { service: "realtime" } },
+          { write: (l: string) => void logLines.push(l) },
+        ),
     database,
     live: {
       ai,
@@ -198,6 +218,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await tracing?.shutdown();
   await server?.stop();
   await database.close();
 });
@@ -372,5 +393,112 @@ describe("practice voice loop (Req 31, D31)", () => {
     expect(q).toMatch(/^To clarify: your CV says/);
     expect(q).not.toMatch(/\b(lie|lied|false|wrong|honest|dishonest|inconsistent)\b/i);
     p.ws.close();
+  });
+});
+
+describe("messages naming another workspace's rows (Req 29.2)", () => {
+  it("change nothing in workspace B, and B's status feed is refused", async () => {
+    // Workspace B: a session with a segment and a suggestion.
+    const bSession = await startSession(B);
+    const bCtx = { workspaceId: B.workspaceId, userId: B.interviewerId };
+    const { segment } = await withWorkspace(db, bCtx, (s) =>
+      insertSegment(s, bSession.id, {
+        seq: 1,
+        channel: "system",
+        speaker: "system",
+        startMs: 0,
+        endMs: 1000,
+        text: "B's own words.",
+      }),
+    );
+    const [suggestion] = await withWorkspace(db, bCtx, (s) =>
+      insertSuggestions(s, bSession.id, [
+        {
+          turnSeq: 1,
+          type: "follow_up",
+          question: "B's question?",
+          why: "B",
+          keyPoints: [],
+          targets: [],
+          sources: [{ kind: "requirement", requirementId: B.requirementId }],
+          priority: 2,
+          origin: "model",
+        },
+      ]),
+    );
+
+    // A's interviewer, joined to A's own session, sends B's IDs in every message that has one.
+    const c = new Client(server.port, A.interviewerId);
+    await c.open();
+    join(c, A, aSession.id);
+    await c.next((m) => m.type === "session.joined");
+    c.send({ type: "transcript.edit", segmentId: segment.id, text: "Changed by A." });
+    c.send({
+      type: "suggestion.action",
+      actionId: crypto.randomUUID(),
+      suggestionId: suggestion!.id,
+      action: "dismissed",
+    });
+    c.send({
+      type: "coverage.set",
+      targetType: "requirement",
+      targetId: B.requirementId,
+      state: "covered",
+    });
+    c.send({ type: "ping", id: "after" });
+    await c.next((m) => m.type === "pong" && m.id === "after");
+
+    const [bSeg] = await withWorkspace(db, bCtx, (s) => listSegments(s, bSession.id));
+    expect(bSeg).toMatchObject({ text: "B's own words.", editedBy: null });
+    const [bSug] = await withWorkspace(db, bCtx, (s) => listSuggestions(s, bSession.id));
+    expect(bSug!.status).toBe("shown");
+    expect(await withWorkspace(db, bCtx, (s) => listCoverageOverrides(s, bSession.id))).toEqual([]);
+    const aCtx = { workspaceId: A.workspaceId, userId: A.interviewerId };
+    const aOverrides = await withWorkspace(db, aCtx, (s) => listCoverageOverrides(s, aSession.id));
+    expect(aOverrides.some((o) => o.targetId === B.requirementId)).toBe(false);
+    c.ws.close();
+
+    // A's user can't subscribe to B's status feed.
+    const d = new Client(server.port, A.interviewerId);
+    await d.open();
+    d.send({ type: "dashboard.subscribe", workspaceId: B.workspaceId });
+    expect(await d.closeCode).toBe(4403);
+  });
+});
+
+describe("logs, spans and audit rows hold no content (task 29.4)", () => {
+  it("after the whole replay above, no transcript, suggestion, CV or persona text appears", async () => {
+    if (process.env.TEST_LOG) return; // logs went to stdout instead
+    const aCtx = { workspaceId: A.workspaceId, userId: A.ownerId };
+    const texts = await withWorkspace(db, aCtx, async (s) => {
+      const out: string[] = [];
+      for (const id of [aSession.id, practice.id]) {
+        for (const g of await listSegments(s, id)) if (g.text) out.push(g.text);
+        for (const q of await listSuggestions(s, id)) out.push(q.question, q.why);
+      }
+      return out;
+    });
+    const secrets = [
+      ...texts,
+      "Sam Rivera",
+      "Led a team of 5 engineers on the checkout service.",
+      "Fictional backend engineer.",
+    ].filter((t) => t.length >= 10);
+    expect(secrets.length).toBeGreaterThan(3);
+    const audit = await withWorkspace(db, aCtx, (s) => s.tx.select().from(schema.auditEvents));
+    const haystacks = {
+      logs: logLines.join("\n"),
+      spans: JSON.stringify(
+        spans.getFinishedSpans().map((sp) => ({ name: sp.name, attributes: sp.attributes })),
+      ),
+      audit: JSON.stringify(audit.map((a) => a.metadata)),
+    };
+    expect(logLines.length).toBeGreaterThan(5);
+    expect(spans.getFinishedSpans().length).toBeGreaterThan(0);
+    for (const [where, text] of Object.entries(haystacks))
+      for (const secret of secrets)
+        expect(text.includes(secret), `${where} contains "${secret.slice(0, 30)}…"`).toBe(false);
+    // No bearer or provider secret either.
+    expect(haystacks.logs).not.toMatch(/Bearer |ek_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9]{20,}/);
   });
 });

@@ -50,6 +50,7 @@ import { PRACTICE_LIMIT_SECONDS, PRACTICE_WARNING_SECONDS, type Role } from "@ii
 import type { ClientMessage, CoverageItem, ServerMessage, SuggestionOut } from "@ii/validation";
 import type { Logger } from "pino";
 import { loadPack, loadStaticContext, speakerRole, type StaticContext } from "./context";
+import { GenerationSlot } from "./generation";
 import { TurnController, type Timers, realTimers } from "./turns";
 
 /**
@@ -113,7 +114,7 @@ export class LiveSession {
   copilot: "live" | "fallback_only" | "ai_off" = "ai_off";
   paused = false;
   turnSeq = 0;
-  private generation: AbortController | null = null;
+  private readonly generation = new GenerationSlot();
   readonly turns: TurnController;
   private termCalls: number[] = [];
   private practice = {
@@ -339,7 +340,7 @@ export class LiveSession {
       case "capture.state": {
         this.paused = msg.state === "paused";
         if (this.paused) {
-          this.generation?.abort();
+          this.generation.stop();
           this.send({
             type: "copilot.status",
             state: "paused",
@@ -390,6 +391,13 @@ export class LiveSession {
       }
       case "coverage.set": {
         if (msg.targetType === "claim") return;
+        // Only this session's own requirements and competencies (Req 29.2): an ID from another
+        // role or workspace is ignored rather than stored.
+        const known =
+          msg.targetType === "requirement"
+            ? this.stat?.requirements.some((r) => r.id === msg.targetId)
+            : this.stat?.competencies.some((c) => c.id === msg.targetId);
+        if (!known) return;
         const items = await this.scoped(async (s) => {
           await setCoverageOverride(
             s,
@@ -455,9 +463,7 @@ export class LiveSession {
    */
   async copilotTurn(segmentIds: string[]): Promise<void> {
     if (this.paused || !this.stat || this.ended) return;
-    this.generation?.abort();
-    const gen = new AbortController();
-    this.generation = gen;
+    const gen = { signal: this.generation.start() };
     const turnSeq = ++this.turnSeq;
     const t0 = this.hub.now();
     let published = 0;
@@ -892,7 +898,7 @@ export class LiveSession {
   async finish(): Promise<void> {
     if (this.ended) return;
     this.ended = true;
-    this.generation?.abort();
+    this.generation.stop();
     this.turns.dispose();
     const timers = this.hub.opts.timers ?? realTimers;
     for (const t of this.practice.timers) timers.clear(t);
