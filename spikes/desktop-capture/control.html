@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Kivra capture spike</title>
+    <style>
+      body {
+        font:
+          14px system-ui,
+          sans-serif;
+        margin: 20px;
+        background: #f4f3ef;
+        color: #0d0d10;
+      }
+      button {
+        font: inherit;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 0;
+        background: #0d0d10;
+        color: #fff;
+        margin: 0 8px 8px 0;
+        cursor: pointer;
+      }
+      pre {
+        background: #fff;
+        border-radius: 12px;
+        padding: 12px;
+        white-space: pre-wrap;
+        max-height: 460px;
+        overflow: auto;
+      }
+      .meters {
+        display: grid;
+        grid-template-columns: 80px 1fr;
+        gap: 6px 10px;
+        align-items: center;
+        margin: 12px 0;
+      }
+      .bar {
+        height: 10px;
+        background: #e2e0da;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: #0d0d10;
+      }
+    </style>
+  </head>
+  <body>
+    <h3>Capture and content-protection spike (spec 06 task 1)</h3>
+    <button id="capture">1.1 Capture test (25 s)</button>
+    <button id="protect">1.2 Content protection check</button>
+    <div class="meters">
+      <span>system</span>
+      <div class="bar"><i id="m-system"></i></div>
+      <span>mic</span>
+      <div class="bar"><i id="m-mic"></i></div>
+    </div>
+    <pre id="log"></pre>
+    <script src="capture.js"></script>
+  </body>
+</html>

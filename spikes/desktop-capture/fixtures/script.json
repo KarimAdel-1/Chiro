@@ -1,0 +1,39 @@
+{
+  "note": "Synthetic interview lines for the spike. Fictional; no real person.",
+  "voices": {
+    "interviewer": {
+      "voice": "cedar",
+      "instructions": "You are a friendly senior engineer interviewing a candidate on a video call. Speak naturally and conversationally, at a relaxed pace, like a real person, not a narrator."
+    },
+    "candidate": {
+      "voice": "marin",
+      "instructions": "You are a job candidate answering in a live interview. Sound natural and a little informal: think briefly before key points, use the small hesitations written in the text, vary your pace, and pause between sentences the way people do when they talk, not read."
+    }
+  },
+  "turns": [
+    {
+      "speaker": "interviewer",
+      "text": "Thanks for joining. So, can you tell me about a service you scaled recently?"
+    },
+    {
+      "speaker": "candidate",
+      "text": "Sure. So, last year I moved our order service from a single Postgres instance to read replicas... and we added a queue in front of the payment calls. Peak traffic went up about four times, and, um, we didn't have any new incidents."
+    },
+    {
+      "speaker": "interviewer",
+      "text": "Nice. What would you do differently if you started again?"
+    },
+    {
+      "speaker": "candidate",
+      "text": "Hmm. I'd add load tests much earlier. We only found the connection pool limit in production, and honestly, that cost us a weekend."
+    },
+    {
+      "speaker": "interviewer",
+      "text": "How did you decide which calls went through the queue?"
+    },
+    {
+      "speaker": "candidate",
+      "text": "Anything that talked to the payment provider, or sent email. Reads stayed synchronous, because, well, users expect those to be instant."
+    }
+  ]
+}

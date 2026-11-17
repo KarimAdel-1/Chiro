@@ -1,0 +1,21 @@
+{
+  "name": "kivra-spike-desktop-capture",
+  "private": true,
+  "description": "Throwaway spike (spec 06 task 1). Its own pnpm root, outside the workspace; nothing imports it.",
+  "type": "module",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "node run-electron.mjs",
+    "fixtures": "node make-fixtures-tts.mjs",
+    "latency": "node latency.mjs",
+    "fixtures:offline": "powershell -NoProfile -ExecutionPolicy Bypass -File make-fixtures.ps1"
+  },
+  "dependencies": {
+    "openai": "7.56.0",
+    "ws": "8.22.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "electron": "45.2.3"
+  }
+}

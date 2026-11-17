@@ -62,6 +62,8 @@ await client.responses.create({ ...body, reasoning: { effort: "low" } }, { signa
 // effort: "none" | "minimal" | "low" | "medium" | "high" (shared.d.ts ReasoningEffort)
 ```
 
+`gpt-6-luna` accepts `none | low | medium | high | xhigh | max` (not `minimal`; 400 error). Live calls (spec 06) use `none`: with the default effort it spent 345–495 reasoning tokens and took 6.8–8.7 s per suggestion call instead of 2.7–2.9 s.
+
 Reasoning tokens are billed as output and count against `max_output_tokens`. With a small cap and the default effort, a reasoning model can return `status: "incomplete"` (`max_output_tokens`) with **no text** (found in the spec 02 live check: the classifier failed closed on every item). Size output caps for reasoning plus the answer.
 
 ## OpenAI: usage → ledger
@@ -153,12 +155,69 @@ const res = await client.audio.speech.create(
 
 ## OpenAI: realtime transcription token (Phase 3, desktop app)
 
+Checked against the installed `client-secrets.d.ts`, `realtime.d.ts`, `realtime/ws.d.ts` and `realtime/websocket.js`, the provider's realtime-transcription guide, and a live run (spec 06 spike, 17 Nov 2026).
+
 ```ts
-// Short-lived client secret minted by our API for one consented session (ADR-009).
-await client.realtime.clientSecrets.create({ expires_after, session });
+// 1. Our API mints a short-lived client secret for one consented session and channel (ADR-009).
+const secret = await client.realtime.clientSecrets.create({
+  expires_after: { anchor: "created_at", seconds: 120 }, // 10..7200; default 600
+  session: {
+    type: "transcription", // RealtimeTranscriptionSessionCreateRequest
+    audio: {
+      input: {
+        format: { type: "audio/pcm", rate: 24000 }, // PCM16 mono, 24 kHz only
+        transcription: { model: "gpt-live-transcribe", languages: ["en"] }, // from STT_MODEL_REALTIME
+        turn_detection: null, // gpt-live-transcribe has no server VAD: the client commits
+        noise_reduction: { type: "near_field" }, // "far_field" for a room mic
+      },
+    },
+  },
+});
+// secret.value = "ek_…" (the only thing the client receives), secret.expires_at (epoch seconds)
+
+// 2a. Desktop (Node, apps/desktop main): the secret is the bearer key.
+import { OpenAIRealtimeWS } from "openai/realtime/ws"; // needs the `ws` peer dependency
+const rt = new OpenAIRealtimeWS({ intent: "transcription" }, new OpenAI({ apiKey: secret.value }));
+// → wss://api.openai.com/v1/realtime?intent=transcription, header Authorization: Bearer ek_…
+
+// 2b. Browser (practice page): a plain WebSocket with the same subprotocols the SDK's
+// OpenAIRealtimeWebSocket sends (realtime/websocket.js). No `openai` import in apps/web (lint
+// rule: the SDK lives in packages/ai/src/providers only). Never put a real API key here.
+const ws = new WebSocket("wss://api.openai.com/v1/realtime?intent=transcription", [
+  "realtime",
+  `openai-insecure-api-key.${ekValue}`,
+]);
+ws.send(JSON.stringify({ type: "input_audio_buffer.append", audio: base64Pcm16 })); // same events as below
+
+// 3. Audio in, commits from our own VAD, text out (match by item_id, not arrival order).
+rt.send({ type: "input_audio_buffer.append", audio: pcm16.toString("base64") }); // e.g. 40 ms chunks
+rt.send({ type: "input_audio_buffer.commit" }); // after 500 ms of silence (our client VAD)
+rt.on("input_audio_buffer.committed", (e) => e.item_id);
+rt.on("conversation.item.input_audio_transcription.delta", (e) => e.delta); // streams while speaking
+rt.on("conversation.item.input_audio_transcription.completed", (e) => e.transcript); // final; e.usage = { type: "duration", seconds }
+rt.on("conversation.item.input_audio_transcription.failed", (e) => e.error);
+rt.on("error", (e) => {}); // always register
+rt.close();
 ```
 
-Check the session shape for transcription in the installed `client-secrets.d.ts` before Phase 3 code.
+- **Models** (installed union): `gpt-live-transcribe` (recommended for live; deltas while the person speaks; no VAD, no speaker labels, no language detection), `gpt-transcribe` (supports `server_vad`; text only after each commit), `gpt-realtime-whisper`. `whisper-1`, `gpt-4o-*-transcribe` and `gpt-4o-transcribe-diarize` are deprecated, shutdown 26 Feb 2027.
+- **No speaker labels in realtime sessions.** Diarization is file transcription only (below).
+- **A client secret is not single-use**: the spike opened a second session with the same secret. Scope it with a short `expires_after` and one channel per secret; the design never relies on single use.
+- Measured on 17 Nov 2026 (natural-voice fixtures): end of speech → final text p50 1,052 ms, p90 1,283 ms with client VAD 500 ms; minting a secret 0.4–1.1 s.
+
+## OpenAI: speaker labels (file transcription)
+
+```ts
+import { toFile } from "openai";
+const r = await client.audio.transcriptions.create({
+  file: await toFile(wavBuffer, "piece.wav"),
+  model: "gpt-4o-transcribe-diarize", // deprecated, shutdown 26 Feb 2027; no named replacement yet
+  response_format: "diarized_json", // r.segments[]: { speaker, start, end, text }
+  chunking_strategy: "auto", // required above 30 s
+  known_speaker_names: ["interviewer", "candidate"], // optional, up to 4
+  known_speaker_references: [interviewerDataUrl, candidateDataUrl], // data URLs, 2–10 s each
+});
+```
 
 ## LangGraph.js: graph
 

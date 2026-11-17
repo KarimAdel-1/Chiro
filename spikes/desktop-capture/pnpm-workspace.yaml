@@ -1,0 +1,4 @@
+# Own pnpm root so the spike never joins the main workspace (spec 06 task 1).
+packages: []
+allowBuilds:
+  electron: true
