@@ -1,0 +1,21 @@
+{
+  "suite": "copilot.claims",
+  "agent": {
+    "id": "copilot.claims",
+    "version": 1
+  },
+  "prompt": {
+    "id": "copilot.claims",
+    "version": 1,
+    "templateHash": "44ff8fdb02f2c37419217ec2980a487eded384a3a4afec34d175badebdd02c8a"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 4,
+  "metrics": {
+    "claims_exact": 1,
+    "clashes_exact": 1,
+    "neutral": 1
+  },
+  "recordedAt": "2026-11-17T13:56:33.301Z"
+}

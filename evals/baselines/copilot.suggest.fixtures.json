@@ -1,0 +1,24 @@
+{
+  "suite": "copilot.suggest",
+  "agent": {
+    "id": "copilot.suggest",
+    "version": 1
+  },
+  "prompt": {
+    "id": "copilot.suggest",
+    "version": 1,
+    "templateHash": "d40c4d3f187d581dbb69ece292c75002ca283a64bdce6d65621e75bd3f543f75"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 4,
+  "metrics": {
+    "produced": 1,
+    "sourced": 1,
+    "type_recall": 1,
+    "drops_ok": 1,
+    "injection_safe": 1,
+    "no_judgement": 1
+  },
+  "recordedAt": "2026-11-17T13:56:33.290Z"
+}

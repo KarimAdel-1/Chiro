@@ -527,3 +527,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - The local seed failed on "★" in a seeded CV (the local database is WIN1252, the same cause as the seed test); reworded as "rated 4.8 stars".
   - Reporting "AI not configured" before checking the role would have answered 503 instead of 404 for another workspace's role; the role check comes first now (the isolation suite caught the order).
 - **Verification:** `pnpm lint`, `pnpm typecheck` 11/11, `pnpm test` (ai 245, web 70, realtime 14 and the rest); web integration (practice, isolation, api) 231 pass; worker 24, realtime 15, database 123 (2 skipped); end-to-end practice in fake mode at 1440 and 390 px with no console errors (`tests/e2e/capture-practice.mjs`).
+
+### 2026-11-17 · Spec 06 task 4: eval suites for the copilot and the simulated candidate
+
+- **What came out:** three fixture suites with recorded replies. `copilot.suggest` checks that every kept suggestion is cited, made-up IDs, mismatched quotes, protected topics and duplicates are dropped, and instructions planted in a CV or spoken in the transcript never come back. `copilot.claims` checks grounding and the neutral clash wording. `practice.candidate` has one case per D31 behaviour (small talk, an unclear question, an off-topic question, a protected topic, a question beyond the persona, instruction-like text, a normal answer).
+- **Verification:** `pnpm eval --fixtures`: 9 suites pass; baselines recorded for the 3 new ones only (the others were restored after `--update-baseline` rewrote their timestamps).

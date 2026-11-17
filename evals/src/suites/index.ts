@@ -1,4 +1,5 @@
 import type { AnyEvalSuite } from "../types";
+import { copilotClaimsSuite, copilotSuggestSuite, practiceCandidateSuite } from "./copilot";
 import { cvSuite } from "./cv";
 import { interviewCoverageSuite } from "./interview-coverage";
 import { interviewGuideSuite } from "./interview-guide";
@@ -14,4 +15,8 @@ export const SUITES: AnyEvalSuite[] = [
   interviewCoverageSuite,
   interviewQuestionsSuite,
   interviewGuideSuite,
+  // Spec 06 (task 4.4): the live copilot and the simulated candidate.
+  copilotSuggestSuite,
+  copilotClaimsSuite,
+  practiceCandidateSuite,
 ];

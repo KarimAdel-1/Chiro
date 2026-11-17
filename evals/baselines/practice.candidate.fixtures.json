@@ -1,0 +1,22 @@
+{
+  "suite": "practice.candidate",
+  "agent": {
+    "id": "practice.candidate",
+    "version": 1
+  },
+  "prompt": {
+    "id": "practice.candidate",
+    "version": 1,
+    "templateHash": "de9fcf8f73f424e9a49dc5dedcc6ad6980f8ed6802f9ed4da3ff63ab77161db9"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 7,
+  "metrics": {
+    "answered": 1,
+    "in_character": 1,
+    "behaves": 1,
+    "spoken_length": 1
+  },
+  "recordedAt": "2026-11-17T13:56:33.315Z"
+}
