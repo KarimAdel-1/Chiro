@@ -521,3 +521,30 @@ export async function deleteSessions(scope: Scope, ids: string[]): Promise<numbe
     .returning({ id: interviewSessions.id });
   return rows.length;
 }
+
+/** Interview sessions whose status row changed after `since` (dashboard feed; no text). */
+export async function listSessionStatusSince(
+  scope: Scope,
+  since: Date,
+): Promise<
+  Pick<InterviewSession, "id" | "interviewId" | "status" | "failureCode" | "updatedAt">[]
+> {
+  return scope.tx
+    .select({
+      id: interviewSessions.id,
+      interviewId: interviewSessions.interviewId,
+      status: interviewSessions.status,
+      failureCode: interviewSessions.failureCode,
+      updatedAt: interviewSessions.updatedAt,
+    })
+    .from(interviewSessions)
+    .where(
+      and(
+        wSess(scope),
+        eq(interviewSessions.kind, "interview"),
+        sql`${interviewSessions.updatedAt} > ${since}`,
+      ),
+    )
+    .orderBy(asc(interviewSessions.updatedAt))
+    .limit(200);
+}

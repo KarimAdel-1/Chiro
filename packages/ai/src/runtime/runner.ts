@@ -1,5 +1,6 @@
 import {
   countActiveWorkflowRuns,
+  deleteWorkflowRun,
   findWorkflowRunByKey,
   finishWorkflowRun,
   getMembership,
@@ -88,7 +89,38 @@ export type WorkflowDefinition<I = unknown> = {
    * to resume.
    */
   retainCheckpoints?: boolean;
+  /**
+   * "live" (spec 06 D13): runs inside a long-lived process (`apps/realtime`), one `invoke` per
+   * turn, no checkpointer, no worker job. Default "job".
+   */
+  mode?: "job" | "live";
+  /** The graph of a live workflow, built once per session. Omitted where runs are only started. */
+  buildLive?(runtime: WorkflowRuntime): LiveGraph;
 };
+
+/** A live workflow's graph: one call per turn; the turn's AbortSignal cancels it. */
+export interface LiveGraph {
+  invoke(
+    input: unknown,
+    config: { configurable: { thread_id: string }; signal?: AbortSignal },
+  ): Promise<unknown>;
+}
+
+/** One live session's run (spec 06 design "Run model"). */
+export interface LiveRun {
+  readonly runId: string;
+  readonly runtime: WorkflowRuntime;
+  /** Run one turn with its own child budget. A newer turn aborts this one through `signal`. */
+  invoke(turnInput: unknown, signal: AbortSignal, turnBudgetUsd?: number): Promise<unknown>;
+  /**
+   * End the run: final cost from the ledger, reservation released, checkpoints and the run row
+   * deleted (D13: the durable state is in the session tables). Idempotent.
+   */
+  finish(
+    status: "succeeded" | "cancelled" | "failed",
+    code?: string,
+  ): Promise<{ actualCostUsd: number }>;
+}
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- same reason as AnyToolDefinition
 export type AnyWorkflowDefinition = WorkflowDefinition<any>;
 
@@ -173,6 +205,116 @@ export class WorkflowRunner {
     }
   }
 
+  /**
+   * Start (or re-attach to) a live run (spec 06 D13). Same transaction rules as `start`: the
+   * limits row is locked, the idempotency key looked up, concurrency and spend checked, and the
+   * run inserted with its budget reserved; but the run is `running` at once and no job is
+   * enqueued. A running run with the same key is re-attached with its budget seeded from the
+   * ledger; a finished one is refused (RUN_NOT_RESUMABLE).
+   */
+  async startLive(
+    workspace: WorkspaceContext,
+    type: string,
+    rawInput: unknown,
+    opts: { idempotencyKey: string; budgetUsd?: number; role?: Role | null },
+  ): Promise<LiveRun> {
+    const def = this.definition(type);
+    if (def.mode !== "live")
+      throw new AiError("REGISTRY_INVALID", `${type} is a job workflow; use start().`);
+    const parsed = def.input.safeParse(rawInput);
+    if (!parsed.success)
+      throw new AiError("WORKFLOW_INPUT_INVALID", `Invalid input for workflow ${type}.`);
+    const budgetUsd = Math.min(opts.budgetUsd ?? def.budgetUsd, def.budgetUsd);
+    const { run, spentMicros } = await withWorkspace(this.opts.db, workspace, async (s) => {
+      const limits = await lockAiLimits(s, this.opts.defaultLimits);
+      const existing = await findWorkflowRunByKey(s, type, opts.idempotencyKey);
+      if (existing) {
+        if (existing.status !== "running")
+          throw new AiError(
+            "RUN_NOT_RESUMABLE",
+            `A ${existing.status} live run can't be re-attached.`,
+          );
+        return { run: existing, spentMicros: usdToMicros(await runLedgerCost(s, existing.id)) };
+      }
+      await this.checkLimits(s, limits, budgetUsd, true);
+      const created = await insertWorkflowRun(s, {
+        type,
+        idempotencyKey: opts.idempotencyKey,
+        inputRef: parsed.data as Record<string, unknown>,
+        budgetUsd,
+        reservedCostUsd: budgetUsd,
+        status: "running",
+      });
+      return { run: created, spentMicros: 0 };
+    });
+
+    const db = this.opts.db;
+    const context: WorkspaceContext = {
+      workspaceId: workspace.workspaceId,
+      userId: workspace.userId,
+    };
+    const budget = new BudgetHandle(
+      { maxCostMicros: usdToMicros(run.budgetUsd) },
+      { costMicros: spentMicros },
+      null,
+      "live",
+    );
+    const controller = new AbortController();
+    const limiter = new ConcurrencyLimiter(def.maxConcurrency);
+    const runtime: WorkflowRuntime = {
+      runId: run.id,
+      workspace: context,
+      budget,
+      signal: controller.signal,
+      withScope: (fn) => withWorkspace(db, context, fn),
+      limit: (fn) => limiter.run(fn),
+      agentContext: {
+        workspace: context,
+        role: opts.role ?? null,
+        workflowRunId: run.id,
+        budget,
+        signal: controller.signal,
+        withScope: (fn) => withWorkspace(db, context, fn),
+      },
+    };
+    if (!def.buildLive)
+      throw new AiError("REGISTRY_INVALID", `This process can't run the live workflow ${type}.`);
+    const graph = def.buildLive(runtime);
+    let finished: Promise<{ actualCostUsd: number }> | null = null;
+
+    return {
+      runId: run.id,
+      runtime,
+      invoke: async (turnInput, signal, turnBudgetUsd) => {
+        if (controller.signal.aborted)
+          throw new AiError("RUN_CANCELLED", "The live run has ended.");
+        const turnBudget = budget.child(
+          { maxCostMicros: usdToMicros(turnBudgetUsd ?? 0.05) },
+          "turn",
+        );
+        const both = AbortSignal.any([signal, controller.signal]);
+        return graph.invoke(
+          { input: turnInput, budget: turnBudget },
+          { configurable: { thread_id: run.id }, signal: both },
+        );
+      },
+      finish: (status, code) => {
+        finished ??= (async () => {
+          controller.abort(new AiError("RUN_CANCELLED", "The live run has ended."));
+          return withWorkspace(db, context, async (s) => {
+            const ended = await finishWorkflowRun(s, run.id, status, code ?? null, {
+              from: ["running"],
+            });
+            const actualCostUsd = ended?.actualCostUsd ?? (await runLedgerCost(s, run.id));
+            await deleteWorkflowRun(s, run.id);
+            return { actualCostUsd };
+          });
+        })();
+        return finished;
+      },
+    };
+  }
+
   async start(
     workspace: WorkspaceContext,
     type: string,
@@ -180,6 +322,8 @@ export class WorkflowRunner {
     opts: { idempotencyKey: string },
   ): Promise<{ run: WorkflowRun; created: boolean }> {
     const def = this.definition(type);
+    if (def.mode === "live")
+      throw new AiError("REGISTRY_INVALID", `${type} is a live workflow; use startLive().`);
     const parsed = def.input.safeParse(rawInput);
     if (!parsed.success) {
       throw new AiError("WORKFLOW_INPUT_INVALID", `Invalid input for workflow ${type}.`, {
@@ -297,6 +441,13 @@ export class WorkflowRunner {
     if (prepared === "unavailable") return { status: "failed", errorCode: "WORKFLOW_UNAVAILABLE" };
     const { run, spentMicros, resume } = prepared;
     const def = this.definition(run.type);
+    if (def.mode === "live") {
+      // A live run is never a job (D13): end it rather than run its graph in the worker.
+      await scoped((s) =>
+        finishWorkflowRun(s, runId, "failed", "WORKFLOW_UNAVAILABLE", { from: ["running"] }),
+      );
+      return { status: "failed", errorCode: "WORKFLOW_UNAVAILABLE" };
+    }
     const build = def.build;
     if (!build) {
       throw new AiError(

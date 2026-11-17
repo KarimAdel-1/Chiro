@@ -1,0 +1,92 @@
+/**
+ * Turn detection (spec 06 D8 revised, Req 15). A pure function of segments and a clock: a turn
+ * ends on a speaker switch, or when the speaker's channel has been silent for `gapMs` as
+ * measured by the client (`segment.final.silenceMs`). A new segment from the same speaker before
+ * that joins the turn (the person kept talking). Turns under `minWords` words are ignored.
+ * Timing and speaker roles only: no audio feature is ever used, and silence is never stored as a
+ * signal about anyone.
+ */
+
+export type TurnRole = "interviewer" | "candidate" | "other";
+
+export type TurnSegment = {
+  segmentId: string;
+  role: TurnRole;
+  text: string;
+  /** How long the channel had been silent when the final was sent (D8). */
+  silenceMs: number;
+};
+
+export type Turn = {
+  role: TurnRole;
+  segmentIds: string[];
+  words: number;
+  reason: "gap" | "switch" | "flush";
+};
+
+export type Timers = {
+  set(fn: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
+};
+
+export const realTimers: Timers = {
+  set: (fn, ms) => setTimeout(fn, ms),
+  clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+};
+
+export const MIN_TURN_WORDS = 4;
+
+const countWords = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+
+export class TurnController {
+  private pending: { role: TurnRole; segmentIds: string[]; words: number } | null = null;
+  private timer: unknown = null;
+
+  constructor(
+    private readonly opts: {
+      gapMs: number;
+      onTurn: (turn: Turn) => void;
+      timers?: Timers;
+      minWords?: number;
+    },
+  ) {}
+
+  private get timers() {
+    return this.opts.timers ?? realTimers;
+  }
+
+  push(seg: TurnSegment): void {
+    if (this.pending && this.pending.role !== seg.role) this.end("switch");
+    this.cancelTimer();
+    if (!this.pending) this.pending = { role: seg.role, segmentIds: [], words: 0 };
+    this.pending.segmentIds.push(seg.segmentId);
+    this.pending.words += countWords(seg.text);
+    const wait = this.opts.gapMs - seg.silenceMs;
+    if (wait <= 0) this.end("gap");
+    else this.timer = this.timers.set(() => this.end("gap"), wait);
+  }
+
+  /** End whatever is pending now (End pressed, typed practice turn). */
+  flush(): void {
+    if (this.pending) this.end("flush");
+  }
+
+  dispose(): void {
+    this.cancelTimer();
+    this.pending = null;
+  }
+
+  private cancelTimer() {
+    if (this.timer !== null) this.timers.clear(this.timer);
+    this.timer = null;
+  }
+
+  private end(reason: Turn["reason"]) {
+    this.cancelTimer();
+    const p = this.pending;
+    this.pending = null;
+    if (!p) return;
+    if (p.words < (this.opts.minWords ?? MIN_TURN_WORDS)) return;
+    this.opts.onTurn({ role: p.role, segmentIds: p.segmentIds, words: p.words, reason });
+  }
+}

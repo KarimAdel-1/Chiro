@@ -31,6 +31,8 @@ export type ProviderRequest = {
    * and count against `maxOutputTokens`, so a small cap with heavy reasoning returns no text.
    */
   reasoningEffort?: ReasoningEffort;
+  /** Provider processing tier for latency-critical live calls (spec 06 D27). */
+  serviceTier?: "priority" | "default";
   tools?: ToolSpec[];
 };
 

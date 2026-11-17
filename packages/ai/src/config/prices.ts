@@ -38,3 +38,16 @@ export const PRICES: Readonly<Record<string, ModelPrice>> = Object.freeze(
 export function priceOf(model: string, table: Readonly<Record<string, ModelPrice>> = PRICES) {
   return table[model];
 }
+
+/**
+ * Text-to-speech prices in USD per minute of generated audio (spec 06 Req 34.5). Source: OpenAI
+ * API pricing, checked 17 Nov 2026 (gpt-4o-mini-tts, estimated cost per minute). The gateway
+ * charges by the duration of the PCM it actually received.
+ */
+export const SPEECH_PRICES_PER_MINUTE: Readonly<Record<string, number>> = Object.freeze({
+  "gpt-4o-mini-tts": 0.015,
+  "gpt-4o-mini-tts-2025-12-15": 0.015,
+  "tts-1": 0.015,
+  "tts-1-hd": 0.03,
+  fake: 0,
+});

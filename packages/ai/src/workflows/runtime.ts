@@ -1,6 +1,6 @@
 import type { AiLimitValues, Database } from "@ii/database";
 import type { ModelConfig } from "../config/models";
-import { AiGateway } from "../gateway/gateway";
+import { AiGateway, type SpeechDeps } from "../gateway/gateway";
 import { DbUsageLedger } from "../gateway/ledger";
 import { ModelRouter } from "../gateway/router";
 import type { LlmProvider } from "../providers/types";
@@ -11,6 +11,8 @@ import { AgentExecutor } from "../runtime/executor";
 import { WorkflowRunner, type EnqueueWorkflowJob } from "../runtime/runner";
 import { SafetyFilter } from "../safety/classifier";
 import { cvParseWorkflow, cvParserAgent } from "./cv-parse";
+import { COPILOT_AGENTS, LIVE_CLASSIFIER_AGENT_ID } from "./copilot-agents";
+import { CopilotEngine, copilotLiveWorkflow, practiceLiveWorkflow } from "./copilot-live";
 import {
   cvAnalysisWorkflow,
   interviewPrepWorkflow,
@@ -32,6 +34,8 @@ export type AiRuntime = {
   executor: AgentExecutor;
   safety: SafetyFilter;
   runner: WorkflowRunner;
+  /** The live copilot (spec 06): suggestions, coverage, claims, terms, the practice candidate. */
+  copilot: CopilotEngine;
 };
 
 export function createAiRuntime(opts: {
@@ -45,20 +49,40 @@ export function createAiRuntime(opts: {
   cancelPollMs?: number;
   /** The planner's company-policy loader (Req 16); default none. Tests inject a fake one. */
   loadPolicy?: PolicyLoader;
+  /** Text-to-speech for practice (spec 06); the realtime service passes it. */
+  speech?: SpeechDeps;
+  /** Provider tier for live calls (D27, `LLM_LIVE_SERVICE_TIER`). */
+  liveServiceTier?: "priority" | "default";
 }): AiRuntime {
   const prompts = loadPromptRegistry(opts.promptsDir);
   const tools = new ToolRegistry();
-  const agents = new AgentRegistry([rubricDrafterAgent, cvParserAgent, ...PREP_AGENTS], {
-    prompts,
-    tools,
-  });
+  const agents = new AgentRegistry(
+    [rubricDrafterAgent, cvParserAgent, ...PREP_AGENTS, ...COPILOT_AGENTS],
+    {
+      prompts,
+      tools,
+    },
+  );
   const gateway = new AiGateway({
     provider: opts.provider,
     router: new ModelRouter(opts.models, opts.prices),
     ledger: new DbUsageLedger(opts.db),
+    ...(opts.speech ? { speech: opts.speech } : {}),
   });
   const executor = new AgentExecutor({ gateway, agents, prompts, tools });
   const safety = new SafetyFilter({ gateway, prompts });
+  // The live classifier (D27): fast tier, no reasoning, one attempt, 1,500 ms, fail closed.
+  const liveSafety = new SafetyFilter({
+    gateway,
+    prompts,
+    timeoutMs: 1_500,
+    live: {
+      tier: "fast",
+      serviceTier: opts.liveServiceTier ?? "priority",
+      agentId: LIVE_CLASSIFIER_AGENT_ID,
+    },
+  });
+  const copilot = new CopilotEngine({ gateway, prompts, safety: liveSafety });
   const runner = new WorkflowRunner({
     db: opts.db,
     workflows: [
@@ -68,10 +92,13 @@ export function createAiRuntime(opts: {
       // `hiring_policies` (must-haves come from the requirements, Req 16.3).
       interviewPrepWorkflow({ executor, safety, loadPolicy: opts.loadPolicy }),
       cvAnalysisWorkflow({ executor, safety, loadPolicy: opts.loadPolicy }),
+      // Spec 06: live runs in apps/realtime (D13); never executed as worker jobs.
+      copilotLiveWorkflow(copilot),
+      practiceLiveWorkflow(copilot),
     ],
     enqueue: opts.enqueue,
     defaultLimits: opts.defaultLimits ?? DEFAULT_AI_LIMITS,
     cancelPollMs: opts.cancelPollMs,
   });
-  return { gateway, prompts, agents, executor, safety, runner };
+  return { gateway, prompts, agents, executor, safety, runner, copilot };
 }

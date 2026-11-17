@@ -66,7 +66,16 @@ export type SafetyCheckContext = {
 
 export class SafetyFilter {
   constructor(
-    private readonly deps: { gateway: AiGateway; prompts: PromptRegistry; timeoutMs?: number },
+    private readonly deps: {
+      gateway: AiGateway;
+      prompts: PromptRegistry;
+      timeoutMs?: number;
+      /**
+       * The live classifier (spec 06 D27): `fast` tier, no reasoning, priority tier, one attempt,
+       * its own agent ID for the ledger and evals. Default: the batch classifier.
+       */
+      live?: { tier: "fast" | "small"; serviceTier?: "priority" | "default"; agentId: string };
+    },
   ) {}
 
   /** Check items in order; returns one verdict per item plus counts, which also go on the span. */
@@ -147,15 +156,20 @@ export class SafetyFilter {
         {
           workspace: ctx.workspace,
           workflowRunId: ctx.workflowRunId,
-          agent: CLASSIFIER_AGENT,
+          agent: this.deps.live ? { id: this.deps.live.agentId, version: 1 } : CLASSIFIER_AGENT,
           prompt: { id: rendered.id, version: rendered.version, hash: rendered.hash },
           budget: ctx.budget,
           signal: ctx.signal,
           timeoutMs: this.deps.timeoutMs ?? 10_000,
-          retry: { maxAttempts: 2 },
+          retry: { maxAttempts: this.deps.live ? 1 : 2 },
+          ...(this.deps.live
+            ? {
+                live: { reasoningEffort: "none" as const, serviceTier: this.deps.live.serviceTier },
+              }
+            : {}),
         },
         {
-          tier: "small",
+          tier: this.deps.live?.tier ?? "small",
           instructions: rendered.instructions,
           messages: [{ role: "user", content: rendered.input }],
           schema: Verdicts,

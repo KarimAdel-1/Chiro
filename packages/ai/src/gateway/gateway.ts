@@ -1,7 +1,8 @@
 import type { WorkspaceContext } from "@ii/database";
 import { z, type ZodType } from "zod";
 import type { Tier } from "../config/models";
-import type { ModelPrice } from "../config/prices";
+import { SPEECH_PRICES_PER_MINUTE, type ModelPrice } from "../config/prices";
+import { pcmDurationMs, type SpeechProvider } from "../providers/speech";
 import { AiError, isAiError } from "../errors";
 import { inSpan, type AiSpan } from "../observability/tracing";
 import {
@@ -42,6 +43,11 @@ export type CallContext = {
   timeoutMs?: number;
   /** Attempts on the primary model, including the first (Req 1.4). Default 3. */
   retry?: { maxAttempts: number };
+  /**
+   * Live calls (spec 06 D27): override the tier's reasoning effort ("none" on the live path) and
+   * ask for the provider's priority tier.
+   */
+  live?: { reasoningEffort?: ReasoningEffort; serviceTier?: "priority" | "default" };
 };
 
 export type ChatTier = Exclude<Tier, "embedding">;
@@ -66,8 +72,12 @@ export type StreamRequest = {
   maxOutputTokens: number;
 };
 
+/** Speech for practice interviews (spec 06 D19): provider, model and a built-in voice. */
+export type SpeechDeps = { provider: SpeechProvider; model: string; voice: string };
+
 type Deps = {
   provider: LlmProvider;
+  speech?: SpeechDeps;
   router: ModelRouter;
   ledger: UsageLedger;
   backoff?: BackoffOptions;
@@ -80,6 +90,7 @@ type Target = {
   price: ModelPrice;
   fallback: boolean;
   reasoningEffort: ReasoningEffort | null;
+  serviceTier?: "priority" | "default" | null;
 };
 type Counter = { n: number };
 
@@ -189,6 +200,80 @@ export class AiGateway {
     throw finalError(lastErr);
   }
 
+  /**
+   * Text-to-speech, streamed (spec 06 Req 31.3, 34.5). The worst case (about 1 s of audio per
+   * 12 characters) is reserved on the budget before the call; the cost is settled from the audio
+   * actually received and written to the ledger like any model call (tier "speech"). Throws
+   * `AI_PROVIDER_UNAVAILABLE` when this process has no speech provider.
+   */
+  async *speak(
+    ctx: CallContext,
+    req: { text: string; instructions?: string },
+  ): AsyncGenerator<Uint8Array, { durationMs: number }, undefined> {
+    const speech = this.deps.speech;
+    if (!speech) throw new AiError("AI_PROVIDER_UNAVAILABLE", "Speech is not configured.");
+    const perMinute = SPEECH_PRICES_PER_MINUTE[speech.model];
+    if (perMinute === undefined)
+      throw new AiError("REGISTRY_INVALID", `No price for speech model ${speech.model}.`);
+    const perMs = (perMinute * 1_000_000) / 60_000; // micro-dollars per ms of audio
+    const worstMs = Math.max(2_000, Math.ceil(req.text.length / 12) * 1_000 + 2_000);
+    const reservation = ctx.budget.reserve({
+      costMicros: Math.ceil(worstMs * perMs),
+      inputTokens: 0,
+      outputTokens: 0,
+    });
+    const started = this.now();
+    let bytes = 0;
+    let errorCode: string | null = null;
+    try {
+      for await (const part of speech.provider.speak(
+        {
+          model: speech.model,
+          voice: speech.voice,
+          input: req.text,
+          ...(req.instructions ? { instructions: req.instructions } : {}),
+        },
+        ctx.signal,
+      )) {
+        bytes += part.byteLength;
+        yield part;
+      }
+      return { durationMs: pcmDurationMs(bytes) };
+    } catch (err) {
+      errorCode = ctx.signal.aborted
+        ? "RUN_CANCELLED"
+        : err instanceof ProviderError
+          ? `provider_${err.kind}`
+          : "speech_failed";
+      throw err instanceof ProviderError ? toAiError(err) : err;
+    } finally {
+      const durationMs = pcmDurationMs(bytes);
+      const cost = Math.ceil(durationMs * perMs);
+      reservation.settle({ costMicros: cost, inputTokens: 0, outputTokens: 0 });
+      await this.deps.ledger
+        .record(ctx.workspace, {
+          workflowRunId: ctx.workflowRunId,
+          agentId: ctx.agent.id,
+          agentVersion: ctx.agent.version,
+          promptId: null,
+          promptVersion: null,
+          promptHash: null,
+          tier: "speech",
+          model: speech.model,
+          inputTokens: 0,
+          cachedInputTokens: 0,
+          cacheWriteTokens: 0,
+          outputTokens: 0,
+          costUsd: microsToUsd(cost),
+          latencyMs: Math.max(0, Math.round(this.now() - started)),
+          status: errorCode ? "error" : "ok",
+          errorCode,
+          attempt: 1,
+        })
+        .catch(() => {});
+    }
+  }
+
   /** Embeddings at the fixed dimension, in batches, each batch a ledger row (Req 9.2, 9.6). */
   async embed(ctx: CallContext, texts: string[]): Promise<number[][]> {
     const route = this.deps.router.resolve("embedding");
@@ -213,7 +298,8 @@ export class AiGateway {
       model: route.model,
       price: route.price,
       fallback: false,
-      reasoningEffort: route.reasoningEffort,
+      reasoningEffort: ctx.live?.reasoningEffort ?? route.reasoningEffort,
+      serviceTier: ctx.live?.serviceTier ?? null,
     }));
     if (route.fallback)
       plan.push({
@@ -607,6 +693,7 @@ function withTarget(base: Omit<ProviderRequest, "model">, target: Target): Provi
     ...base,
     model: target.model,
     ...(target.reasoningEffort ? { reasoningEffort: target.reasoningEffort } : {}),
+    ...(target.serviceTier ? { serviceTier: target.serviceTier } : {}),
   };
 }
 

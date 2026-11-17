@@ -8,7 +8,8 @@
     "./testing": "./src/testing/index.ts",
     "./start": "./src/start.ts",
     "./safety": "./src/safety/light.ts",
-    "./prep": "./src/prep.ts"
+    "./prep": "./src/prep.ts",
+    "./stt": "./src/stt.ts"
   },
   "scripts": {
     "lint": "eslint src",

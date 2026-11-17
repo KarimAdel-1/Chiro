@@ -12,6 +12,7 @@
     "test:integration": "vitest run -c vitest.integration.config.ts"
   },
   "dependencies": {
+    "@ii/ai": "workspace:*",
     "@ii/database": "workspace:*",
     "@ii/shared": "workspace:*",
     "@ii/validation": "workspace:*",
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@types/ws": "8.18.2",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "fast-check": "4.10.2"
   }
 }

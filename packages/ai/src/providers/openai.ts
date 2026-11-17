@@ -50,6 +50,7 @@ export class OpenAiProvider implements LlmProvider {
       // Never stored on the provider side (spec.md §10: provider no-retention terms).
       store: false,
       ...(req.reasoningEffort ? { reasoning: { effort: req.reasoningEffort } } : {}),
+      ...(req.serviceTier ? { service_tier: req.serviceTier } : {}),
       ...(req.output
         ? { text: { format: zodTextFormat(req.output.schema, req.output.name) } }
         : {}),

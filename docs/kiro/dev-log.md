@@ -499,3 +499,19 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - Requiring `STT_MODEL_REALTIME` whenever AI is on broke workspace creation in the AI integration tests (500 from env validation). Only the token routes need it, so they will refuse instead.
   - Known local-only failure: `seed.int.test.ts` stores "★" from a seeded CV, which the WIN1252 local database refuses; CI runs PostgreSQL with UTF-8.
 - **Verification:** `pnpm lint`, `pnpm typecheck` 11/11; `pnpm test`: shared 27, validation 60, ai 221, web 69 and the rest; `pnpm --filter @ii/database test:integration`: 122 pass, 2 skipped (21 new, 2 fast-check properties); web integration 297 pass with the two AI files re-run after the env fix (15 pass); format passes.
+
+### 2026-11-17 · Spec 06 tasks 5–11: live runs, the realtime copilot, claims, terms and actions
+
+- **What came out:**
+  - Task 5: live runs (`startLive`, one invoke per turn with a child budget, `finish` deletes the run; no checkpointer, D13), `@ii/ai/stt` for client secrets, text-to-speech through the gateway with its cost from the audio actually received, and live call options (`reasoning: none`, priority tier) passed to OpenAI (D27).
+  - Tasks 6–11: the realtime service now joins sessions (assignment, ownership, bound consent; 4403 otherwise), replaces older sockets (4409), re-checks identity every minute, replays the last two minutes, and feeds dashboards status only. The copilot turn streams suggestions and checks each one on its own as soon as it is complete; coverage and claims run alongside; plan or requirement questions appear if nothing passed after 2.5 s. Contradictions use the fixed neutral template. Term explanations use the term and the role only and are cached. Notes, flags and suggestion actions are idempotent.
+  - The practice loop already runs on the socket: a typed question gets a spoken answer from the simulated candidate, and the copilot runs when playback ends.
+  - `AI_FAKE=1` has a fixture-driven fake for every live agent, so tests and the demo show suggestions, coverage and a clash with no paid call.
+- **Choices recorded in tasks.md:** the turn is plain code, not a LangGraph graph (linear, no checkpointer, per-suggestion publishing); generation starts when the turn is confirmed, which the spike shows costs no latency.
+- **What went wrong and how it was fixed:**
+  - The first `suggest` generator released checked suggestions only after the whole stream ended, which would have undone D27; it now uses a small queue and yields each one as its check passes.
+  - Practice segments were stored with fractional milliseconds (`performance.now()`) into an integer column; rounded.
+  - A `playback_done` sent right after `audio_end` arrived before the server stored the answer, so the copilot never ran; early ones are remembered.
+  - Two server-made segments could get the same sequence number and the second was silently dropped; they now come from an in-memory counter above the client range.
+  - The practice prompt had a variable in its instructions, which the prompt registry refuses (it would break the cached prefix); moved to the input.
+- **Verification:** `pnpm lint`, `pnpm typecheck` 11/11; `pnpm test`: ai 245, realtime 14, web 70, validation 60 and the rest; `pnpm --filter @ii/ai test:integration` 42 pass (3 skipped); `pnpm --filter @ii/realtime test:integration` 15 pass; `pnpm eval --fixtures` passes.
