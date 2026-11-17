@@ -77,6 +77,8 @@ import * as desktopInterviews from "@/app/api/v1/workspaces/[workspaceId]/deskto
 import * as briefing from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/briefing/route";
 import * as consents from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/consents/route";
 import * as startSession from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/sessions/route";
+import * as sessionTranscript from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/transcript/route";
+import * as sessionPlayback from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/playback-url/route";
 import * as sessionGet from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/route";
 import * as sessionToken from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/stt-token/route";
 import * as sessionEvents from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/events/route";
@@ -247,6 +249,23 @@ const endpoints: Endpoint[] = [
       appVersion: "0.1.0",
       device: { os: "win32", arch: "x64" },
     }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/sessions/[sessionId]/transcript/route.ts",
+    method: "GET",
+    handler: sessionTranscript.GET,
+    permission: "recordings.play",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.sessionId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/sessions/[sessionId]/playback-url/route.ts",
+    method: "POST",
+    handler: sessionPlayback.POST,
+    permission: "recordings.play",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.sessionId }),
+    body: () => ({ channel: "mic" }),
     hasResource: true,
   },
   {

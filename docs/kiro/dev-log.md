@@ -584,3 +584,12 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - The top navigation stayed clickable during a session, which would have left the live view; it's hidden while live.
   - On a heavily loaded run the recorders took more than 5 seconds to flush at End and the final chunks were missed; End now waits up to 15 seconds.
 - **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); `pnpm --filter @ii/desktop test` 52; `pnpm --filter @ii/desktop test:e2e` 3 (run three times); `pnpm licenses:check`; `pnpm test:hooks`.
+
+### 2026-11-17 · Spec 06 task 27: the dashboard after a session
+
+- **What came out:** the Interviews board labels running sessions "In progress" or "Syncing", explains failed ones in plain words, and updates as sessions move without a reload. The desktop card says whether the desktop app is signed in and when it was last used, and links to the download once one is published. The interview page has a Session section with the record and the consent summary, and a player: both channels in step, click a line to jump there, paused gaps, flags and notes in place; "Transcript only" when recording was off. Playback links last 5 minutes and every access is audited. The demo workspace now has one finished session to look at.
+- **What went wrong and how it was fixed:**
+  - The seeded session's interview page returned "not found": real interviews always get an (empty) plan when scheduled, and the seeder had skipped it. The seeder creates the plan now and repairs the copy it made before.
+  - The seeded session showed "Started today" for an interview held yesterday; it now starts at the scheduled time.
+  - The screenshot script clicked "Open briefing" instead of the row's "Open" (Playwright matches part of a name); it matches exactly now.
+- **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); web integration 405 pass; `tests/e2e/capture-session.mjs` at 1440 and 390 px with no console errors.

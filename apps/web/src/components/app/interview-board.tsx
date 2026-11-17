@@ -2,8 +2,13 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useState } from "react";
-import { BOARD_TABS, type Interview } from "@/lib/views/interviews";
+import { useCallback, useEffect, useState } from "react";
+import {
+  BOARD_TABS,
+  withSessionState,
+  type Interview,
+  type SessionState,
+} from "@/lib/views/interviews";
 import { Icon } from "../icons";
 import { Avatar } from "../marketing/animated/kit";
 import { EASE_OUT } from "../motion/reveal";
@@ -11,6 +16,7 @@ import { cx } from "../ui";
 import { Pill } from "./kit";
 import { dayKey, dayLabel, formatTime, useTimeZone } from "./local-time";
 import { PrepStatusPill } from "./prep-status";
+import { useDashboardStatus } from "./use-dashboard-status";
 
 /**
  * Interviews grouped by day, with tabs (Upcoming / Awaiting review / Completed). Rows come from
@@ -18,14 +24,31 @@ import { PrepStatusPill } from "./prep-status";
  */
 export function InterviewBoard({
   base,
-  interviews,
+  interviews: initial,
   showUnassigned,
+  realtimeUrl = null,
+  workspaceId = "",
 }: {
   base: string;
   interviews: Interview[];
   /** Owners and recruiters see "No interviewer assigned" (Req 2.9). */
   showUnassigned: boolean;
+  /** Spec 06: the dashboard status feed, so rows follow sessions without a reload. */
+  realtimeUrl?: string | null;
+  workspaceId?: string;
 }) {
+  const [interviews, setInterviews] = useState(initial);
+  useEffect(() => setInterviews(initial), [initial]);
+  const onStatus = useCallback((interviewId: string, s: SessionState) => {
+    setInterviews((rows) =>
+      rows.flatMap((r) => {
+        if (r.id !== interviewId) return [r];
+        const next = withSessionState(r, s);
+        return next ? [next] : [];
+      }),
+    );
+  }, []);
+  useDashboardStatus(realtimeUrl, workspaceId, onStatus);
   const [tab, setTab] = useState<(typeof BOARD_TABS)[number]["id"]>("upcoming");
   const tz = useTimeZone();
   const now = new Date();
@@ -177,6 +200,7 @@ function Row({
       <div className="flex w-full shrink-0 items-center gap-2 border-t border-line/60 pt-3 sm:w-auto sm:border-0 sm:pt-0 [&>*]:flex-1 [&>*]:justify-center sm:[&>*]:flex-none">
         {i.status === "scheduled" || i.status === "live" ? (
           <>
+            {i.liveLabel ? <Pill tone="violet">{i.liveLabel}</Pill> : null}
             <Link
               href={briefing}
               className="flex h-9 items-center rounded-full border border-line px-3.5 text-[12.5px] font-medium hover:bg-surface"
@@ -195,7 +219,16 @@ function Row({
           </>
         ) : i.status === "awaiting_review" || i.status === "failed" ? (
           <>
-            {i.status === "failed" ? <Pill tone="red">Failed</Pill> : null}
+            {i.status === "failed" ? (
+              <span title={i.failedReason} className="flex items-center gap-2">
+                <Pill tone="red">Failed</Pill>
+                {i.failedReason ? (
+                  <span className="hidden max-w-[220px] truncate text-[12px] text-muted lg:inline">
+                    {i.failedReason}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
             {i.coverage !== undefined ? (
               <Pill tone="violet" dot={false}>
                 Coverage {i.coverage}%

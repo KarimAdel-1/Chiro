@@ -572,6 +572,35 @@ export async function listSessionStatusSince(
     .limit(200);
 }
 
+/** The latest interview session per interview (board labels and the failed reason, Req 26). */
+export async function listLatestSessions(
+  scope: Scope,
+  interviewIds: string[],
+): Promise<Pick<InterviewSession, "id" | "interviewId" | "status" | "failureCode">[]> {
+  if (!interviewIds.length) return [];
+  const rows = await scope.tx
+    .select({
+      id: interviewSessions.id,
+      interviewId: interviewSessions.interviewId,
+      status: interviewSessions.status,
+      failureCode: interviewSessions.failureCode,
+      startedAt: interviewSessions.actualStartedAt,
+    })
+    .from(interviewSessions)
+    .where(
+      and(
+        wSess(scope),
+        eq(interviewSessions.kind, "interview"),
+        inArray(interviewSessions.interviewId, interviewIds),
+      ),
+    )
+    .orderBy(desc(interviewSessions.actualStartedAt));
+  const seen = new Set<string>();
+  return rows
+    .filter((r) => r.interviewId && !seen.has(r.interviewId) && seen.add(r.interviewId))
+    .map(({ startedAt: _s, ...r }) => r);
+}
+
 /**
  * `session.sweep` (design.md "Status machine"): interview sessions with no client contact for
  * `idleMinutes` (still `in_progress`), and sessions stuck in `syncing` for `maxSyncDays`.

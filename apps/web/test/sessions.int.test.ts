@@ -2,7 +2,14 @@
 process.env.AI_FAKE = "1";
 
 import { createHash } from "node:crypto";
-import { createDatabase, withWorkspace, schema } from "@ii/database";
+import {
+  createDatabase,
+  listMediaAssets,
+  updateMediaAsset,
+  withWorkspace,
+  schema,
+} from "@ii/database";
+import { createStorage } from "@ii/storage";
 import type {} from "@ii/storage/testing/global-setup";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
@@ -16,6 +23,8 @@ import * as tokenRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[ses
 import * as eventsRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/events/route";
 import * as endRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/end/route";
 import * as recordRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/record/route";
+import * as transcriptRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/transcript/route";
+import * as playbackRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/playback-url/route";
 import * as chunksRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/media/[channel]/chunks/route";
 import * as completeRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/media/[channel]/complete/route";
 import { call, makeWorkspace, type WorkspaceFixture } from "./helpers";
@@ -408,4 +417,117 @@ describe("notice changes, recording off, quota and body limits (Req 4, 7.1, 11)"
     });
     expect(withStatus.status).toBe(400);
   });
+});
+
+describe("playback (Req 27)", () => {
+  it("serves the transcript to the assigned interviewer and owners, never hiring managers", async () => {
+    const mine = await call(transcriptRoute.GET, sv());
+    expect(mine.status).toBe(200);
+    expect(mine.body.transcript).toMatchObject({ sessionId, recordingEnabled: true });
+    expect(JSON.stringify(mine.body)).not.toMatch(/storageKey|"key"|https?:\/\//);
+    expect((await call(transcriptRoute.GET, sv(W.members.owner))).status).toBe(200);
+    expect((await call(transcriptRoute.GET, sv(W.members.hiring_manager))).status).toBe(403);
+    expect(
+      (
+        await call(playbackRoute.POST, {
+          ...sv(W.members.hiring_manager),
+          method: "POST",
+          body: { channel: "mic" },
+        })
+      ).status,
+    ).toBe(403);
+  });
+
+  it("refuses an interviewer who isn't assigned to the interview", async () => {
+    // An interview run by the owner only.
+    const id = (
+      await scheduleAs(W.members.owner, W, applicationId, [W.members.owner.userId], {
+        scheduledAt: new Date(Date.now() + 9 * 86_400_000).toISOString(),
+      })
+    ).body.interview.id;
+    const notice = (await call(captureSettings.GET, { as: W.members.owner, params: ws() })).body
+      .notice;
+    const c = await call(consentsRoute.POST, {
+      as: W.members.owner,
+      method: "POST",
+      params: { ...ws(), interviewId: id },
+      body: {
+        noticeVersionId: notice.versionId,
+        outcome: "confirmed",
+        candidateAgreement: "agreed",
+      },
+    });
+    const started = await call(startRoute.POST, {
+      as: W.members.owner,
+      method: "POST",
+      params: { ...ws(), interviewId: id },
+      body: {
+        consentId: c.body.consent.id,
+        captureMode: "video_call",
+        appVersion: "0.1.0",
+        device: { os: "win32", arch: "x64" },
+      },
+    });
+    expect(started.status).toBe(201);
+    const other = {
+      as: W.members.interviewer,
+      params: { ...ws(), sessionId: started.body.session.id },
+    };
+    expect((await call(transcriptRoute.GET, other)).status).toBe(404);
+    expect(
+      (await call(playbackRoute.POST, { ...other, method: "POST", body: { channel: "mic" } }))
+        .status,
+    ).toBe(404);
+  });
+
+  it.skipIf(!storageConfig)(
+    "signs a 5-minute URL only once the channel is complete, and audits the access",
+    async () => {
+      const before = await call(playbackRoute.POST, {
+        ...sv(),
+        method: "POST",
+        body: { channel: "mic" },
+      });
+      expect(before.status).toBe(404);
+      const asset = (
+        await withWorkspace(app.db, { workspaceId: W.id, userId: null }, (sc) =>
+          listMediaAssets(sc, sessionId),
+        )
+      ).find((a) => a.channel === "mic")!;
+      const storage = createStorage(storageConfig!);
+      await storage.putObject(
+        { workspaceId: W.id },
+        {
+          key: asset.storageKey,
+          body: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]),
+          contentType: "audio/webm",
+        },
+      );
+      storage.destroy();
+      await withWorkspace(app.db, { workspaceId: W.id, userId: null }, (sc) =>
+        updateMediaAsset(sc, asset.id, { uploadStatus: "complete" }),
+      );
+      const r = await call(playbackRoute.POST, {
+        ...sv(),
+        method: "POST",
+        body: { channel: "mic" },
+      });
+      expect(r.status).toBe(200);
+      expect(Date.parse(r.body.expiresAt) - Date.now()).toBeLessThanOrEqual(300_000);
+      const res = await fetch(r.body.url);
+      expect(res.ok).toBe(true);
+      const audits = await withWorkspace(app.db, { workspaceId: W.id, userId: null }, (sc) =>
+        sc.tx
+          .select()
+          .from(schema.auditEvents)
+          .where(eq(schema.auditEvents.action, "recording.accessed")),
+      );
+      expect(audits.some((a) => a.resourceId === sessionId)).toBe(true);
+      expect(JSON.stringify(audits.map((a) => a.metadata))).not.toMatch(/https?:|storage/);
+      const t = await call(transcriptRoute.GET, sv());
+      expect(t.body.transcript.channels).toContainEqual(
+        expect.objectContaining({ channel: "mic", state: "ready" }),
+      );
+    },
+  );
 });

@@ -173,14 +173,50 @@ export type Interview = {
   /** Spec 06 and spec 03 fill these; the board renders them only when present. */
   coverage?: number;
   reviewHref?: string;
+  /** Spec 06: "In progress" or "Syncing" while `live`. */
+  liveLabel?: "In progress" | "Syncing";
+  /** Spec 06: why the session failed, in plain words, when `failed`. */
+  failedReason?: string;
 };
 
+/** Spec 06: the latest session's state, from the page load or the dashboard socket. */
+export type SessionState = { status: InterviewStatus; failureCode?: string | null };
+
+const FAILURES: Record<string, string> = {
+  UPLOAD_FAILED: "The recording didn't upload. The desktop app retries it.",
+  UPLOAD_ABANDONED: "The desktop app didn't finish syncing within 7 days.",
+  CHECKSUM_MISMATCH: "The recording arrived damaged.",
+};
+
+export function failureMessage(code: string | null | undefined): string {
+  return (code && FAILURES[code]) ?? "The session didn't finish.";
+}
+
+/**
+ * Applies a session's state to a board row (spec 06 Req 26.1) through `toBoardStatus`; null when
+ * the row leaves the board (cancelled).
+ */
+export function withSessionState(row: Interview, s: SessionState): Interview | null {
+  const status = toBoardStatus(s.status, { reportApproved: false });
+  if (!status) return null;
+  return {
+    ...row,
+    status,
+    liveLabel:
+      s.status === "in_progress" ? "In progress" : s.status === "syncing" ? "Syncing" : undefined,
+    failedReason: s.status === "failed" ? failureMessage(s.failureCode) : undefined,
+  };
+}
+
 /** Board rows from interview views; cancelled interviews are left out. */
-export function toBoardInterviews(views: readonly InterviewView[]): Interview[] {
+export function toBoardInterviews(
+  views: readonly InterviewView[],
+  sessions: ReadonlyMap<string, { failureCode: string | null }> = new Map(),
+): Interview[] {
   return views.flatMap((v) => {
     const status = toBoardStatus(v.status, { reportApproved: false });
     if (!status) return [];
-    return [
+    const row = withSessionState(
       {
         id: v.id,
         candidateId: v.candidateId,
@@ -194,6 +230,8 @@ export function toBoardInterviews(views: readonly InterviewView[]): Interview[] 
         status,
         prepStatus: v.prepStatus,
       },
-    ];
+      { status: v.status, failureCode: sessions.get(v.id)?.failureCode },
+    );
+    return row ? [row] : [];
   });
 }

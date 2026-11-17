@@ -29,6 +29,7 @@ import { z } from "zod";
 import { createAuth } from "../src/server/auth/config";
 import { seedPracticePersonas } from "./seed-data/seed-practice";
 import { seedInterviews } from "./seed-data/seed-interviews";
+import { seedFinishedSession } from "./seed-data/seed-sessions";
 import { seedRolesAndCandidates } from "./seed-data/seed-pipeline";
 
 const env = loadEnv(
@@ -160,6 +161,12 @@ try {
         // Fictional practice personas for the demo roles (spec 06 task 13.1, D17).
         const personas = await seedPracticePersonas(scope);
         pipeline.push(`${ws.name}: +${personas} practice personas`);
+        // One finished, transcript-only session for the dashboard and playback (spec 06 task 27).
+        const sessions = await seedFinishedSession(scope, {
+          interviewerId: ids.interviewer,
+          recruiterId: ids.recruiter,
+        });
+        pipeline.push(`${ws.name}: +${sessions} finished session`);
       }
     });
   }

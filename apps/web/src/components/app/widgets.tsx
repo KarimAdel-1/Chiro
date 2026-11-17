@@ -8,6 +8,7 @@ import { CountUp } from "../motion/count-up";
 import { EASE_OUT } from "../motion/reveal";
 import { cx } from "../ui";
 import { PanelHeader, RoundButton } from "./kit";
+import { LocalDateTime } from "./local-time";
 
 /* ------------------------------------------------------------------ Gauge */
 
@@ -329,7 +330,17 @@ export function RatioCard({
 
 /* ------------------------------------------------------------------ Desktop app card */
 
-export function DesktopAppCard() {
+/**
+ * Spec 06 Req 27.2: the download link (when one is configured) and whether the desktop app is
+ * signed in for this user, from their latest `KivraDesktop/` session. It never claims a device.
+ */
+export function DesktopAppCard({
+  downloadUrl,
+  presence,
+}: {
+  downloadUrl: string | null;
+  presence: { version: string | null; lastActiveAt: string } | null;
+}) {
   return (
     <section className="relative isolate overflow-hidden rounded-[24px] border border-white/90 bg-white/70 p-5 backdrop-blur-xl">
       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white">
@@ -340,16 +351,29 @@ export function DesktopAppCard() {
         Runs beside any video call or in the room. Opens your briefing, records after the candidate
         is told, and syncs the session here.
       </p>
-      <div className="mt-4 flex items-center gap-2 text-[12px] text-success">
-        <span className="h-2 w-2 animate-pulse-soft rounded-full bg-success" />
-        Connected on this device
-      </div>
-      <button
-        type="button"
-        className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
-      >
-        <Icon name="arrowDown" className="h-4 w-4" /> Download for Windows
-      </button>
+      {presence ? (
+        <div className="mt-4 flex items-center gap-2 text-[12px] text-success">
+          <span className="h-2 w-2 rounded-full bg-success" />
+          <span>
+            Desktop app signed in, last active <LocalDateTime iso={presence.lastActiveAt} />
+          </span>
+        </div>
+      ) : (
+        <div className="mt-4 flex items-center gap-2 text-[12px] text-subtle">
+          <span className="h-2 w-2 rounded-full bg-line-strong" />
+          Not signed in yet
+        </div>
+      )}
+      {downloadUrl ? (
+        <a
+          href={downloadUrl}
+          className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
+        >
+          <Icon name="arrowDown" className="h-4 w-4" /> Download for Windows
+        </a>
+      ) : (
+        <p className="mt-5 text-[12px] text-subtle">The Windows download is coming soon.</p>
+      )}
     </section>
   );
 }

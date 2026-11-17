@@ -8,6 +8,7 @@ import {
   listPlanItems,
   listRequirements,
   getPlanForInterview,
+  listSessionsForInterview,
   withWorkspace,
   type Scope,
 } from "@ii/database";
@@ -20,6 +21,8 @@ import * as interviewsRoute from "@/app/api/v1/workspaces/[workspaceId]/intervie
 import { MAYA_CV_FILE, MAYA_QUESTIONS, SEED_INTERVIEWS } from "../scripts/seed-data/interviews";
 import { seedInterviews } from "../scripts/seed-data/seed-interviews";
 import { seedRolesAndCandidates } from "../scripts/seed-data/seed-pipeline";
+import { seedFinishedSession } from "../scripts/seed-data/seed-sessions";
+import * as transcriptRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/transcript/route";
 import { call, makeWorkspace, type WorkspaceFixture } from "./helpers";
 
 /**
@@ -203,5 +206,37 @@ describe("demo seed: interviews and the seeded plan", () => {
     });
     expect(hm.status).toBe(200);
     expect(hm.body).toEqual({ planVisible: false });
+  });
+});
+
+describe("demo seed: one finished session (spec 06 task 27)", () => {
+  it("adds a completed, transcript-only session once, with its plan, readable by the interviewer", async () => {
+    const people = {
+      interviewerId: W.members.interviewer.userId,
+      recruiterId: W.members.recruiter.userId,
+    };
+    expect(await withWorkspace(app.db, owner(), (s) => seedFinishedSession(s, people))).toBe(1);
+    expect(await withWorkspace(app.db, owner(), (s) => seedFinishedSession(s, people))).toBe(0);
+    const found = await withWorkspace(app.db, owner(), async (s) => {
+      for (const iv of await listInterviews(s, { kind: "all" }, { limit: 50 }))
+        for (const sess of await listSessionsForInterview(s, iv.id))
+          if (sess.status === "completed")
+            return { iv, sess, plan: await getPlanForInterview(s, iv.id) };
+      return null;
+    });
+    expect(found).not.toBeNull();
+    expect(found!.sess).toMatchObject({ recordingEnabled: false, questionsAsked: 3 });
+    expect(found!.plan).not.toBeNull();
+    expect(found!.sess.actualStartedAt.getTime()).toBeLessThan(Date.now() - 20 * 3_600_000);
+    const t = await call(transcriptRoute.GET, {
+      as: W.members.interviewer,
+      params: { workspaceId: W.id, sessionId: found!.sess.id },
+    });
+    expect(t.status).toBe(200);
+    expect(t.body.transcript.segments).toHaveLength(6);
+    expect(t.body.transcript.notes.map((n: { kind: string }) => n.kind).sort()).toEqual([
+      "flag",
+      "note",
+    ]);
   });
 });

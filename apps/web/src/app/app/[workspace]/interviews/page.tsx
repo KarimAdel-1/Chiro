@@ -10,7 +10,11 @@ import { ScheduleInterviewButton } from "@/components/app/schedule-interview";
 import { DesktopAppCard } from "@/components/app/widgets";
 import { Icon } from "@/components/icons";
 import { Avatar } from "@/components/marketing/animated/kit";
+import { listLatestSessions } from "@ii/database";
 import { toBoardInterviews, type InterviewView } from "@/lib/views/interviews";
+import { getEnv } from "@/server/env";
+import { realtimeUrl } from "@/server/realtime-url";
+import { getDesktopPresence } from "@/server/services/desktop-auth";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { canReadPlanAs } from "@/server/services/interview-access";
 import {
@@ -51,6 +55,11 @@ export default async function InterviewsPage({
       (v) => v.status !== "scheduled",
     );
     const views: InterviewView[] = [...upcoming.items, ...others];
+    // Spec 06: the latest session of interviews past `scheduled`, for the failed reason.
+    const sessions = await listLatestSessions(
+      scope,
+      others.map((v) => v.id),
+    );
     const next =
       upcoming.items.find((v) => Date.parse(v.scheduledAt) + v.plannedDurationMin * 60_000 > now) ??
       null;
@@ -59,6 +68,9 @@ export default async function InterviewsPage({
     const options = await getScheduleOptions(scope);
     return {
       views,
+      sessions: new Map(
+        sessions.flatMap((s) => (s.interviewId ? [[s.interviewId, s] as const] : [])),
+      ),
       next,
       detail,
       plan: plan?.planVisible ? plan : null,
@@ -68,7 +80,7 @@ export default async function InterviewsPage({
     };
   });
 
-  const board = toBoardInterviews(data.views);
+  const board = toBoardInterviews(data.views, data.sessions);
   const inDays = (from: number, to: number) =>
     data.views.filter((v) => {
       const t = Date.parse(v.scheduledAt);
@@ -96,7 +108,10 @@ export default async function InterviewsPage({
     <Columns
       rail={
         <>
-          <DesktopAppCard />
+          <DesktopAppCard
+            downloadUrl={getEnv().DESKTOP_DOWNLOAD_URL ?? null}
+            presence={await getDesktopPresence(user.authProviderId).catch(() => null)}
+          />
           <Priority desktopOnly>
             <InterviewSchedule
               kinds={data.roundLabels}
@@ -240,7 +255,13 @@ export default async function InterviewsPage({
         </Panel>
       )}
 
-      <InterviewBoard base={base} interviews={board} showUnassigned={canManage} />
+      <InterviewBoard
+        base={base}
+        interviews={board}
+        showUnassigned={canManage}
+        realtimeUrl={realtimeUrl()}
+        workspaceId={workspace.workspaceId}
+      />
     </Columns>
   );
 }

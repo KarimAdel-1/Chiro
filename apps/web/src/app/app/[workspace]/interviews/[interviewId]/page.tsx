@@ -1,4 +1,4 @@
-import { getCaptureSettings } from "@ii/database";
+import { getCaptureSettings, listSessionNotes, listSessionsForInterview } from "@ii/database";
 import { can, isDomainError } from "@ii/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -10,11 +10,14 @@ import { Panel, PanelHeader, Pill, RoundButton } from "@/components/app/kit";
 import { LocalDateTime } from "@/components/app/local-time";
 import { PermissionDenied } from "@/components/app/permission-denied";
 import { PrepPlan } from "@/components/app/prep-plan";
+import { SessionPlayer } from "@/components/app/session-player";
 import { Icon } from "@/components/icons";
 import { Avatar } from "@/components/marketing/animated/kit";
 import { aiEnabled } from "@/server/ai";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getInterviewDetail, getScheduleOptions } from "@/server/services/interviews";
+import { failureMessage } from "@/lib/views/interviews";
+import { getSessionView } from "@/server/services/live-sessions";
 import { getPlan } from "@/server/services/plans";
 
 type Params = Promise<{ workspace: string; interviewId: string }>;
@@ -54,6 +57,21 @@ const load = cache(async (slug: string, interviewId: string) => {
         options: can(workspace.role, "interviews.manage") ? await getScheduleOptions(scope) : null,
         // The invitation line of the current notice (spec 06 task 18.3), for people who send
         // invitations or run the session. Hiring managers don't get it.
+        // Spec 06 Req 26.3: the latest session's status and record (no text) for readers.
+        session: can(workspace.role, "sessions.read")
+          ? await (async () => {
+              const [latest] = await listSessionsForInterview(scope, interviewId);
+              if (!latest || latest.kind !== "interview") return null;
+              const view = await getSessionView(scope, workspace.role, latest.id).catch(() => null);
+              if (!view) return null;
+              const notes = await listSessionNotes(scope, latest.id);
+              return {
+                view,
+                flags: notes.filter((n) => n.kind === "flag").length,
+                notes: notes.filter((n) => n.kind === "note").length,
+              };
+            })()
+          : null,
         notice:
           can(workspace.role, "interviews.manage") || can(workspace.role, "sessions.run")
             ? (({ notice: n }) => ({ line: n.invitationLine, version: n.version }))(
@@ -82,7 +100,7 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
   const { workspace: slug, interviewId } = await params;
   const data = await load(slug, interviewId);
   if (data.denied) return <PermissionDenied what="interviews" />;
-  const { workspace, detail, plan, options, notice } = data;
+  const { workspace, detail, plan, options, notice, session } = data;
   const { interview: i, context } = detail;
   const base = `/app/${slug}`;
   const role = workspace.role;
@@ -167,7 +185,7 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
         ) : null}
 
         <div className="mt-6 flex flex-wrap items-center gap-2">
-          {!cancelled ? (
+          {i.status === "scheduled" || i.status === "in_progress" ? (
             <span className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -180,11 +198,13 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
               <span className="text-[12px] text-subtle">Available in the desktop app</span>
               {notice ? <CopyNoticeLine line={notice.line} version={notice.version} /> : null}
             </span>
-          ) : (
+          ) : cancelled ? (
             <p className="text-[13px] text-subtle">
               This interview was cancelled. Its plan stays here for reference.
             </p>
-          )}
+          ) : notice ? (
+            <CopyNoticeLine line={notice.line} version={notice.version} />
+          ) : null}
           {options ? (
             <span className="flex flex-wrap gap-2 sm:ml-auto">
               <InterviewActions
@@ -196,6 +216,90 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
           ) : null}
         </div>
       </Panel>
+
+      {session ? (
+        <Panel className="p-5 sm:p-6">
+          <PanelHeader
+            title="Session"
+            subtitle={
+              session.view.captureMode === "video_call"
+                ? "Video call"
+                : session.view.captureMode === "in_person"
+                  ? "In person"
+                  : undefined
+            }
+            action={
+              <Pill tone={(STATUS[session.view.status] ?? STATUS.scheduled!).tone}>
+                {(STATUS[session.view.status] ?? STATUS.scheduled!).label}
+              </Pill>
+            }
+          />
+          <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 text-[13px] sm:grid-cols-4">
+            <div>
+              <dt className="text-[12px] text-subtle">Started</dt>
+              <dd className="mt-1 font-medium">
+                <LocalDateTime iso={session.view.startedAt} />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[12px] text-subtle">Length</dt>
+              <dd className="mt-1 font-medium">
+                {session.view.durationMs !== null
+                  ? `${Math.max(1, Math.round(session.view.durationMs / 60_000))} min`
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[12px] text-subtle">Questions asked</dt>
+              <dd className="mt-1 font-medium">{session.view.questionsAsked ?? 0}</dd>
+            </div>
+            <div>
+              <dt className="text-[12px] text-subtle">Flags and notes</dt>
+              <dd className="mt-1 font-medium">
+                {session.flags} {session.flags === 1 ? "flag" : "flags"} · {session.notes}{" "}
+                {session.notes === 1 ? "note" : "notes"}
+              </dd>
+            </div>
+          </dl>
+          {session.view.consent ? (
+            <p className="mt-5 rounded-2xl bg-white/80 p-4 text-[13px] leading-relaxed text-muted">
+              {session.view.consent.recordedBy}{" "}
+              {session.view.consent.mode === "explicit_agreement"
+                ? "recorded the candidate's agreement"
+                : "confirmed the candidate was told"}{" "}
+              on <LocalDateTime iso={session.view.consent.recordedAt} />, notice version{" "}
+              {session.view.consent.noticeVersion}.{" "}
+              {session.view.recordingEnabled
+                ? "Recorded and transcribed."
+                : "Transcribed, not recorded."}
+            </p>
+          ) : null}
+          {session.view.status === "failed" ? (
+            <p className="mt-4 text-[13px] text-danger">
+              {failureMessage(session.view.failureCode)} The interviewer can retry the upload from
+              the desktop app on the computer that recorded it.
+            </p>
+          ) : null}
+          {session.view.status === "in_progress" || session.view.status === "syncing" ? (
+            <a
+              href="kivra://open"
+              className="mt-4 inline-flex h-10 items-center gap-2 rounded-full border border-line px-4 text-[13px] font-medium hover:bg-surface"
+            >
+              <Icon name="desktop" className="h-4 w-4" /> Open in desktop app
+            </a>
+          ) : null}
+          {can(role, "recordings.play") &&
+          (session.view.status === "completed" || session.view.status === "syncing") ? (
+            <div className="mt-6">
+              <SessionPlayer
+                workspaceId={workspace.workspaceId}
+                sessionId={session.view.id}
+                candidateName={context.candidateName}
+              />
+            </div>
+          ) : null}
+        </Panel>
+      ) : null}
 
       {plan.planVisible ? (
         <PrepPlan

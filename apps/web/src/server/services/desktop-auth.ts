@@ -109,3 +109,30 @@ export async function revokeDesktopSession(
   await ctx.internalAdapter.deleteSession(token.split(".")[0]!);
   await auditEverywhere(db, userId, "desktop.signed_out", desktopVersion(userAgent));
 }
+
+/**
+ * The user's most recently active desktop session (spec 06 Req 27.2): its app version and when
+ * it was last used. Null when the desktop app hasn't been signed in, or every session expired.
+ */
+export async function getDesktopPresence(
+  authUserId: string,
+): Promise<{ version: string | null; lastActiveAt: string } | null> {
+  const ctx = await getBetterAuth().$context;
+  const sessions = (await ctx.internalAdapter.listSessions(authUserId)) as {
+    userAgent?: string | null;
+    updatedAt: Date | string;
+    expiresAt: Date | string;
+  }[];
+  const now = Date.now();
+  const desktop = sessions
+    .filter(
+      (x) =>
+        x.userAgent?.startsWith(DESKTOP_USER_AGENT_PREFIX) && new Date(x.expiresAt).getTime() > now,
+    )
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
+  if (!desktop) return null;
+  return {
+    version: desktopVersion(desktop.userAgent ?? null),
+    lastActiveAt: new Date(desktop.updatedAt).toISOString(),
+  };
+}
