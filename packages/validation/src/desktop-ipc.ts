@@ -15,6 +15,8 @@ export const IPC_INVOKE = {
   "auth:signIn": z.strictObject({}),
   "auth:signOut": z.strictObject({}),
   "auth:state": z.strictObject({}),
+  /** The workspace the app lists interviews from (a user can belong to several). */
+  "workspace:select": z.strictObject({ workspaceId: uuid }),
   "interviews:list": z.strictObject({ range: z.enum(["today", "week"]) }),
   "interviews:briefing": z.strictObject({ interviewId: uuid }),
   "consent:submit": z.strictObject({ interviewId: uuid, consent: ConsentBody }),
@@ -48,11 +50,38 @@ export const IPC_INVOKE = {
   }),
   "settings:devices": z.strictObject({}),
   "settings:get": z.strictObject({}),
+  /** Device choices remembered per computer (Req 9.2); IDs only, never audio. */
+  "settings:set": z.strictObject({
+    micDeviceId: z.string().max(256).nullable().optional(),
+    systemDeviceId: z.string().max(256).nullable().optional(),
+  }),
 } as const;
 export type IpcInvokeChannel = keyof typeof IPC_INVOKE;
 
+/** Main → renderer: the signed-in state, with no token in it. */
+export const AuthStateView = z.discriminatedUnion("signedIn", [
+  z.strictObject({
+    signedIn: z.literal(false),
+    reason: z.enum(["signed_out", "revoked"]).optional(),
+  }),
+  z.strictObject({
+    signedIn: z.literal(true),
+    user: z.strictObject({ name: z.string(), email: z.string() }),
+    workspaces: z.array(
+      z.strictObject({ workspaceId: uuid, name: z.string(), slug: z.string(), role: z.string() }),
+    ),
+    workspaceId: uuid.nullable(),
+  }),
+]);
+export type AuthStateView = z.infer<typeof AuthStateView>;
+
+export function isIpcInvokeChannel(c: unknown): c is IpcInvokeChannel {
+  return typeof c === "string" && Object.hasOwn(IPC_INVOKE, c);
+}
+
 /** main → renderer events. */
 export const IPC_EVENTS = {
+  "event:auth": AuthStateView,
   "event:live": ServerMessage,
   "event:capture": z.strictObject({
     state: z.enum([
@@ -87,7 +116,3 @@ export const IPC_EVENTS = {
   }),
 } as const;
 export type IpcEventChannel = keyof typeof IPC_EVENTS;
-
-export function isIpcInvokeChannel(c: unknown): c is IpcInvokeChannel {
-  return typeof c === "string" && Object.hasOwn(IPC_INVOKE, c);
-}

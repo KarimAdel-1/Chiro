@@ -17,3 +17,9 @@ Kivra is MIT-licensed ([LICENSE](LICENSE)). It depends on open-source packages u
 
 - Animation library by GreenSock (Webflow), [gsap](https://gsap.com), used on the public website only.
 - Licence: [GSAP Standard No-Charge License](https://gsap.com/standard-license). Not an OSI licence; accepted as an exception in ADR-017.
+
+## Electron and Chromium (desktop app)
+
+- [Electron](https://www.electronjs.org) by the OpenJS Foundation and Electron contributors, used by `apps/desktop`.
+- Licence: [MIT](https://github.com/electron/electron/blob/main/LICENSE). Electron bundles Chromium and other components under their own licences; their full texts ship with every Electron build as `LICENSES.chromium.html`, which the Windows installer (spec 06 task 26) includes next to the app.
+- The desktop app also bundles the Geist font (above) and React (MIT).

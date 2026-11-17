@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./desktop-ipc": "./src/desktop-ipc.ts",
+    "./api/desktop": "./src/api/desktop.ts",
+    "./api/sessions": "./src/api/sessions.ts"
   },
   "scripts": {
     "lint": "eslint src",

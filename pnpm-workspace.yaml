@@ -13,6 +13,8 @@ allowBuilds:
   # Linux variant: CI runners (ubuntu) and the Docker images install it too.
   "@embedded-postgres/linux-x64": true
   esbuild: true
+  # Electron's postinstall downloads its binary (desktop app, spec 06 task 22).
+  electron: true
 minimumReleaseAgeExclude:
   - "@next/env@16.4.6"
   - "@next/swc-darwin-arm64@16.4.6"

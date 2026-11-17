@@ -3,12 +3,16 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * Spec 01 task 10.3: WCAG 2.2 AA contrast for the design tokens in globals.css.
+ * Spec 01 task 10.3: WCAG 2.2 AA contrast for the design tokens (packages/ui/src/theme.css,
+ * shared with the desktop app since spec 06).
  * Normal text needs 4.5:1. Panels are white/70 over the canvas, so text is checked against
  * both white and the canvas (the real background lies between them).
  */
 
-const css = readFileSync(fileURLToPath(new URL("../app/globals.css", import.meta.url)), "utf8");
+const css = readFileSync(
+  fileURLToPath(new URL("../../../../packages/ui/src/theme.css", import.meta.url)),
+  "utf8",
+);
 
 function token(name: string): string {
   const m = css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`));

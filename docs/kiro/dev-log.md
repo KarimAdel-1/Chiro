@@ -543,3 +543,15 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - The monthly live-minute quota was checked only when a session started, through a raw query in the web service; it is now a repository function and also stops new transcription tokens.
   - The web test that scans `@ii/ai` imports timed out once under the full parallel run (it passes in under a second alone); it has a 30 s limit now.
 - **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (32 tasks); `pnpm prettier --check .`; web integration 395 pass; worker integration 29 pass; database integration 123 pass (2 skipped); `tests/e2e/capture-settings.mjs` at 1440 and 390 px with no console errors.
+
+### 2026-11-17 · Spec 06 task 22: the desktop app shell
+
+- **What came out:** `apps/desktop`, an Electron app with the dashboard's look (the theme tokens now live in `packages/ui` and both apps import them). Sign-in goes through the system browser with PKCE; the session token is encrypted with the OS key store and stays in the main process. Today lists the interviews you're assigned to; the briefing shows the plan with sources and key points, the must-haves and the notice version, with no score anywhere; Settings remembers the microphone. The page has no Node access and talks to main through a small checked bridge.
+- **What went wrong and how it was fixed:**
+  - The build's secret scan found the provider key's variable name in the main bundle: importing the `@ii/validation` root pulled in the server env schema. The app now imports narrow entries, and the scan stays in the build.
+  - Electron wouldn't start from the IDE's integrated terminal because the terminal sets `ELECTRON_RUN_AS_NODE`; a small launcher (`run-electron.mjs`) and the smoke test clear it.
+  - The smoke test hung at launch: the app path ended in a backslash, which escapes the closing quote of a Windows argument.
+  - `URL.origin` is `"null"` for custom schemes in Node, so the sender check compared scheme and host instead.
+  - Electron's `net.fetch` hides the `Location` header of a manual redirect; the dev-only sign-in follower uses Node's `fetch`.
+  - Moving the tokens broke the colour-contrast test, which read `globals.css`; it reads the shared theme now.
+- **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); `pnpm --filter @ii/desktop test` 18; `pnpm --filter @ii/desktop test:e2e` 1 (Electron, stubbed API); `pnpm licenses:check`; `pnpm test:hooks`; the web settings page re-captured at 1440 and 390 px with no console errors after the theme move.
