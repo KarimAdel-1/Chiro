@@ -19,6 +19,7 @@ import {
   processWorkflowRunFailed,
 } from "./jobs/ai";
 import { processPracticePurge, processTermCachePurge } from "./jobs/live";
+import { processRecordingRetention, processTranscriptRetention } from "./jobs/retention";
 import { processMediaFinalize, processSessionFinalize, processSessionSweep } from "./jobs/sessions";
 import { processCandidateFilesDelete } from "./jobs/candidate-files-delete";
 import { processCvExtract, processCvExtractFailed } from "./jobs/cv-extract";
@@ -91,6 +92,8 @@ export async function startWorker(options: {
   await boss.schedule(JOBS.practicePurge, "15 3 * * *", {});
   await boss.schedule(JOBS.termCachePurge, "25 3 * * *", {});
   await boss.schedule(JOBS.sessionSweep, "*/5 * * * *", {});
+  await boss.schedule(JOBS.recordingRetention, "35 3 * * *", {});
+  await boss.schedule(JOBS.transcriptRetention, "45 3 * * *", {});
   const enqueueFinalize = async (workspaceId: string, sessionId: string) => {
     await boss.send(JOBS.sessionFinalize, { workspaceId, sessionId });
   };
@@ -118,6 +121,18 @@ export async function startWorker(options: {
   await boss.work(JOBS.termCachePurge, async (jobs) => {
     const results = [];
     for (const _ of jobs) results.push(await processTermCachePurge({ db: database.db, logger }));
+    return results;
+  });
+  await boss.work(JOBS.recordingRetention, async (jobs) => {
+    const results = [];
+    for (const _ of jobs)
+      results.push(await processRecordingRetention({ db: database.db, storage, logger }));
+    return results;
+  });
+  await boss.work(JOBS.transcriptRetention, async (jobs) => {
+    const results = [];
+    for (const _ of jobs)
+      results.push(await processTranscriptRetention({ db: database.db, logger }));
     return results;
   });
   await boss.work(JOBS.candidateFilesDelete, async (jobs) => {

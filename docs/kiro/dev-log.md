@@ -593,3 +593,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - The seeded session showed "Started today" for an interview held yesterday; it now starts at the scheduled time.
   - The screenshot script clicked "Open briefing" instead of the row's "Open" (Playwright matches part of a name); it matches exactly now.
 - **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); web integration 405 pass; `tests/e2e/capture-session.mjs` at 1440 and 390 px with no console errors.
+
+### 2026-11-17 · Spec 06 task 28: retention and deletion
+
+- **What came out:** two daily jobs apply each workspace's retention settings. Recordings past their retention are deleted from storage and marked deleted; transcript, claim and note text past its retention is blanked while the rows stay, so coverage, suggestions and claims still point at real segments. Deleting a candidate now also removes any live copilot run left from their sessions, and the candidate's storage folder already holds the session recordings, so they go with it.
+- **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); worker integration 32 pass; database integration 123 pass (2 skipped); web integration 406 pass.

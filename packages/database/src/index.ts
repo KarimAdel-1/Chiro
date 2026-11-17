@@ -69,4 +69,5 @@ export * from "./repositories/capture";
 export * from "./repositories/sessions";
 export * from "./repositories/live";
 export * from "./repositories/media";
+export * from "./repositories/retention";
 export * from "./repositories/desktop-auth";

@@ -16,6 +16,7 @@ import {
   hasAiProfileForDocument,
   latestWorkflowRunFor,
   deleteWorkflowRunsForInput,
+  listSessionIdsForApplications,
   planRefsForCandidate,
   recordAudit,
   updateCandidate,
@@ -305,6 +306,13 @@ export async function removeCandidate(
   // facts and question text. Deleted here, before the interviews and plans cascade.
   const { applicationIds } = await planRefsForCandidate(scope, candidateId);
   await deleteWorkflowRunsForInput(scope, "applicationId", applicationIds);
+  // Spec 06 Req 28.4: live copilot runs carry `sessionId` (normally deleted when the session
+  // ends; one left behind would keep transcript context). Sessions and their rows cascade.
+  await deleteWorkflowRunsForInput(
+    scope,
+    "sessionId",
+    await listSessionIdsForApplications(scope, applicationIds),
+  );
   if (!(await deleteCandidate(scope, candidateId))) throw errors.notFound("Candidate");
   await recordAudit(scope, {
     action: "candidate.deleted",

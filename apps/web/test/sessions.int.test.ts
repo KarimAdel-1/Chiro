@@ -4,6 +4,7 @@ process.env.AI_FAKE = "1";
 import { createHash } from "node:crypto";
 import {
   createDatabase,
+  insertWorkflowRun,
   listMediaAssets,
   updateMediaAsset,
   withWorkspace,
@@ -23,6 +24,7 @@ import * as tokenRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[ses
 import * as eventsRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/events/route";
 import * as endRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/end/route";
 import * as recordRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/record/route";
+import * as candidateRoute from "@/app/api/v1/workspaces/[workspaceId]/candidates/[candidateId]/route";
 import * as transcriptRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/transcript/route";
 import * as playbackRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/playback-url/route";
 import * as chunksRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/media/[channel]/chunks/route";
@@ -40,12 +42,15 @@ let interviewId: string;
 let sessionId: string;
 let consentId: string;
 let applicationId: string;
+let candidateId: string;
 const ws = () => ({ workspaceId: W.id });
 
 beforeAll(async () => {
   W = await makeWorkspace(app.db, "sessions");
   const role = await makeRole(W, { title: "Session role" });
-  ({ applicationId } = await makeCandidate(app.db, W, role.roleId, { name: "Session Cand" }));
+  ({ applicationId, candidateId } = await makeCandidate(app.db, W, role.roleId, {
+    name: "Session Cand",
+  }));
   interviewId = (
     await scheduleAs(W.members.owner, W, applicationId, [W.members.interviewer.userId])
   ).body.interview.id;
@@ -530,4 +535,50 @@ describe("playback (Req 27)", () => {
       );
     },
   );
+});
+
+describe("candidate deletion (Req 28.4)", () => {
+  it("removes the candidate's sessions, their rows and their live runs", async () => {
+    const sys = { workspaceId: W.id, userId: null };
+    const all = () =>
+      withWorkspace(app.db, sys, (sc) =>
+        sc.tx
+          .select()
+          .from(schema.interviewSessions)
+          .where(eq(schema.interviewSessions.workspaceId, W.id)),
+      );
+    const sessions = await all();
+    expect(sessions.length).toBeGreaterThan(0);
+    // A live run left behind (they're normally deleted when the session ends).
+    const run = await withWorkspace(
+      app.db,
+      { workspaceId: W.id, userId: W.members.interviewer.userId },
+      (sc) =>
+        insertWorkflowRun(sc, {
+          type: "copilot.live",
+          idempotencyKey: sessions[0]!.id,
+          inputRef: { sessionId: sessions[0]!.id },
+          budgetUsd: 1,
+          reservedCostUsd: 0,
+        }),
+    );
+    const del = await call(candidateRoute.DELETE, {
+      as: W.members.owner,
+      method: "DELETE",
+      params: { ...ws(), candidateId },
+    });
+    expect(del.status).toBe(204);
+    expect(await all()).toEqual([]);
+    const runs = await withWorkspace(app.db, sys, (sc) =>
+      sc.tx.select().from(schema.workflowRuns).where(eq(schema.workflowRuns.id, run.id)),
+    );
+    expect(runs).toEqual([]);
+    const consents = await withWorkspace(app.db, sys, (sc) =>
+      sc.tx
+        .select()
+        .from(schema.interviewConsents)
+        .where(eq(schema.interviewConsents.workspaceId, W.id)),
+    );
+    expect(consents).toEqual([]);
+  });
 });
