@@ -21,7 +21,6 @@ const api = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api-client", () => ({ api }));
 // The logo mark's static import has no size outside Next's bundler.
 vi.mock("next/image", () => ({
-  // eslint-disable-next-line @next/next/no-img-element -- a plain stand-in in jsdom
   default: ({ alt }: { alt: string }) => <img alt={alt} />,
 }));
 vi.mock("next/link", () => ({
