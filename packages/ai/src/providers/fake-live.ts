@@ -312,6 +312,201 @@ function prepGuide(t: string) {
   return { guides };
 }
 
+/* ------------------------------------------------------------- post-interview assessment */
+// Spec 03: the assessment agents. Quotes are copied from the rendered transcript, so the
+// workflow's quote check finds them; verdicts and levels follow simple, visible rules.
+
+const candidateLines = (t: string) => transcript(t).filter((s) => s.speaker === "candidate");
+const keyOf = (s: string) =>
+  new Set(
+    s
+      .toLowerCase()
+      .split(/[^a-z0-9+#]+/)
+      .filter((w) => w.length > 3),
+  );
+const overlap = (a: string, b: string) => {
+  const x = keyOf(a);
+  return [...keyOf(b)].filter((w) => x.has(w)).length;
+};
+const SMALL_TALK =
+  /how(?:'s| is| are) (?:your day|you|it going|your week)|thanks for joining|nice to meet/i;
+
+function fakeAnswers(t: string) {
+  const blocks = [
+    ...t.matchAll(
+      /^## pair (\d+)\nquestion: (.+)\nanswer: (.+)\n([\s\S]*?)(?=\n## pair |\n<\/data>|$)/gm,
+    ),
+  ];
+  return {
+    answers: blocks.map((b) => {
+      const question = b[2]!;
+      const answer = b[3]!;
+      const keyPoints = [...b[4]!.matchAll(/^ {2}- (.+)$/gm)].map((m) => m[1]!);
+      const n = answer.split(/\s+/).length;
+      const hits = keyPoints.filter((k) => overlap(k, answer) > 0).length;
+      const verdict = SMALL_TALK.test(question)
+        ? "not_applicable"
+        : n < 6
+          ? "unclear"
+          : keyPoints.length
+            ? hits >= Math.ceil(keyPoints.length / 2)
+              ? "correct"
+              : hits > 0
+                ? "partially_correct"
+                : "incorrect"
+            : n >= 15
+              ? "correct"
+              : "partially_correct";
+      return {
+        pairIndex: Number(b[1]),
+        verdict,
+        answerQuote: words(answer, 12),
+        right:
+          verdict === "not_applicable"
+            ? ""
+            : verdict === "unclear"
+              ? ""
+              : "Gave a concrete account of their own work on the question asked.",
+        missing:
+          verdict === "correct" || verdict === "not_applicable"
+            ? ""
+            : "Didn't explain the trade-offs or the result in detail.",
+        confidence: keyPoints.length ? "high" : "medium",
+      };
+    }),
+  };
+}
+
+function fakeCvChecks(t: string) {
+  const said = candidateLines(t);
+  return {
+    checks: facts2(t).map((f) => {
+      const fm = TEAM.exec(f.text);
+      const clash = fm
+        ? said.find((s) => {
+            const m = TEAM.exec(s.text);
+            return m && (m[1] ?? m[2]) !== (fm[1] ?? fm[2]);
+          })
+        : undefined;
+      if (clash)
+        return {
+          factId: f.id,
+          result: "contradicted",
+          transcriptQuote: TEAM.exec(clash.text)![0],
+          note: `Answer describes a different team size; the CV mentions ${fm![0]}.`,
+        };
+      const hit = said.find((s) => overlap(f.text, s.text) >= 2);
+      return hit
+        ? {
+            factId: f.id,
+            result: "supported",
+            transcriptQuote: words(hit.text, 10),
+            note: "The answer describes the same work.",
+          }
+        : {
+            factId: f.id,
+            result: "not_discussed",
+            transcriptQuote: null,
+            note: "Not discussed in the interview.",
+          };
+    }),
+  };
+}
+
+const facts2 = (t: string) => lines(t, /^- fact:([\w-]+) (.+)$/gm);
+
+function fakeRating(t: string, name: string) {
+  const said = candidateLines(t);
+  if (said.length === 0)
+    return {
+      level: "not_assessed",
+      anchorLevel: null,
+      rationale: "",
+      evidence: [],
+      limitations: ["The candidate said too little to judge this."],
+    };
+  const related = said.filter((s) => overlap(name, s.text) > 0);
+  const use = (related.length ? related : said).slice(0, 2);
+  const level = said.length >= 3 ? "meets" : "partially_meets";
+  return {
+    level,
+    anchorLevel: level,
+    rationale:
+      level === "meets"
+        ? "Described concrete examples of their own work that match the 'meets' anchor."
+        : "Touched on the area with one example; depth beyond that wasn't shown.",
+    evidence: use.map((s) => ({ quote: words(s.text, 10), supports: true })),
+    limitations: related.length ? [] : ["No question targeted this competency directly."],
+  };
+}
+
+function fakePolicy(t: string) {
+  const said = candidateLines(t);
+  const crits = [...t.matchAll(/^- crit:([\w-]+) \((must-have|knock-out)\) (.+)$/gm)];
+  return {
+    checks: crits.map((c) => {
+      const hit = c[2] === "must-have" ? said.find((s) => overlap(c[3]!, s.text) > 0) : undefined;
+      return hit
+        ? {
+            criterionId: c[1]!,
+            result: "met",
+            evidence: [{ quote: words(hit.text, 10), source: "transcript", factId: null }],
+          }
+        : { criterionId: c[1]!, result: "unknown", evidence: [] };
+    }),
+  };
+}
+
+function fakeReport(t: string) {
+  const said = candidateLines(t);
+  const q = (i: number) => (said[i] ? [words(said[i]!.text, 8)] : []);
+  const reqs =
+    [...t.matchAll(/^Requirements:\n([\s\S]*?)\n\n/gm)][0]?.[1]
+      ?.split("\n")
+      .map((l) => l.replace(/^- /, ""))
+      .filter((l) => l && l !== "(none)") ?? [];
+  return {
+    summary:
+      "The interview covered the candidate's recent work and several of the role's requirements. The findings below show where the answers gave concrete evidence and what stayed open.",
+    strengths: said.length
+      ? [{ text: "Gave concrete examples from their own recent work.", quotes: q(0) }]
+      : [],
+    concerns: [
+      {
+        text: "Some answers stayed general; trade-offs and results weren't always explained.",
+        quotes: q(1),
+      },
+    ],
+    jobFit: reqs
+      .slice(0, 6)
+      .map((r, i) => ({ text: `${r}: discussed with an example.`, quotes: q(i) })),
+    openQuestions: [
+      {
+        text: "Walk through a recent incident end to end: your part, the fix and what changed afterwards.",
+        quotes: [],
+      },
+    ],
+  };
+}
+
+function fakeComparison(t: string) {
+  const comps = [...t.matchAll(/^- comp:([\w-]+) (.+)$/gm)].filter(
+    (m) => !/: /.test(m[2]!.slice(0, 2)),
+  );
+  const blocks = [
+    ...t.matchAll(/^## Candidate (\w)\n([\s\S]*?)(?=\n## Candidate |\n<\/data>|$)/gm),
+  ];
+  const ids = [...new Set(comps.map((c) => c[1]!))];
+  return {
+    competencies: ids.map((id) => ({
+      competencyId: id,
+      differences:
+        "The candidates' evidence differs in depth and in how concrete their examples were.",
+      perCandidate: blocks.map((b) => ({ key: b[1]!, missing: !b[2]!.includes(`comp:${id} `) })),
+    })),
+  };
+}
+
 const FAKE_PERSONA = {
   name: "Robin Avery",
   seniority: "Mid-level",
@@ -418,6 +613,43 @@ export function createFakeLiveProvider(
     .on(
       (r) => r.output?.name === "interviews_answer_guide",
       (r) => ({ kind: "json", value: prepGuide(input(r)) }),
+    )
+    .on(
+      (r) => r.output?.name === "assessment_answer_evaluator",
+      (r) => ({ kind: "json", value: fakeAnswers(input(r)) }),
+    )
+    .on(
+      (r) => r.output?.name === "assessment_cv_consistency",
+      (r) => ({ kind: "json", value: fakeCvChecks(input(r)) }),
+    )
+    .on(
+      (r) =>
+        r.output?.name === "assessment_competency_assessor" ||
+        r.output?.name === "assessment_communication_assessor",
+      (r) => {
+        const t = input(r);
+        return { kind: "json", value: fakeRating(t, /^name: (.+)$/m.exec(t)?.[1] ?? "") };
+      },
+    )
+    .on(
+      (r) => r.output?.name === "assessment_language_assessor",
+      (r) => ({ kind: "json", value: fakeRating(input(r), "") }),
+    )
+    .on(
+      (r) => r.output?.name === "assessment_policy_agent",
+      (r) => ({ kind: "json", value: fakePolicy(input(r)) }),
+    )
+    .on(
+      (r) => r.output?.name === "assessment_report_writer",
+      (r) => ({ kind: "json", value: fakeReport(input(r)) }),
+    )
+    .on(
+      (r) => r.output?.name === "assessment_critic",
+      () => ({ kind: "json", value: { pass: true, issues: [] } }),
+    )
+    .on(
+      (r) => r.output?.name === "assessment_comparison",
+      (r) => ({ kind: "json", value: fakeComparison(input(r)) }),
     )
     .on(() => true, { kind: "json", value: {} });
 }

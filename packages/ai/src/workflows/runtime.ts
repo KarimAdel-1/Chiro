@@ -21,6 +21,7 @@ import {
   type PolicyLoader,
 } from "./interview-prep";
 import { rubricDraftWorkflow, rubricDrafterAgent } from "./rubric-draft";
+import { ASSESSMENT_AGENTS } from "./assessment-agents";
 import { DEFAULT_AI_LIMITS } from "./specs";
 
 /**
@@ -58,7 +59,7 @@ export function createAiRuntime(opts: {
   const prompts = loadPromptRegistry(opts.promptsDir);
   const tools = new ToolRegistry();
   const agents = new AgentRegistry(
-    [rubricDrafterAgent, cvParserAgent, ...PREP_AGENTS, ...COPILOT_AGENTS],
+    [rubricDrafterAgent, cvParserAgent, ...PREP_AGENTS, ...COPILOT_AGENTS, ...ASSESSMENT_AGENTS],
     {
       prompts,
       tools,
