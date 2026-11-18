@@ -1,7 +1,7 @@
 /**
- * Screen-share protection (spec 06 Req 10, D9; spike 1.2). The live window turns on the OS
- * capture exclusion (`setContentProtection`) once it opens after consent. Before Start, a
- * self-check captures the window's area of the screen through the same OS capture API a meeting
+ * Screen-share protection (spec 06 Req 10, D9, D32; spike 1.2). The app window has the OS capture
+ * exclusion (`setContentProtection`) on at all times, so screen shares never show it. Before
+ * Start, a self-check captures the window's area of the screen through the same OS capture API a meeting
  * app uses, once with protection off and once with it on: if the two look the same, the window
  * isn't hidden on this computer and the interviewer must acknowledge a warning before Start.
  * Window thumbnails can't be used: Windows renders them even for protected windows (measured
@@ -41,7 +41,7 @@ export async function protectionSelfCheck(deps: ProtectionDeps): Promise<{ prote
     if (!plain || !hidden) return { protected: false };
     return { protected: meanDiff(plain, hidden) > 12 };
   } finally {
-    // Off again until the live window opens (Req 10.2: on only after consent).
-    deps.setProtection(false);
+    // Protection stays on (D32).
+    deps.setProtection(true);
   }
 }

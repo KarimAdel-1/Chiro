@@ -1,4 +1,4 @@
-import { readFile, statfs } from "node:fs/promises";
+import { readFile, statfs, writeFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import {
   CaptureChunk,
@@ -122,6 +122,10 @@ const controller = new DesktopController({
   prefs,
   openExternal: async (url) => {
     if (dev && process.env.KIVRA_E2E_FOLLOW_SIGN_IN === "1") return followRedirect(url);
+    // Dev and tests only: hand the sign-in URL to the test, which signs in with its own browser
+    // and delivers the kivra:// callback the way Windows does (second-instance argv).
+    if (dev && process.env.KIVRA_E2E_SIGN_IN_URL_FILE)
+      return writeFile(process.env.KIVRA_E2E_SIGN_IN_URL_FILE, url);
     await shell.openExternal(url);
   },
   emitAuth: (state) => {
@@ -285,14 +289,10 @@ function registerIpc() {
     "capture:check": async ({ mode, micDeviceId }) => capture.check(mode, micDeviceId),
     "capture:stopCheck": async () => capture.stopCheck(),
     "capture:start": async (p) => {
-      const r = await capture.start(p);
-      // The live window opens after consent: exclude it from screen capture now (Req 10.2).
-      win?.setContentProtection(true);
-      return r;
+      return capture.start(p);
     },
     "capture:end": async () => {
       const r = await capture.end();
-      win?.setContentProtection(false);
       setCompact(false);
       return r;
     },
@@ -300,7 +300,12 @@ function registerIpc() {
       if (dev && process.env.KIVRA_E2E_PROTECTION === "fail") return { protected: false };
       const w = win;
       if (!w) return { protected: false };
-      return protectionSelfCheck({
+      // The check compares the window's screen area, so the window must be on top: another
+      // window covering it would look the same with and without protection.
+      const wasOnTop = w.isAlwaysOnTop();
+      w.setAlwaysOnTop(true, "screen-saver");
+      w.moveTop();
+      const result = await protectionSelfCheck({
         setProtection: (on) => w.setContentProtection(on),
         wait: (ms) => new Promise((r) => setTimeout(r, ms)),
         captureRegion: async () => {
@@ -325,7 +330,8 @@ function registerIpc() {
           });
           return area.isEmpty() ? null : area.resize({ width: 160, height: 100 }).toBitmap();
         },
-      });
+      }).finally(() => w.setAlwaysOnTop(wasOnTop));
+      return result;
     },
     "window:setCompact": async ({ compact }) => {
       setCompact(compact);
@@ -464,6 +470,10 @@ function createWindow() {
       devTools: dev,
     },
   });
+  // Hidden from screen sharing at all times, like a meeting app's own controls (D32): the
+  // briefing has CV details too, not only the live view. Windows 10 2004+ leaves the window out
+  // of every capture (WDA_EXCLUDEFROMCAPTURE); older versions capture it as black.
+  win.setContentProtection(true);
   win.once("ready-to-show", () => win?.show());
   const contents = win.webContents;
   contents.on("will-navigate", (e, url) => {

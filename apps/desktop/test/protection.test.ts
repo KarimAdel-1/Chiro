@@ -18,10 +18,10 @@ function deps(captures: (Uint8Array | null)[]) {
 }
 
 describe("protection self-check", () => {
-  it("passes when the window's area changes once protection is on", async () => {
+  it("passes when the window's area changes once protection is on, and leaves it on", async () => {
     const t = deps([solid(244), solid(20)]);
     expect(await protectionSelfCheck(t.d)).toEqual({ protected: true });
-    expect(t.calls).toEqual([false, true, false]);
+    expect(t.calls).toEqual([false, true, true]);
   });
 
   it("fails when the window is still captured, or when the screen can't be read", async () => {
@@ -30,7 +30,7 @@ describe("protection self-check", () => {
     });
     const t = deps([null, null]);
     expect(await protectionSelfCheck(t.d)).toEqual({ protected: false });
-    expect(t.calls.at(-1)).toBe(false);
+    expect(t.calls.at(-1)).toBe(true);
   });
 
   it("measures the mean channel difference", () => {

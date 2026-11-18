@@ -134,7 +134,8 @@ test("in person: audio check, consent, live transcript, End", async () => {
   await page.getByRole("radio", { name: /In person/ }).check();
   const start = page.getByRole("button", { name: "Start", exact: true });
   await expect(start).toBeDisabled();
-  expect(await protectedNow(app)).toBe(false);
+  // Hidden from screen sharing before consent too (D32).
+  expect(await protectedNow(app)).toBe(true);
 
   await page.getByRole("button", { name: "Start the check" }).click();
   await expect(page.getByText("Passed", { exact: true })).toBeVisible({ timeout: 20_000 });
@@ -148,6 +149,10 @@ test("in person: audio check, consent, live transcript, End", async () => {
 
   await page.getByRole("button", { name: "The candidate agreed" }).click();
   await expect(page.getByText("The candidate agreed.")).toBeVisible();
+  // Whether this computer can hide the window depends on the machine and what's on screen; the
+  // warning gate itself is covered by the forced-failure test above.
+  const ack = page.getByRole("checkbox", { name: /I understand/ });
+  if (await ack.isVisible().catch(() => false)) await ack.check();
   await expect(start).toBeEnabled();
   await start.click();
 
@@ -159,7 +164,7 @@ test("in person: audio check, consent, live transcript, End", async () => {
   await expect(page.getByText("Recording", { exact: true })).toBeVisible();
   await shot("live");
 
-  // Content protection: on in the live window (it was off before consent).
+  // Content protection: on in the live window, as everywhere in the app (D32).
   expect(await protectedNow(app)).toBe(true);
 
   // Pause and resume with the keyboard only (Req 12.1, 25.3).
@@ -186,7 +191,7 @@ test("in person: audio check, consent, live transcript, End", async () => {
   await expect(page.getByText(/Uploaded\. The copy on this computer was deleted\./)).toBeVisible({
     timeout: 30_000,
   });
-  expect(await protectedNow(app)).toBe(false);
+  expect(await protectedNow(app)).toBe(true);
   await shot("ended");
   expect(api.seen.posts.some((p) => p.endsWith("/end"))).toBe(true);
   expect(api.seen.posts.some((p) => p.endsWith("/consents"))).toBe(true);
