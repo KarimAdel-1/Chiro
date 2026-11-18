@@ -1,9 +1,10 @@
 import { can } from "@ii/shared";
-import { listPersonas, listRequirements } from "@ii/database";
+import { listMyPracticeSessions, listPersonas, listRequirements } from "@ii/database";
 import type { Metadata } from "next";
 import { PageIntro } from "@/components/app/kit";
 import { PermissionDenied } from "@/components/app/permission-denied";
 import { PracticeSetup, type PracticeRoleOption } from "@/components/practice/practice-setup";
+import { PracticeHistory } from "@/components/practice/practice-history";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { listPracticeRoles, practiceAvailable, toPersonaView } from "@/server/services/practice";
 
@@ -21,7 +22,7 @@ export default async function PracticeSetupPage({
   const { workspace: slug } = await params;
   const { user, workspace } = await requireWorkspace(slug);
   if (!can(workspace.role, "practice.run")) return <PermissionDenied what="practice interviews" />;
-  const roles: PracticeRoleOption[] = await withPageWorkspace(workspace, user, async (scope) => {
+  const { roles, mine } = await withPageWorkspace(workspace, user, async (scope) => {
     const list = await listPracticeRoles(scope, workspace.role);
     const out: PracticeRoleOption[] = [];
     for (const r of list) {
@@ -31,9 +32,15 @@ export default async function PracticeSetupPage({
         .map((q) => ({ id: q.id, text: q.text }));
       out.push({ id: r.id, title: r.title, personas, requirements });
     }
-    return out.sort(
+    const sorted: PracticeRoleOption[] = out.sort(
       (a, b) => b.personas.length - a.personas.length || a.title.localeCompare(b.title),
     );
+    // The caller's own practice sessions only (Req 33.2), to resume or reopen them.
+    const mine = (await listMyPracticeSessions(scope, user.id)).map((m) => ({
+      ...m,
+      startedAt: m.startedAt.toISOString(),
+    }));
+    return { roles: sorted, mine };
   });
   return (
     <div className="flex flex-col gap-4">
@@ -51,6 +58,7 @@ export default async function PracticeSetupPage({
         roles={roles}
         available={practiceAvailable()}
       />
+      <PracticeHistory slug={slug} sessions={mine} />
     </div>
   );
 }

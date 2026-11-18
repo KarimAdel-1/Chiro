@@ -6,6 +6,7 @@ import {
   getCaptureSettings,
   insertPersona,
   listInterviews,
+  listMyPracticeSessions,
   updateCaptureSettings,
   withWorkspace,
 } from "@ii/database";
@@ -184,5 +185,18 @@ describe("practice sessions (Req 30, 33, 34)", () => {
       listInterviews(s, { kind: "all" }, { limit: 500, includeCancelled: true }),
     );
     expect(rows).toEqual([]);
+  });
+
+  it("lists practice sessions for the person who ran them only (Req 33.2)", async () => {
+    const ctx = (userId: string) => ({ workspaceId: W.id, userId });
+    const recruiter = W.members.recruiter.userId;
+    const mine = await withWorkspace(app.db, ctx(recruiter), (s) =>
+      listMyPracticeSessions(s, recruiter),
+    );
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine[0]).toMatchObject({ personaName: "Sam Rivera" });
+    const owner = W.members.owner.userId;
+    const theirs = await withWorkspace(app.db, ctx(owner), (s) => listMyPracticeSessions(s, owner));
+    expect(theirs.map((x) => x.id)).not.toContain(mine[0]!.id);
   });
 });

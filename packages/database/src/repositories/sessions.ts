@@ -5,6 +5,7 @@ import { isUniqueViolation, pgErrorCode } from "../pg-errors";
 import {
   interviewConsents,
   interviews,
+  jobRoles,
   interviewSessions,
   noticeVersions,
   practicePersonas,
@@ -607,8 +608,8 @@ export async function listLatestSessions(
  */
 export async function listStaleSessions(
   scope: Scope,
-  opts: { idleMinutes: number; maxSyncDays: number },
-): Promise<{ abandoned: string[]; expired: string[] }> {
+  opts: { idleMinutes: number; maxSyncDays: number; practiceMaxMinutes?: number },
+): Promise<{ abandoned: string[]; expired: string[]; practiceOverdue: string[] }> {
   const abandoned = await scope.tx
     .select({ id: interviewSessions.id })
     .from(interviewSessions)
@@ -630,5 +631,77 @@ export async function listStaleSessions(
         lt(interviewSessions.updatedAt, sql`now() - make_interval(days => ${opts.maxSyncDays})`),
       ),
     );
-  return { abandoned: abandoned.map((r) => r.id), expired: expired.map((r) => r.id) };
+  // Practice sessions still running past their time limit: the browser left without ending.
+  const practiceOverdue = await scope.tx
+    .select({ id: interviewSessions.id })
+    .from(interviewSessions)
+    .where(
+      and(
+        wSess(scope),
+        eq(interviewSessions.kind, "practice"),
+        eq(interviewSessions.status, "in_progress"),
+        lt(
+          interviewSessions.actualStartedAt,
+          sql`now() - make_interval(mins => ${opts.practiceMaxMinutes ?? 20})`,
+        ),
+      ),
+    );
+  return {
+    abandoned: abandoned.map((r) => r.id),
+    expired: expired.map((r) => r.id),
+    practiceOverdue: practiceOverdue.map((r) => r.id),
+  };
+}
+
+/**
+ * The caller's own practice sessions, newest first (spec 06 Req 33.2: visible only to the user
+ * who ran them). For the practice page's "Your practice sessions"; never part of hiring lists.
+ */
+export async function listMyPracticeSessions(
+  scope: Scope,
+  userId: string,
+  limit = 20,
+): Promise<
+  {
+    id: string;
+    status: InterviewSession["status"];
+    startedAt: Date;
+    durationMs: number | null;
+    personaName: string | null;
+    roleTitle: string | null;
+  }[]
+> {
+  return scope.tx
+    .select({
+      id: interviewSessions.id,
+      status: interviewSessions.status,
+      startedAt: interviewSessions.actualStartedAt,
+      durationMs: interviewSessions.durationMs,
+      personaName: practicePersonas.name,
+      roleTitle: jobRoles.title,
+    })
+    .from(interviewSessions)
+    .leftJoin(
+      practicePersonas,
+      and(
+        eq(practicePersonas.workspaceId, interviewSessions.workspaceId),
+        eq(practicePersonas.id, interviewSessions.practicePersonaId),
+      ),
+    )
+    .leftJoin(
+      jobRoles,
+      and(
+        eq(jobRoles.workspaceId, interviewSessions.workspaceId),
+        eq(jobRoles.id, interviewSessions.practiceRoleId),
+      ),
+    )
+    .where(
+      and(
+        wSess(scope),
+        eq(interviewSessions.kind, "practice"),
+        eq(interviewSessions.startedBy, userId),
+      ),
+    )
+    .orderBy(desc(interviewSessions.actualStartedAt))
+    .limit(limit);
 }

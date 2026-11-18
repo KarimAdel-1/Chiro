@@ -13,6 +13,7 @@ import {
   withWorkspace,
   type Database,
 } from "@ii/database";
+import { PRACTICE_LIMIT_SECONDS } from "@ii/shared";
 import type { Storage } from "@ii/storage";
 import { MediaJobPayload, SessionJobPayload } from "@ii/validation";
 import type { Job } from "pg-boss";
@@ -169,14 +170,21 @@ export async function processSessionFinalize(deps: Deps, job: Pick<Job<unknown>,
 
 /**
  * `session.sweep` (every 5 minutes): sessions with no client contact for 10 minutes move to
- * `syncing` (abandoned); sessions still syncing after 7 days fail (UPLOAD_ABANDONED).
+ * `syncing` (abandoned); sessions still syncing after 7 days fail (UPLOAD_ABANDONED); practice
+ * sessions still running 5 minutes past their 15-minute limit end (`time_limit`), so a closed
+ * browser doesn't leave one "In progress".
  */
 export async function processSessionSweep(deps: Pick<Deps, "db" | "logger">) {
   let abandoned = 0;
   let expired = 0;
+  let practiceEnded = 0;
   for (const workspaceId of await listWorkspaceIds(deps.db)) {
     await withWorkspace(deps.db, { workspaceId, userId: null }, async (s) => {
-      const stale = await listStaleSessions(s, { idleMinutes: 10, maxSyncDays: 7 });
+      const stale = await listStaleSessions(s, {
+        idleMinutes: 10,
+        maxSyncDays: 7,
+        practiceMaxMinutes: PRACTICE_LIMIT_SECONDS / 60 + 5,
+      });
       for (const id of stale.abandoned) {
         await transitionSession(s, id, "syncing", { reason: "abandoned" });
         abandoned++;
@@ -185,8 +193,15 @@ export async function processSessionSweep(deps: Pick<Deps, "db" | "logger">) {
         await transitionSession(s, id, "failed", { code: "UPLOAD_ABANDONED" });
         expired++;
       }
+      for (const id of stale.practiceOverdue) {
+        await transitionSession(s, id, "completed", { reason: "time_limit" });
+        practiceEnded++;
+      }
     });
   }
-  deps.logger.info({ job: "session.sweep", abandoned, expired }, "session sweep done");
-  return { abandoned, expired };
+  deps.logger.info(
+    { job: "session.sweep", abandoned, expired, practiceEnded },
+    "session sweep done",
+  );
+  return { abandoned, expired, practiceEnded };
 }

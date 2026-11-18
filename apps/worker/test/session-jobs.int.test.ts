@@ -24,6 +24,7 @@ import { eq, sql } from "drizzle-orm";
 import fc from "fast-check";
 import pino from "pino";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { insertPersona, startPracticeSession } from "@ii/database";
 import {
   processMediaFinalize,
   processSessionFinalize,
@@ -280,4 +281,40 @@ describe.skipIf(!storageConfig)("session jobs", () => {
       { numRuns: 8 },
     );
   }, 120_000);
+
+  it("ends a practice session left running past its time limit", async () => {
+    const own = { workspaceId: W.workspaceId, userId: W.ownerId };
+    const p = await withWorkspace(db, own, async (s) => {
+      const persona = await insertPersona(s, {
+        roleId: W.roleId,
+        name: "Sam Rivera",
+        seniority: "Senior",
+        background: "Fictional.",
+        strengths: [],
+        gaps: [],
+        profile: {},
+        scriptedAnswers: ["Fine."],
+        origin: "seed",
+      });
+      return startPracticeSession(s, {
+        userId: W.ownerId,
+        roleId: W.roleId,
+        rubricVersionId: W.versionId,
+        personaId: persona.id,
+        weakSpots: [],
+        retentionDays: 7,
+      });
+    });
+    await withWorkspace(db, own, (sc) =>
+      sc.tx
+        .update(schema.interviewSessions)
+        .set({ actualStartedAt: sql`now() - interval '40 minutes'` })
+        .where(eq(schema.interviewSessions.id, p.id)),
+    );
+    expect((await processSessionSweep({ db, logger })).practiceEnded).toBeGreaterThanOrEqual(1);
+    expect(await withWorkspace(db, own, (sc) => getSession(sc, p.id))).toMatchObject({
+      status: "completed",
+      endedReason: "time_limit",
+    });
+  });
 });
