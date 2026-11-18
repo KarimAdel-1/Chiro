@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { OpenAiProvider, mapError } from "./openai";
+import { effortFor, OpenAiProvider, mapError } from "./openai";
 import { ProviderError, type ProviderRequest } from "./types";
 
 /**
@@ -156,6 +156,17 @@ describe("OpenAiProvider.complete", () => {
     await p.complete(req(), signal());
     expect(captured[0]!.body.reasoning).toEqual({ effort: "minimal" });
     expect(captured[1]!.body).not.toHaveProperty("reasoning");
+  });
+
+  it("sends the lowest accepted effort to models that refuse none (D34)", async () => {
+    const { p, captured } = provider(() => json(200, responseBody([textItem("{}")])));
+    await p.complete(req({ model: "gpt-5-nano", reasoningEffort: "none" }), signal());
+    await p.complete(req({ model: "gpt-6-luna", reasoningEffort: "none" }), signal());
+    expect(captured[0]!.body.reasoning).toEqual({ effort: "minimal" });
+    expect(captured[1]!.body.reasoning).toEqual({ effort: "none" });
+    expect(effortFor("gpt-5-mini-2025-08-07", "none")).toBe("minimal");
+    expect(effortFor("gpt-5.1", "none")).toBe("none");
+    expect(effortFor("gpt-5-nano", "low")).toBe("low");
   });
 
   it("reports truncation as finish=length", async () => {

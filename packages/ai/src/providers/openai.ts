@@ -12,9 +12,21 @@ import type {
   ProviderRequest,
   ProviderResponse,
   ProviderStreamEvent,
+  ReasoningEffort,
   Usage,
 } from "./types";
 import { ProviderError } from "./types";
+
+/**
+ * Models that refuse reasoning effort `none` (400 "Supported values are: 'minimal', 'low',
+ * 'medium', and 'high'", gpt-5-nano, checked 18 Nov 2026). They get their lowest effort instead
+ * of failing every live call (spec 06 D34). A per-model parameter map, as LiteLLM keeps one.
+ */
+const NO_NONE_EFFORT = /^gpt-5(-mini|-nano)?(-\d{4}-\d{2}-\d{2})?$/;
+
+export function effortFor(model: string, effort: ReasoningEffort): ReasoningEffort {
+  return effort === "none" && NO_NONE_EFFORT.test(model) ? "minimal" : effort;
+}
 
 /**
  * OpenAI adapter (Responses API, openai 7.56.0; calls as in .kiro/steering/ai-sdk.md). The only
@@ -49,7 +61,9 @@ export class OpenAiProvider implements LlmProvider {
       max_output_tokens: req.maxOutputTokens,
       // Never stored on the provider side (spec.md §10: provider no-retention terms).
       store: false,
-      ...(req.reasoningEffort ? { reasoning: { effort: req.reasoningEffort } } : {}),
+      ...(req.reasoningEffort
+        ? { reasoning: { effort: effortFor(req.model, req.reasoningEffort) } }
+        : {}),
       ...(req.serviceTier ? { service_tier: req.serviceTier } : {}),
       ...(req.output
         ? { text: { format: zodTextFormat(req.output.schema, req.output.name) } }

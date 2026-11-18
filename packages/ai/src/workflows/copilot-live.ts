@@ -63,6 +63,11 @@ const data = (id: string, text: string) => ({ id, text });
 export class CopilotEngine {
   constructor(private readonly deps: CopilotEngineDeps) {}
 
+  /**
+   * Every call here is on the live path: reasoning `none`, the live service tier, and the `fast`
+   * tier (D34: coverage, summaries and term explanations were on `small`, whose model refuses
+   * `none`, so each one failed with 400 in the 18 Nov latency run).
+   */
   private callCtx(
     ctx: LiveCallContext,
     agent: { id: string; version: number },
@@ -200,7 +205,7 @@ export class CopilotEngine {
       const out = await this.deps.gateway.structured(
         this.callCtx(ctx, COPILOT_COVERAGE, rendered, 2_000),
         {
-          tier: "small",
+          tier: "fast",
           instructions: rendered.instructions,
           messages: [{ role: "user", content: rendered.input }],
           schema: LiveCoverageOutput,
@@ -265,7 +270,7 @@ export class CopilotEngine {
       const out = await this.deps.gateway.structured(
         this.callCtx(ctx, COPILOT_SUMMARISE, rendered, 3_000),
         {
-          tier: "small",
+          tier: "fast",
           instructions: rendered.instructions,
           messages: [{ role: "user", content: rendered.input }],
           schema: SummaryOutput,
@@ -289,7 +294,7 @@ export class CopilotEngine {
       term: data("term", input.term),
     });
     return this.deps.gateway.structured(this.callCtx(ctx, COPILOT_TERM, rendered, 3_000), {
-      tier: "small",
+      tier: "fast",
       instructions: rendered.instructions,
       messages: [{ role: "user", content: rendered.input }],
       schema: TermOutput,
