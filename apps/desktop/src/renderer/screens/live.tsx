@@ -233,7 +233,14 @@ export function Live({
         <Notice>
           {cap.failure === "system_unavailable"
             ? "Kivra lost the call's audio. Check that the call plays through this computer's default output."
-            : "Kivra lost the microphone. Check the device; the rest of the session is kept."}
+            : "Kivra lost the microphone. Check the device; the rest of the session is kept."}{" "}
+          <button
+            type="button"
+            onClick={() => void call("capture:restart").catch(() => undefined)}
+            className="ml-1 font-medium underline underline-offset-2"
+          >
+            Restart capture
+          </button>
         </Notice>
       ) : null}
       {cap?.warning === "long_silence" && !silenceDismissed ? (

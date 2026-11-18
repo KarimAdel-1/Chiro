@@ -35,6 +35,8 @@ export const IPC_INVOKE = {
   /** In person: who is speaking now, until speaker labels exist (D29). */
   "capture:speaker": z.strictObject({ speaker: z.enum(["interviewer", "candidate"]) }),
   "capture:pause": z.strictObject({}),
+  /** After a device failure: reopen the devices (Req 12.7). */
+  "capture:restart": z.strictObject({}),
   "capture:resume": z.strictObject({}),
   "capture:end": z.strictObject({}),
   "window:setCompact": z.strictObject({ compact: z.boolean() }),
@@ -169,6 +171,8 @@ export const CaptureCommand = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("stop") }),
   z.strictObject({ type: z.literal("pause"), paused: z.boolean() }),
+  /** Reopen the devices after a failure; the recorders keep running (task 24.3). */
+  z.strictObject({ type: z.literal("restart") }),
 ]);
 export type CaptureCommand = z.infer<typeof CaptureCommand>;
 

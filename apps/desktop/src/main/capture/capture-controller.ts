@@ -131,6 +131,9 @@ export class CaptureController {
   private silencePrompted = false;
   /** Warnings that stay until their cause ends (level updates come every 100 ms). */
   private sticky = new Set<"access_lost" | "max_duration" | "long_silence">();
+  /** The last capture failure, shown until the interviewer restarts capture (Req 12.7). */
+  private failure: "mic_denied" | "mic_missing" | "system_unavailable" | "audio_failed" | null =
+    null;
   private live: Live | null = null;
   /**
    * In person, until speaker labels exist (D29): who the interviewer says is speaking. Pieces
@@ -195,6 +198,7 @@ export class CaptureController {
             elapsedMs: Math.max(0, this.now() - this.live.startedAt),
           }
         : {}),
+      ...(this.failure ? { failure: this.failure } : {}),
       ...extra,
     });
   }
@@ -208,6 +212,7 @@ export class CaptureController {
     this.phase = "checking";
     this.checks = Object.fromEntries(this.channels().map((c) => [c, new LevelCheck()]));
     this.headphones = new HeadphonesDetector();
+    this.failure = null;
     const need = DEFAULT_MAX_MINUTES * BYTES_PER_CHANNEL_MINUTE * this.channels().length * 2;
     this.lowDisk = (await this.deps.freeBytes().catch(() => Infinity)) < need;
     this.deps.window.send({
@@ -255,7 +260,8 @@ export class CaptureController {
       this.live.warningCodes.add(code);
       void this.postEvent("quality_warning", code);
     }
-    this.emitCapture({ failure: code });
+    this.failure = code;
+    this.emitCapture();
   }
 
   /** From the capture window: one recorder chunk (Opus/WebM). */
@@ -310,6 +316,17 @@ export class CaptureController {
     } catch {
       // Offline: kept and sent with the next event.
     }
+  }
+
+  /** After a capture failure (Req 12.7): reopen the devices; the recording continues. */
+  restart(): { restarted: boolean } {
+    const live = this.live;
+    if (!live) return { restarted: false };
+    this.failure = null;
+    this.deps.window.send({ type: "restart" });
+    void this.postEvent("capture_restarted");
+    this.emitCapture();
+    return { restarted: true };
   }
 
   /* ---------------------------------------------------------------- pause (Req 12.1) */
@@ -447,6 +464,7 @@ export class CaptureController {
     this.silencePrompted = false;
     this.inPersonSpeaker = null;
     this.sticky.clear();
+    this.failure = null;
     for (const channel of this.channels()) {
       live.stt[channel] = this.deps.stt({
         mint: async () => {

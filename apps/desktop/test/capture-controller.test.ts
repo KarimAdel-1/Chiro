@@ -418,4 +418,19 @@ describe("recording, pause, lost access and End (task 24)", () => {
     expect(r.summary).toMatchObject({ questionsAsked: 0, covered: 0, recording: true });
     expect(r.summary!.durationMs).toBe(5 * 60_000 + 1_000);
   });
+
+  it("keeps a capture failure visible until the interviewer restarts capture (Req 12.7)", async () => {
+    const t = setup();
+    await start(t);
+    t.ctl.onFailed("mic_missing");
+    t.ctl.onLevel("mic", -80, 100);
+    expect(t.events.at(-1)!.data).toMatchObject({ failure: "mic_missing" });
+    expect(t.ctl.restart()).toEqual({ restarted: true });
+    expect(t.windowCmds.at(-1)).toEqual({ type: "restart" });
+    t.ctl.onLevel("mic", -30, 100);
+    expect(t.events.at(-1)!.data).not.toHaveProperty("failure");
+    await expect
+      .poll(() => t.posts.some((p) => JSON.stringify(p.body).includes("capture_restarted")))
+      .toBe(true);
+  });
 });
