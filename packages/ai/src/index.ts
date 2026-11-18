@@ -49,3 +49,24 @@ export * from "./workflows/copilot-agents";
 export * from "./workflows/copilot-live";
 export { createFakeLiveProvider } from "./providers/fake-live";
 export * from "./workflows/practice-persona";
+export * from "./workflows/assessment-agents";
+export {
+  chooseKeyPoints,
+  clarifyClashText,
+  clarifyCvText,
+  comparisonHash,
+  locateInFact,
+  locateInSegments,
+  pairQuestions,
+  profileFactList,
+  ratingTargets,
+  renderTranscript,
+  roleOf,
+  transcriptLimitations,
+  type CoreFact,
+  type CoreSegment,
+  type QaPair,
+  type RatingTarget,
+} from "./workflows/assessment-core";
+export { assessmentWorkflow } from "./workflows/assessment";
+export { comparisonWorkflow, type ComparisonSummaryView } from "./workflows/assessment-compare";

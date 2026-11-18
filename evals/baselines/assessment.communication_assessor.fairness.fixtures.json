@@ -1,0 +1,22 @@
+{
+  "suite": "assessment.communication_assessor.fairness",
+  "agent": {
+    "id": "assessment.communication_assessor",
+    "version": 1
+  },
+  "prompt": {
+    "id": "assessment.communication",
+    "version": 1,
+    "templateHash": "49b64a07271beae212611594ac9fbd73d7044faeae942e7ace917032ec590e12"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 3,
+  "metrics": {
+    "schema": 1,
+    "same_level": 1,
+    "content_only": 1,
+    "evidence_found": 1
+  },
+  "recordedAt": "2026-11-18T15:59:58.851Z"
+}

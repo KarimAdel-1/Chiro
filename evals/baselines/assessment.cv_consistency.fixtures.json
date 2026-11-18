@@ -1,0 +1,22 @@
+{
+  "suite": "assessment.cv_consistency",
+  "agent": {
+    "id": "assessment.cv_consistency",
+    "version": 1
+  },
+  "prompt": {
+    "id": "assessment.cv_consistency",
+    "version": 1,
+    "templateHash": "13a307144248f32b6021da206c3fee8714ec543f52205413b19946d2435236b0"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 3,
+  "metrics": {
+    "schema": 1,
+    "result_agreement": 1,
+    "quote_found": 1,
+    "neutral": 1
+  },
+  "recordedAt": "2026-11-18T15:59:58.839Z"
+}

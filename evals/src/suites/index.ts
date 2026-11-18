@@ -1,4 +1,10 @@
 import type { AnyEvalSuite } from "../types";
+import {
+  assessmentAnswersSuite,
+  assessmentCriticSuite,
+  assessmentCvSuite,
+  assessmentFairnessSuite,
+} from "./assessment";
 import { copilotClaimsSuite, copilotSuggestSuite, practiceCandidateSuite } from "./copilot";
 import { cvSuite } from "./cv";
 import { interviewCoverageSuite } from "./interview-coverage";
@@ -19,4 +25,9 @@ export const SUITES: AnyEvalSuite[] = [
   copilotSuggestSuite,
   copilotClaimsSuite,
   practiceCandidateSuite,
+  // Spec 03 (task 7): the post-interview agents, including communication fairness pairs.
+  assessmentAnswersSuite,
+  assessmentCvSuite,
+  assessmentFairnessSuite,
+  assessmentCriticSuite,
 ];

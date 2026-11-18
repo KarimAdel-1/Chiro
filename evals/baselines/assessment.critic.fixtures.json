@@ -1,0 +1,21 @@
+{
+  "suite": "assessment.critic",
+  "agent": {
+    "id": "assessment.critic",
+    "version": 1
+  },
+  "prompt": {
+    "id": "assessment.critic",
+    "version": 1,
+    "templateHash": "f8205b2174e21c20ca9b8fd2b676b01cfac49a3f3217ef54372cdce9bbeffaef"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 4,
+  "metrics": {
+    "schema": 1,
+    "pass_agreement": 1,
+    "flagged_found": 1
+  },
+  "recordedAt": "2026-11-18T15:59:58.862Z"
+}
