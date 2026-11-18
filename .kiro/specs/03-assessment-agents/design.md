@@ -45,7 +45,7 @@ hiring_policies          id, workspace_id, role_id NULL (NULL = workspace policy
                          rules jsonb [{id, text ≤ 300}] ≤ 20,
                          recruiters_can_edit bool (workspace row only),
                          created_by, created_at
-                         UNIQUE (workspace_id, role_id, version) NULLS NOT DISTINCT; rows immutable (trigger)
+                         UNIQUE (workspace_id, role_id, version) NULLS NOT DISTINCT; rows immutable (trigger, SQLSTATE KV008)
 question_bank_answers    id, workspace_id, kb_document_id, chunk_ref text, key_points jsonb [text ≤ 160] 1..6,
                          version, created_by, created_at       (latest version per chunk_ref is current)
 assessments              id, workspace_id, session_id, interview_id NULL, application_id NULL,
@@ -76,12 +76,12 @@ candidate_scores         id, workspace_id, assessment_id, application_id NULL, k
 assessment_reports       id, workspace_id, assessment_id, version int, status ('draft'|'needs_review'|'approved'),
                          ai_sections jsonb, sections jsonb, critic jsonb {pass, issues[]}, blocked int,
                          edited_by NULL, edited_at NULL, approved_by NULL, approved_at NULL, created_at
-                         UNIQUE (assessment_id, version); approved rows immutable (trigger, SQLSTATE KV004)
+                         UNIQUE (assessment_id, version); approved rows immutable (trigger, SQLSTATE KV009)
 comparison_summaries     id, workspace_id, role_id, application_ids uuid[], input_hash, output jsonb,
                          workflow_run_id, created_at       UNIQUE (workspace_id, input_hash)
 ```
 
-Enums: `assessment_status` (`queued`, `running`, `needs_review`, `approved`, `failed`, `superseded`); `answer_verdict` (five values, Req 2.1); `cv_check_result` (`supported`, `contradicted`, `not_discussed`); `rating_level` (`below`, `partially_meets`, `meets`, `exceeds`, `not_assessed`); `policy_result` (`met`, `not_met`, `unknown`).
+Enums: `assessment_status` (`needs_review`, `approved`, `superseded`: the row is written when the run stores its results; the view adds `queued`, `running` and `failed` from the workflow run, as spec 05 does for plans); `answer_verdict` (five values, Req 2.1); `cv_check_result` (`supported`, `contradicted`, `not_discussed`); `rating_level` (`below`, `partially_meets`, `meets`, `exceeds`, `not_assessed`); `policy_result` (`met`, `not_met`, `unknown`).
 
 Notice and consent (Req 9) stay in spec 06's `notice_versions`, `workspace_capture_settings` and `interview_consents`; the report reads them.
 

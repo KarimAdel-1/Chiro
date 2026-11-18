@@ -676,3 +676,9 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **What came out:** the candidate score as a pure function (confirmed levels to points, weighted, "Insufficient evidence" under the coverage threshold, knock-outs only as flags), the review and policy permissions, six new error messages, and the request and storage schemas for policy, evidence and the report.
 - **What went wrong and how it was fixed:** a threshold check written as a floating-point division would put "exactly 60 %" on the wrong side for some weight totals; the check compares integers instead, and the tests pin the boundary. Recruiters editing the policy depends on a switch in the policy itself, which a static permission map can't express, so it is a helper next to the map.
 - **Verification:** shared 44 pass (15 for the score, five of them fast-check properties), validation 68 pass, typecheck and lint clean.
+
+### 2026-11-18 · Spec 03 task 2: assessment tables, migration and repositories
+
+- **What came out:** the database side of the review: versioned hiring policies, question-bank answers, assessments with their answer verdicts, CV checks, ratings, policy checks, draft and confirmed scores, report versions and comparison summaries. People's decisions are stored next to the AI's drafts, never over them, and the app's database role can only change the decision columns.
+- **What changed on the way:** the design first gave the assessment row a status that included "queued", "running" and "failed". Writing the row only when the analysis stores its results is simpler and matches how spec 05 shows plan progress, so those three states come from the workflow run instead. SQLSTATE KV004 was already taken by spec 06, so the new triggers use KV008 and KV009; the design now says so.
+- **Verification:** `pnpm db:migrate`; database integration 140 pass (17 new); the migration hook's web isolation suite 254 pass; typecheck and lint clean.

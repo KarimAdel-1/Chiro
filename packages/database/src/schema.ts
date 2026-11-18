@@ -22,6 +22,10 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
+  POLICY_RESULTS,
+  RATING_LEVELS,
+  type KnockOutFlag,
+  type ScoreLine,
   JOB_ROLE_STATUSES,
   PLAN_MIX_TECHNICAL_DEFAULT,
   PLAN_QUESTION_COUNT_DEFAULT,
@@ -56,6 +60,16 @@ import {
   type LiveKeyPoint,
   type LiveSourceRef,
   type WeakSpot,
+  ANSWER_VERDICTS,
+  CV_CHECK_RESULTS,
+  REPORT_STATUSES,
+  type CriticIssue,
+  type Evidence,
+  type PolicyKnockOut,
+  type PolicyLanguage,
+  type PolicyRule,
+  type RatingEvidence,
+  type ReportSections,
 } from "@ii/validation";
 
 /**
@@ -1650,3 +1664,402 @@ export type MediaAsset = typeof mediaAssets.$inferSelect;
 export type MediaChunk = typeof mediaChunks.$inferSelect;
 export type PracticePersona = typeof practicePersonas.$inferSelect;
 export type TermExplanation = typeof termExplanations.$inferSelect;
+
+/* ================================================================================================
+ * Spec 03: hiring policy and the post-interview assessment (design.md "Data model", migration
+ * 0015). Every row is a draft or a person's decision about it, stored side by side (FR-1602).
+ * ============================================================================================== */
+
+export const assessmentStatus = pgEnum("assessment_status", [
+  "needs_review",
+  "approved",
+  "superseded",
+]);
+export const answerVerdict = pgEnum("answer_verdict", ANSWER_VERDICTS);
+export const cvCheckResult = pgEnum("cv_check_result", CV_CHECK_RESULTS);
+export const ratingLevel = pgEnum("rating_level", RATING_LEVELS);
+export const policyResult = pgEnum("policy_result", POLICY_RESULTS);
+export const reportStatus = pgEnum("report_status", REPORT_STATUSES);
+
+/**
+ * One immutable row per saved version (D5). `role_id` NULL is the workspace policy, which holds
+ * the threshold and the recruiter switch; role rows hold weights and must-haves.
+ */
+export const hiringPolicies = pgTable(
+  "hiring_policies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    roleId: uuid("role_id"),
+    version: integer("version").notNull(),
+    coverageThreshold: numeric("coverage_threshold", { precision: 3, scale: 2, mode: "number" }),
+    weights: jsonb("weights").$type<Record<string, number>>().notNull().default({}),
+    mustHaves: jsonb("must_haves").$type<string[] | null>(),
+    knockOuts: jsonb("knock_outs").$type<PolicyKnockOut[]>().notNull().default([]),
+    languages: jsonb("languages").$type<PolicyLanguage[]>().notNull().default([]),
+    rules: jsonb("rules").$type<PolicyRule[]>().notNull().default([]),
+    recruitersCanEdit: boolean("recruiters_can_edit").notNull().default(false),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("hiring_policies_workspace_id_id").on(t.workspaceId, t.id),
+    unique("hiring_policies_version").on(t.workspaceId, t.roleId, t.version).nullsNotDistinct(),
+    foreignKey({
+      name: "hiring_policies_role_fk",
+      columns: [t.workspaceId, t.roleId],
+      foreignColumns: [jobRoles.workspaceId, jobRoles.id],
+    }).onDelete("cascade"),
+    check("hiring_policies_version_positive", sql`${t.version} >= 1`),
+    check(
+      "hiring_policies_threshold",
+      sql`(${t.roleId} IS NULL) = (${t.coverageThreshold} IS NOT NULL)
+        AND (${t.coverageThreshold} IS NULL OR ${t.coverageThreshold} BETWEEN 0.1 AND 1)`,
+    ),
+  ],
+);
+
+/** Expected key points for a question-bank chunk (FR-1503); the latest version is current. */
+export const questionBankAnswers = pgTable(
+  "question_bank_answers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    kbDocumentId: uuid("kb_document_id").notNull(),
+    chunkRef: text("chunk_ref").notNull(),
+    keyPoints: jsonb("key_points").$type<string[]>().notNull(),
+    version: integer("version").notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("question_bank_answers_workspace_id_id").on(t.workspaceId, t.id),
+    unique("question_bank_answers_version").on(
+      t.workspaceId,
+      t.kbDocumentId,
+      t.chunkRef,
+      t.version,
+    ),
+    foreignKey({
+      name: "question_bank_answers_document_fk",
+      columns: [t.workspaceId, t.kbDocumentId],
+      foreignColumns: [kbDocuments.workspaceId, kbDocuments.id],
+    }).onDelete("cascade"),
+    check("question_bank_answers_points", sql`jsonb_array_length(${t.keyPoints}) BETWEEN 1 AND 6`),
+  ],
+);
+
+/**
+ * One assessment per analysis of a finished session (D1). Written when the run stores its
+ * results; `queued`, `running` and `failed` come from the workflow run. A practice assessment has
+ * no interview and no application (D13).
+ */
+export const assessments = pgTable(
+  "assessments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    sessionId: uuid("session_id").notNull(),
+    interviewId: uuid("interview_id"),
+    applicationId: uuid("application_id"),
+    practice: boolean("practice").notNull(),
+    rubricVersionId: uuid("rubric_version_id").notNull(),
+    /** FKs `on delete set null (…)` in migration 0015. */
+    workspacePolicyId: uuid("workspace_policy_id"),
+    rolePolicyId: uuid("role_policy_id"),
+    policyVersion: text("policy_version").notNull(),
+    workflowRunId: uuid("workflow_run_id"),
+    status: assessmentStatus("status").notNull().default("needs_review"),
+    supersededAt: timestamp("superseded_at", { withTimezone: true }),
+    /** Ratings the reviewer opened (FR-611): "Accept all" needs every one. */
+    openedRatingIds: jsonb("opened_rating_ids").$type<string[]>().notNull().default([]),
+    /** Dropped and blocked counts by reason (codes and numbers only). */
+    counts: jsonb("counts").$type<Record<string, number>>().notNull().default({}),
+    /** Transcript limitations shown on the report (pending speakers, reconnects, pauses). */
+    limitations: jsonb("limitations").$type<string[]>().notNull().default([]),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [
+    unique("assessments_workspace_id_id").on(t.workspaceId, t.id),
+    sessionFk("assessments_session_fk", t),
+    foreignKey({
+      name: "assessments_interview_fk",
+      columns: [t.workspaceId, t.interviewId],
+      foreignColumns: [interviews.workspaceId, interviews.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "assessments_application_fk",
+      columns: [t.workspaceId, t.applicationId],
+      foreignColumns: [applications.workspaceId, applications.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "assessments_rubric_version_fk",
+      columns: [t.workspaceId, t.rubricVersionId],
+      foreignColumns: [rubricVersions.workspaceId, rubricVersions.id],
+    }),
+    check(
+      "assessments_practice",
+      sql`${t.practice} = (${t.interviewId} IS NULL AND ${t.applicationId} IS NULL)
+        AND (${t.interviewId} IS NULL) = (${t.applicationId} IS NULL)`,
+    ),
+    // One current (not superseded) assessment per session.
+    uniqueIndex("assessments_current_per_session")
+      .on(t.sessionId)
+      .where(sql`${t.status} <> 'superseded'`),
+    index("assessments_application_idx").on(t.workspaceId, t.applicationId, t.createdAt),
+  ],
+);
+
+const assessmentFk = (name: string, t: { workspaceId: AnyPgColumn; assessmentId: AnyPgColumn }) =>
+  foreignKey({
+    name,
+    columns: [t.workspaceId, t.assessmentId],
+    foreignColumns: [assessments.workspaceId, assessments.id],
+  }).onDelete("cascade");
+
+const reviewedBy = () => uuid("reviewed_by").references(() => users.id, { onDelete: "set null" });
+
+/** Answer evaluator verdicts (Req 2), one per question–answer pair (D2). */
+export const answerEvaluations = pgTable(
+  "answer_evaluations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    assessmentId: uuid("assessment_id").notNull(),
+    position: smallint("position").notNull(),
+    questionText: text("question_text").notNull(),
+    questionSegmentIds: uuid("question_segment_ids").array().notNull(),
+    answerSegmentIds: uuid("answer_segment_ids").array().notNull(),
+    answerQuote: text("answer_quote").notNull().default(""),
+    atMs: integer("at_ms").notNull(),
+    /** FKs `on delete set null (…)` in migration 0015. */
+    planItemId: uuid("plan_item_id"),
+    suggestionId: uuid("suggestion_id"),
+    keyPointSource: text("key_point_source").notNull(),
+    keyPoints: jsonb("key_points").$type<string[]>().notNull().default([]),
+    verdict: answerVerdict("verdict").notNull(),
+    right: text("right").notNull().default(""),
+    missing: text("missing").notNull().default(""),
+    confidence: text("confidence").notNull(),
+    failed: boolean("failed").notNull().default(false),
+    humanVerdict: answerVerdict("human_verdict"),
+    humanNote: text("human_note"),
+    reviewedBy: reviewedBy(),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("answer_evaluations_workspace_id_id").on(t.workspaceId, t.id),
+    unique("answer_evaluations_position").on(t.assessmentId, t.position),
+    assessmentFk("answer_evaluations_assessment_fk", t),
+    check(
+      "answer_evaluations_source",
+      sql`${t.keyPointSource} IN ('bank', 'plan', 'suggestion', 'rubric')`,
+    ),
+    check("answer_evaluations_confidence", sql`${t.confidence} IN ('low', 'medium', 'high')`),
+  ],
+);
+
+/** CV claims against the transcript (Req 3), neutrally worded. */
+export const cvConsistencyChecks = pgTable(
+  "cv_consistency_checks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    assessmentId: uuid("assessment_id").notNull(),
+    position: smallint("position").notNull(),
+    factId: text("fact_id").notNull(),
+    cvQuote: text("cv_quote").notNull(),
+    result: cvCheckResult("result").notNull(),
+    transcriptQuote: text("transcript_quote"),
+    transcriptSegmentIds: uuid("transcript_segment_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    atMs: integer("at_ms"),
+    note: text("note").notNull().default(""),
+    failed: boolean("failed").notNull().default(false),
+  },
+  (t) => [
+    unique("cv_consistency_checks_workspace_id_id").on(t.workspaceId, t.id),
+    assessmentFk("cv_consistency_checks_assessment_fk", t),
+    index("cv_consistency_checks_assessment_idx").on(t.assessmentId, t.position),
+  ],
+);
+
+/** Proposed and confirmed levels (Req 4, FR-604/605), per competency or required language. */
+export const competencyRatings = pgTable(
+  "competency_ratings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    assessmentId: uuid("assessment_id").notNull(),
+    position: smallint("position").notNull(),
+    target: text("target").notNull(),
+    competencyId: uuid("competency_id"),
+    languageId: uuid("language_id"),
+    label: text("label").notNull(),
+    weight: integer("weight").notNull(),
+    proposedLevel: ratingLevel("proposed_level").notNull(),
+    anchorLevel: text("anchor_level"),
+    rationale: text("rationale").notNull().default(""),
+    evidence: jsonb("evidence").$type<RatingEvidence[]>().notNull().default([]),
+    limitations: jsonb("limitations").$type<string[]>().notNull().default([]),
+    failed: boolean("failed").notNull().default(false),
+    confirmedLevel: ratingLevel("confirmed_level"),
+    changeReason: text("change_reason"),
+    confirmedBy: uuid("confirmed_by").references(() => users.id, { onDelete: "set null" }),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("competency_ratings_workspace_id_id").on(t.workspaceId, t.id),
+    unique("competency_ratings_position").on(t.assessmentId, t.position),
+    assessmentFk("competency_ratings_assessment_fk", t),
+    foreignKey({
+      name: "competency_ratings_competency_fk",
+      columns: [t.workspaceId, t.competencyId],
+      foreignColumns: [rubricCompetencies.workspaceId, rubricCompetencies.id],
+    }),
+    check(
+      "competency_ratings_target",
+      sql`(${t.target} = 'competency' AND ${t.competencyId} IS NOT NULL AND ${t.languageId} IS NULL)
+        OR (${t.target} = 'language' AND ${t.languageId} IS NOT NULL AND ${t.competencyId} IS NULL)`,
+    ),
+    check("competency_ratings_weight", sql`${t.weight} BETWEEN 1 AND 10`),
+  ],
+);
+
+/** Must-haves and knock-outs (Req 5, D11): drafts and a person's confirmation. */
+export const policyChecks = pgTable(
+  "policy_checks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    assessmentId: uuid("assessment_id").notNull(),
+    position: smallint("position").notNull(),
+    criterion: text("criterion").notNull(),
+    criterionId: text("criterion_id").notNull(),
+    label: text("label").notNull(),
+    result: policyResult("result").notNull(),
+    evidence: jsonb("evidence").$type<Evidence[]>().notNull().default([]),
+    failed: boolean("failed").notNull().default(false),
+    humanResult: policyResult("human_result"),
+    reviewedBy: reviewedBy(),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("policy_checks_workspace_id_id").on(t.workspaceId, t.id),
+    unique("policy_checks_position").on(t.assessmentId, t.position),
+    assessmentFk("policy_checks_assessment_fk", t),
+    check("policy_checks_criterion", sql`${t.criterion} IN ('must_have', 'knock_out')`),
+  ],
+);
+
+export type ScoreBreakdownLine = ScoreLine & { label: string };
+
+/** Draft (proposed levels, reviewers only) and confirmed (confirmed levels) scores, Req 6. */
+export const candidateScores = pgTable(
+  "candidate_scores",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    assessmentId: uuid("assessment_id").notNull(),
+    applicationId: uuid("application_id"),
+    kind: text("kind").notNull(),
+    score: smallint("score"),
+    coverage: numeric("coverage", { precision: 4, scale: 3, mode: "number" }).notNull(),
+    coverageThreshold: numeric("coverage_threshold", {
+      precision: 3,
+      scale: 2,
+      mode: "number",
+    }).notNull(),
+    breakdown: jsonb("breakdown").$type<ScoreBreakdownLine[]>().notNull(),
+    knockOutFlags: jsonb("knock_out_flags").$type<KnockOutFlag[]>().notNull().default([]),
+    formulaVersion: text("formula_version").notNull(),
+    policyVersion: text("policy_version").notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("candidate_scores_workspace_id_id").on(t.workspaceId, t.id),
+    unique("candidate_scores_kind").on(t.assessmentId, t.kind),
+    assessmentFk("candidate_scores_assessment_fk", t),
+    foreignKey({
+      name: "candidate_scores_application_fk",
+      columns: [t.workspaceId, t.applicationId],
+      foreignColumns: [applications.workspaceId, applications.id],
+    }).onDelete("cascade"),
+    check("candidate_scores_kind_values", sql`${t.kind} IN ('draft', 'confirmed')`),
+    check("candidate_scores_range", sql`${t.score} IS NULL OR ${t.score} BETWEEN 0 AND 100`),
+    index("candidate_scores_application_idx").on(t.workspaceId, t.applicationId, t.kind),
+  ],
+);
+
+/** The report (Req 7, D12). Approved versions can't change (KV009); edits start version n+1. */
+export const assessmentReports = pgTable(
+  "assessment_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    assessmentId: uuid("assessment_id").notNull(),
+    version: integer("version").notNull(),
+    status: reportStatus("status").notNull(),
+    aiSections: jsonb("ai_sections").$type<ReportSections>().notNull(),
+    sections: jsonb("sections").$type<ReportSections>().notNull(),
+    critic: jsonb("critic").$type<{ pass: boolean; issues: CriticIssue[] }>().notNull(),
+    blocked: integer("blocked").notNull().default(0),
+    /** Optimistic concurrency for edits and approval. */
+    revision: integer("revision").notNull().default(1),
+    editedBy: uuid("edited_by").references(() => users.id, { onDelete: "set null" }),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+    approvedBy: uuid("approved_by").references(() => users.id, { onDelete: "set null" }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("assessment_reports_workspace_id_id").on(t.workspaceId, t.id),
+    unique("assessment_reports_version").on(t.assessmentId, t.version),
+    assessmentFk("assessment_reports_assessment_fk", t),
+    check("assessment_reports_version_positive", sql`${t.version} >= 1`),
+    check(
+      "assessment_reports_approved",
+      sql`(${t.status} = 'approved') = (${t.approvedAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
+/** The comparison agent's summary for a set of candidates (D14), reused while inputs match. */
+export const comparisonSummaries = pgTable(
+  "comparison_summaries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    roleId: uuid("role_id").notNull(),
+    applicationIds: uuid("application_ids").array().notNull(),
+    inputHash: text("input_hash").notNull(),
+    output: jsonb("output").$type<unknown>().notNull(),
+    /** FK `on delete set null (workflow_run_id)` in migration 0015. */
+    workflowRunId: uuid("workflow_run_id"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("comparison_summaries_workspace_id_id").on(t.workspaceId, t.id),
+    unique("comparison_summaries_hash").on(t.workspaceId, t.inputHash),
+    foreignKey({
+      name: "comparison_summaries_role_fk",
+      columns: [t.workspaceId, t.roleId],
+      foreignColumns: [jobRoles.workspaceId, jobRoles.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+export type HiringPolicy = typeof hiringPolicies.$inferSelect;
+export type QuestionBankAnswer = typeof questionBankAnswers.$inferSelect;
+export type Assessment = typeof assessments.$inferSelect;
+export type AnswerEvaluation = typeof answerEvaluations.$inferSelect;
+export type CvConsistencyCheck = typeof cvConsistencyChecks.$inferSelect;
+export type CompetencyRating = typeof competencyRatings.$inferSelect;
+export type PolicyCheck = typeof policyChecks.$inferSelect;
+export type CandidateScore = typeof candidateScores.$inferSelect;
+export type AssessmentReport = typeof assessmentReports.$inferSelect;
+export type ComparisonSummary = typeof comparisonSummaries.$inferSelect;

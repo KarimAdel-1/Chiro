@@ -71,3 +71,5 @@ export * from "./repositories/live";
 export * from "./repositories/media";
 export * from "./repositories/retention";
 export * from "./repositories/desktop-auth";
+export * from "./repositories/policies";
+export * from "./repositories/assessments";
