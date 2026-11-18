@@ -665,3 +665,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 - **What came out:** the README now matches the build: the features and roadmap tables show the AI engine, roles and candidates, interview preparation, the practice interview and the desktop app as built (ratings, reports and comparison not yet); new sections on fake mode (`AI_FAKE=1`, no key, no paid call) and on running the desktop app; the fake-mode commands, the desktop tests, the `apps/desktop` and `packages/ai` folders, and the hooks folder. `.env.example` documents `AI_FAKE`.
 - **Verification:** each status checked against the specs' task lists; the property-test list checked against the files that import fast-check.
+
+### 2026-11-18 · Spec 03 revision 2 (assessment agents)
+
+- **What came out:** spec 03 rewritten against the code specs 04–06 built: fifteen recorded decisions (D1–D15, ADR-027), four new requirements (analysis start and failure, practice review, evidence and quotes, visibility), a detailed design (nine tables, the score module with its properties, nine agents with output schemas, the workflow graph, routes with permissions, screens, a test matrix) and a task list with a verify step per task.
+- **What changed from the first draft:** assessments belong to a session rather than an application, so practice sessions get the same review; questions are found in the transcript; notice and consent are already built by spec 06, so that task only checks them; the policy fills the planner hook spec 05 left open.

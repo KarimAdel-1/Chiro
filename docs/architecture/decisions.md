@@ -231,3 +231,11 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 - The score the hiring team sees is computed in code from **confirmed** ratings (agents.md §3). Kivra doesn't rank candidates or name a preferred one; users may sort.
 - To keep confirmation quick but real: each rating shows its quotes and the rubric anchor it matched; "Accept all" is available once every rating has been opened at least once, and opens are recorded (FR-611). "What a good answer includes" and term explanations help interviewers judge answers outside their own expertise (FR-407, FR-522, FR-523).
   **Why:** EU AI Act (AI in hiring is high-risk and requires human oversight), GDPR Article 22 (decisions based solely on automated processing) and bias-audit rules such as NYC Local Law 144; an LLM-produced number isn't reproducible; and human-confirmed, explainable scoring is the product's main trust message.
+
+## ADR-027 — Spec 03 revision: assessment per session, decisions made by the implementer · Accepted
+
+**Date:** 18 November 2026.
+**Context:** spec 03 was written before specs 04–06 existed. Its data model keyed everything to the application and left open how questions are found, who reviews, which score shows when there are several rounds, and how practice gets its review (ADR-025 promised one). The owner's standing instruction is to choose the best option, record it and continue.
+**Decision:** spec 03 revision 2 records D1–D15 in its requirements. The main ones: one assessment per finished session (so practice sessions get the same review with a draft score only); questions paired from the transcript in code, with key points from the question bank, the plan or the live suggestion; one workspace policy plus role policies, versioned; reviewers are the assigned interviewers, recruiters and owners, and hiring managers see only approved reports and confirmed scores; candidate lists show the confirmed score of the latest assessment (combining rounds is P1); notice and consent stay in spec 06.
+**Why:** it reuses what exists (transcripts, plan key points, clashes, consent) instead of a parallel model, and makes the judges' practice demo end in a real review.
+**Consequences:** each decision can be changed by the owner; a change is applied to the three spec documents before the affected code.

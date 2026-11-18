@@ -10,9 +10,31 @@ Sources of truth:
 - #[[file:docs/product/spec.md]] (§4 E–F, M6–M8, M15–M16, §7, §10)
 - #[[file:.kiro/specs/02-ai-engine/requirements.md]] (engine this spec builds on)
 
-**Depends on:** Phase 0 foundation, the AI engine (02), roles/rubrics/candidates (Phase 1), interviews with transcripts (Phase 3).
+**Depends on:** Phase 0 foundation, the AI engine (02), roles/rubrics/candidates (04), interview prep (05), sessions with transcripts and practice (06).
+
+**Revision 2 (18 Nov 2026).** Written against the code that specs 04–06 built: the assessment is keyed by the session (so practice sessions get the same review, ADR-025), questions come from the transcript, notice and consent are spec 06's (Requirement 9 is satisfied there), and the decisions below fill the gaps the first draft left open. Requirements 11–14 are new.
 
 **Exit gate:** for a recorded mock interview, the analysis workflow produces an answer review, CV consistency results, proposed ratings, policy checks, a draft score and a report; the interviewer confirms or changes items; the confirmed score and approved report update accordingly; every claim is cited; nothing is decided automatically; all of it is tenant-isolated and tested on a fake provider.
+
+## Decisions recorded in this spec
+
+Proposed by the implementer on 18 Nov 2026 under the owner's standing instruction to choose the best option, record it and continue (ADR-027). Each can be changed; a change is fixed in all three documents before the affected code.
+
+- **D1. One assessment per session.** An assessment belongs to one finished session (`interview_sessions`): a real interview (with its interview and application) or a practice session (neither). It records the rubric version, the policy version and the workflow run it used. Re-running the analysis creates a new assessment and marks the older one `superseded`; while a person has confirmed or overridden anything, a re-run needs an explicit "Discard my review and re-run".
+- **D2. Questions come from the transcript.** Code pairs each interviewer turn that ends a run of interviewer segments with the candidate segments that follow it (a question and its answer), up to 30 pairs, in order. A pair links to a plan item or an asked live suggestion when the normalised question text matches it (Jaccard ≥ 0.6), which supplies key points. Small talk is still evaluated and gets `not_applicable`. In person, the speaker labels from spec 06 (switch and corrections) decide who is who; a session whose segments are all `pending` can't be assessed (`ASSESSMENT_NO_SPEAKERS`).
+- **D3. Expected answers.** Key points for the answer evaluator come, in order, from: a question-bank answer (`question_bank_answers`, matched to a question-bank KB document chunk by the same Jaccard rule), the linked plan item's key points (interviewer-edited or AI-drafted, spec 05), the linked live suggestion's key points, or none (rubric and requirements only). The verdict records which (`bank`, `plan`, `suggestion`, `rubric`).
+- **D4. Batching.** The answer evaluator receives up to 6 question–answer pairs per call; competency assessors run one per competency; at most 4 agent calls run at once per assessment.
+- **D5. Policy shape.** One workspace policy plus an optional policy per role. The workspace policy holds the coverage threshold (default 60 %), knock-out criteria, required languages and custom rules. A role policy may set weights per competency of the role's current rubric (default: the competency's `default_weight`), must-haves (default: the role's `must` requirements), and extra knock-outs, languages and rules; the effective policy is the role policy over the workspace policy. Every save writes a new immutable version row; scores and reports keep the version they used.
+- **D6. Who edits policy.** Owners. Recruiters too when the owner turns on "Recruiters can edit assessment policy" (a workspace policy field only owners can change). Hiring managers and interviewers read the effective policy of roles they can see.
+- **D7. Who reviews.** Assigned interviewers of the interview, recruiters and owners review: they see verdicts, proposed ratings, policy checks, the draft score and the draft report, and they confirm, change and approve. Hiring managers see approved reports and confirmed scores of interviews on roles assigned to them, never drafts or the draft score. Practice assessments are visible only to the person who practised.
+- **D8. Required reason.** Changing a proposed rating, or marking it not assessed, needs a reason (FR-604). Overriding an answer verdict takes an optional note. "Accept all" works only after every rating has been opened at least once; opens are recorded (FR-611).
+- **D9. Which confirmed score shows.** Per application, candidate lists and comparison show the confirmed score of the most recent non-superseded assessment that has at least one confirmed rating, with its interview's date. Combining several rounds into one number is P1.
+- **D10. Languages.** Required languages use CEFR levels (A1–C2). A language becomes an extra "Language: <name>" competency, weight 1 unless the role policy sets one, assessed only against the stated level, from transcript content only.
+- **D11. Knock-outs.** Knock-out criteria are plain-language statements. The policy agent drafts `met`, `not_met` or `unknown` with evidence; a person confirms. Only a confirmed `not_met` shows as a flag next to the score; it never changes the score and never hides, filters or moves a candidate.
+- **D12. Report.** One structured report per assessment (sections fixed in design.md). Edits are stored next to the AI text, and the AI label stays until approval. Approving freezes that version; editing an approved report starts version n+1 as a draft. The critic runs once per draft with one repair; a draft that still fails is `needs_review` and shows the critic's issues.
+- **D13. Practice review.** A practice session gets the same analysis on its synthetic persona and CV, labelled "Practice" and "Simulated candidate", with a draft score only. It is never confirmed into a candidate score, never in lists, comparison or fairness reports, and it is deleted with the practice session (spec 06 retention).
+- **D14. Comparison.** On request from a role's candidate list, for 2–5 applications with confirmed scores. The summary is stored with a hash of its inputs and reused until a confirmed rating changes. Its schema has no recommendation, preference or ranking field.
+- **D15. When the analysis starts.** When a session reaches `completed` (after the desktop upload or at practice end), the worker starts `assessment.analyse` for it if AI is available and the transcript has at least one candidate segment. Reviewers can start it by hand ("Run analysis") and re-run it (D1).
 
 ## Out of scope
 
@@ -111,6 +133,8 @@ Sources of truth:
 
 **User story:** As a company, I want informing candidates to be effortless and provable.
 
+_Satisfied by spec 06 (notice versions, capture settings with the consent mode, the desktop consent gate and `interview_consents`). Spec 03 only verifies it (task 3) and shows the consent on the report._
+
 #### Acceptance criteria
 
 1. Workspaces SHALL have an editable notice for interview invitations and a short start-of-interview script, with defaults.
@@ -124,3 +148,29 @@ Sources of truth:
 1. All new tables SHALL be tenant-owned with RLS and covered by the tenant-isolation suite.
 2. Audit events SHALL be written for verdict overrides, rating confirmations/changes, score confirmation, policy changes, notice confirmations and report approvals.
 3. Unit tests SHALL cover the score formula (weights, exclusions, coverage threshold, rounding, knock-out flags); workflow tests SHALL run on the fake provider; evals SHALL include fairness cases (accented/non-native transcripts must not lower communication ratings when content is equivalent).
+
+### Requirement 11: Analysis start, progress and failure
+
+**User story:** As an interviewer, I want the review ready soon after the interview, and to know when it isn't.
+
+#### Acceptance criteria
+
+1. WHEN a session completes THEN the analysis SHALL start automatically per D15; reviewers SHALL be able to start or re-run it by hand (D1).
+2. The interview page and the review page SHALL show the analysis state: `queued`, `running`, `needs_review` (ready for the interviewer), `approved`, `failed` (with a safe reason and "Try again").
+3. A failed assessor SHALL degrade to "Not assessed: analysis failed" without failing the run (Req 4.5); a run that can't load its inputs or spends its budget SHALL fail with a code and leave earlier assessments untouched.
+4. The run SHALL use one budget (default $0.60 per assessment, workspace-configurable) and record `llm_usage` with its run ID.
+
+### Requirement 12: Practice review
+
+1. A finished practice session SHALL get the analysis of D13, visible only to the person who practised, labelled "Practice" everywhere, with no confirmed score.
+
+### Requirement 13: Evidence and quotes
+
+1. Every quote SHALL be validated in code against the stored transcript segments or CV facts; an output item with no valid evidence SHALL be dropped and counted, never shown.
+2. Each quote SHALL link to its place in the transcript on the interview page (and to the audio when the recording is retained), FR-703.
+3. The report's "Points to clarify" SHALL include the session's live clashes (spec 06) and the contradicted CV checks, each with both quotes and times, neutrally worded (FR-612).
+
+### Requirement 14: Visibility
+
+1. Drafts, the draft score and unapproved reports SHALL be visible only to reviewers (D7); hiring managers SHALL see approved reports and confirmed scores only, on roles assigned to them.
+2. The scoring code and every agent SHALL receive no demographic data (Req 6.7); agent inputs SHALL contain no candidate name (the candidate is "the candidate").
