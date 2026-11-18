@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { EffectivePolicy, Evidence } from "@ii/validation";
 import { checkBlocklist, normalise } from "../safety/blocklist";
 import { locateQuote } from "../safety/locate";
@@ -364,4 +365,18 @@ export function profileFactList(data: unknown, max = 80): CoreFact[] {
   }
   for (const c of (d.claims as unknown[]) ?? []) add(c);
   return out.slice(0, max);
+}
+
+/**
+ * The comparison cache key (D14): the chosen applications and when each one's confirmed score
+ * last changed, so a summary is reused until a confirmed rating changes.
+ */
+export function comparisonHash(
+  entries: readonly { applicationId: string; computedAt: string }[],
+): string {
+  const key = [...entries]
+    .sort((a, b) => a.applicationId.localeCompare(b.applicationId))
+    .map((e) => `${e.applicationId}@${e.computedAt}`)
+    .join("|");
+  return createHash("sha256").update(key).digest("hex");
 }

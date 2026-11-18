@@ -64,6 +64,16 @@ export const WORKFLOW_SPECS = {
     budgetUsd: 0.6,
     maxConcurrency: 4,
   },
+  /** Spec 03 Req 8, D14: differences between 2–5 candidates' confirmed ratings. */
+  "assessment.compare": {
+    type: "assessment.compare",
+    input: z.strictObject({
+      roleId: z.uuid(),
+      applicationIds: z.array(z.uuid()).min(2).max(5),
+    }),
+    budgetUsd: 0.15,
+    maxConcurrency: 1,
+  },
 } as const;
 
 export type WorkflowType = keyof typeof WORKFLOW_SPECS;

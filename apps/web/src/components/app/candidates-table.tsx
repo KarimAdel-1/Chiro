@@ -119,6 +119,19 @@ export function CandidatesTable({
       return n;
     });
   const filtered = Boolean(filters.q || filters.role || filters.stage);
+  // Spec 03 D14: 2–5 selected applications of one role, each with a confirmed score.
+  const picked = rows.filter((r) => selected.has(rowKey(r)) && r.application);
+  const compare =
+    picked.length >= 2 &&
+    picked.length <= 5 &&
+    picked.length === selected.size &&
+    new Set(picked.map((r) => r.application!.roleId)).size === 1 &&
+    picked.every(
+      (r) =>
+        r.application!.score.state === "confirmed" || r.application!.score.state === "insufficient",
+    )
+      ? { roleId: picked[0]!.application!.roleId, ids: picked.map((r) => r.application!.id) }
+      : null;
 
   return (
     <div className="rounded-[24px] border border-white/90 bg-white/55 p-3 backdrop-blur-xl sm:p-4">
@@ -317,7 +330,19 @@ export function CandidatesTable({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-2 pt-4 text-[12.5px] text-subtle">
-        <span>
+        <span className="flex flex-wrap items-center gap-2">
+          {compare ? (
+            <Link
+              href={`${base}/roles/${compare.roleId}/compare?apps=${compare.ids.join(",")}`}
+              className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white"
+            >
+              Compare {compare.ids.length}
+            </Link>
+          ) : selected.size >= 2 ? (
+            <span title="Compare needs 2 to 5 candidates of one role, each with a confirmed score">
+              To compare, pick 2 to 5 scored candidates of one role ·
+            </span>
+          ) : null}
           {selected.size ? <span className="text-ink">{selected.size} selected · </span> : null}
           Showing {rows.length} of {list.total} {list.total === 1 ? "row" : "rows"}
         </span>

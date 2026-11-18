@@ -23,6 +23,7 @@ import {
 import { rubricDraftWorkflow, rubricDrafterAgent } from "./rubric-draft";
 import { ASSESSMENT_AGENTS } from "./assessment-agents";
 import { assessmentWorkflow } from "./assessment";
+import { comparisonWorkflow } from "./assessment-compare";
 import { DEFAULT_AI_LIMITS } from "./specs";
 
 /**
@@ -101,6 +102,7 @@ export function createAiRuntime(opts: {
       practicePersonaWorkflow({ executor, safety }),
       // Spec 03: the post-interview analysis.
       assessmentWorkflow({ executor, safety }),
+      comparisonWorkflow({ executor, safety }),
     ],
     enqueue: opts.enqueue,
     defaultLimits: opts.defaultLimits ?? DEFAULT_AI_LIMITS,

@@ -86,6 +86,7 @@ import * as ratingsAcceptAll from "@/app/api/v1/workspaces/[workspaceId]/assessm
 import * as policyCheck from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/policy-checks/[checkId]/route";
 import * as reportEdit from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/report/route";
 import * as reportApprove from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/report/approve/route";
+import * as roleComparison from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/comparison/route";
 import * as applicationScore from "@/app/api/v1/workspaces/[workspaceId]/applications/[applicationId]/score/route";
 import * as desktopInterviews from "@/app/api/v1/workspaces/[workspaceId]/desktop/interviews/route";
 import * as briefing from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/briefing/route";
@@ -307,6 +308,25 @@ const endpoints: Endpoint[] = [
     handler: applicationScore.GET,
     permission: "candidates.read",
     params: (i) => ({ workspaceId: i.workspaceId, applicationId: i.applicationId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/[roleId]/comparison/route.ts",
+    method: "GET",
+    handler: roleComparison.GET,
+    permission: "candidates.read",
+    params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId }),
+    path: (i) =>
+      `/api/v1/workspaces/${i.workspaceId}/roles/${i.roleId}/comparison?apps=${i.applicationId},${i.interviewApplicationId}`,
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/[roleId]/comparison/route.ts",
+    method: "POST",
+    handler: roleComparison.POST,
+    permission: "candidates.read",
+    params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId }),
+    body: (i) => ({ applicationIds: [i.applicationId, i.interviewApplicationId] }),
     hasResource: true,
   },
   // Spec 03: hiring policy (workspace and role) and question-bank answers.
