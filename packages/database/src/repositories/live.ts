@@ -364,6 +364,17 @@ export async function listClaims(scope: Scope, sessionId: string): Promise<Sessi
     .orderBy(asc(sessionClaims.atMs));
 }
 
+/** The session's live clashes (spec 06 Req 21), for the report's points to clarify (FR-612). */
+export async function listClashes(
+  scope: Scope,
+  sessionId: string,
+): Promise<(typeof sessionClashes.$inferSelect)[]> {
+  return scope.tx
+    .select()
+    .from(sessionClashes)
+    .where(and(eq(sessionClashes.workspaceId, ws(scope)), eq(sessionClashes.sessionId, sessionId)));
+}
+
 export async function insertClash(
   scope: Scope,
   sessionId: string,

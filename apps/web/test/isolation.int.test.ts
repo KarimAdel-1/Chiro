@@ -29,6 +29,8 @@ import {
   getCaptureSettings,
   insertConsent,
   startInterviewSession,
+  insertAssessment,
+  getAssessmentDetail,
 } from "@ii/database";
 import { can, CV_MIME, type Permission } from "@ii/shared";
 import { makePdf } from "@ii/shared/testing/cv-fixtures";
@@ -76,6 +78,15 @@ import * as captureSettings from "@/app/api/v1/workspaces/[workspaceId]/capture-
 import * as workspacePolicy from "@/app/api/v1/workspaces/[workspaceId]/policy/route";
 import * as rolePolicy from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/policy/route";
 import * as bankAnswers from "@/app/api/v1/workspaces/[workspaceId]/question-bank/answers/route";
+import * as sessionAssessment from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/assessment/route";
+import * as answerVerdict from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/answers/[answerId]/route";
+import * as ratingOpen from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/ratings/[ratingId]/open/route";
+import * as ratingConfirm from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/ratings/[ratingId]/route";
+import * as ratingsAcceptAll from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/ratings/accept-all/route";
+import * as policyCheck from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/policy-checks/[checkId]/route";
+import * as reportEdit from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/report/route";
+import * as reportApprove from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/report/approve/route";
+import * as applicationScore from "@/app/api/v1/workspaces/[workspaceId]/applications/[applicationId]/score/route";
 import * as desktopInterviews from "@/app/api/v1/workspaces/[workspaceId]/desktop/interviews/route";
 import * as briefing from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/briefing/route";
 import * as consents from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/consents/route";
@@ -133,6 +144,11 @@ let bPracticeId: string;
 // B's live interview session (B's assigned interviewer) and its consent.
 let bSessionId: string;
 let bConsentId: string;
+// Spec 03: B's assessment of that session and one of each of its parts.
+let bAssessmentId: string;
+let bAnswerId: string;
+let bRatingId: string;
+let bCheckId: string;
 
 type Ids = {
   workspaceId: string;
@@ -157,6 +173,10 @@ type Ids = {
   practiceId: string;
   sessionId: string;
   consentId: string;
+  assessmentId: string;
+  answerId: string;
+  ratingId: string;
+  checkId: string;
 };
 
 const competency = (name: string) => ({
@@ -183,6 +203,112 @@ type Endpoint = {
 const later = () => new Date(Date.now() + 2 * 86_400_000).toISOString();
 
 const endpoints: Endpoint[] = [
+  // Spec 03: the post-interview review.
+  {
+    route: "workspaces/[workspaceId]/sessions/[sessionId]/assessment/route.ts",
+    method: "GET",
+    handler: sessionAssessment.GET,
+    permission: "assessments.read",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.sessionId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/sessions/[sessionId]/assessment/route.ts",
+    method: "POST",
+    handler: sessionAssessment.POST,
+    permission: "assessments.review",
+    params: (i) => ({ workspaceId: i.workspaceId, sessionId: i.sessionId }),
+    body: () => ({ discardReview: true }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/assessments/[assessmentId]/answers/[answerId]/route.ts",
+    method: "PATCH",
+    handler: answerVerdict.PATCH,
+    permission: "assessments.review",
+    params: (i) => ({
+      workspaceId: i.workspaceId,
+      assessmentId: i.assessmentId,
+      answerId: i.answerId,
+    }),
+    body: () => ({ verdict: "incorrect" }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/assessments/[assessmentId]/ratings/[ratingId]/open/route.ts",
+    method: "POST",
+    handler: ratingOpen.POST,
+    permission: "assessments.review",
+    params: (i) => ({
+      workspaceId: i.workspaceId,
+      assessmentId: i.assessmentId,
+      ratingId: i.ratingId,
+    }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/assessments/[assessmentId]/ratings/[ratingId]/route.ts",
+    method: "PATCH",
+    handler: ratingConfirm.PATCH,
+    permission: "assessments.review",
+    params: (i) => ({
+      workspaceId: i.workspaceId,
+      assessmentId: i.assessmentId,
+      ratingId: i.ratingId,
+    }),
+    body: () => ({ level: "below", reason: "Changed in another workspace" }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/assessments/[assessmentId]/ratings/accept-all/route.ts",
+    method: "POST",
+    handler: ratingsAcceptAll.POST,
+    permission: "assessments.review",
+    params: (i) => ({ workspaceId: i.workspaceId, assessmentId: i.assessmentId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/assessments/[assessmentId]/policy-checks/[checkId]/route.ts",
+    method: "PATCH",
+    handler: policyCheck.PATCH,
+    permission: "assessments.review",
+    params: (i) => ({
+      workspaceId: i.workspaceId,
+      assessmentId: i.assessmentId,
+      checkId: i.checkId,
+    }),
+    body: () => ({ result: "not_met" }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/assessments/[assessmentId]/report/route.ts",
+    method: "PUT",
+    handler: reportEdit.PUT,
+    permission: "assessments.review",
+    params: (i) => ({ workspaceId: i.workspaceId, assessmentId: i.assessmentId }),
+    body: () => ({
+      sections: { summary: "Changed", strengths: [], concerns: [], jobFit: [], openQuestions: [] },
+      revision: 1,
+    }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/assessments/[assessmentId]/report/approve/route.ts",
+    method: "POST",
+    handler: reportApprove.POST,
+    permission: "assessments.review",
+    params: (i) => ({ workspaceId: i.workspaceId, assessmentId: i.assessmentId }),
+    body: () => ({ revision: 1 }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/applications/[applicationId]/score/route.ts",
+    method: "GET",
+    handler: applicationScore.GET,
+    permission: "candidates.read",
+    params: (i) => ({ workspaceId: i.workspaceId, applicationId: i.applicationId }),
+    hasResource: true,
+  },
   // Spec 03: hiring policy (workspace and role) and question-bank answers.
   {
     route: "workspaces/[workspaceId]/policy/route.ts",
@@ -956,6 +1082,19 @@ const endpoints: Endpoint[] = [
 /** Everything about B that an attack could change. */
 async function snapshotB() {
   return withWorkspace(app.db, { workspaceId: B.id, userId: null }, async (s) => ({
+    assessment: await getAssessmentDetail(s, bAssessmentId).then((d) =>
+      d
+        ? {
+            status: d.assessment.status,
+            opened: d.assessment.openedRatingIds,
+            answers: d.answers.map((a) => a.humanVerdict),
+            ratings: d.ratings.map((r) => r.confirmedLevel),
+            checks: d.policyChecks.map((p) => p.humanResult),
+            report: d.report && { revision: d.report.revision, status: d.report.status },
+            scores: d.scores.confirmed?.score ?? null,
+          }
+        : null,
+    ),
     name: (await getWorkspace(s))?.name,
     members: (await listMembers(s)).map((m) => `${m.membershipId}:${m.role}`).sort(),
     invitations: (await listPendingInvitations(s)).map((i) => i.id).sort(),
@@ -1159,6 +1298,88 @@ beforeAll(async () => {
       bSessionId = started.session.id;
     },
   );
+  // Spec 03: an assessment of B's session (inserted directly: the analysis needs AI).
+  await withWorkspace(app.db, { workspaceId: B.id, userId: null }, async (s) => {
+    const versionCompetencies = await listCompetencies(s, [bVersionId]);
+    const a = await insertAssessment(s, {
+      sessionId: bSessionId,
+      interviewId: bInterviewId,
+      applicationId: bInterviewApplicationId,
+      practice: false,
+      rubricVersionId: bVersionId,
+      workspacePolicyId: null,
+      rolePolicyId: null,
+      policyVersion: "0.0",
+      workflowRunId: null,
+      counts: {},
+      limitations: [],
+      createdBy: null,
+      answers: [
+        {
+          questionText: "B's question?",
+          questionSegmentIds: [],
+          answerSegmentIds: [],
+          answerQuote: "",
+          atMs: 0,
+          planItemId: null,
+          suggestionId: null,
+          keyPointSource: "rubric",
+          keyPoints: [],
+          verdict: "correct",
+          right: "",
+          missing: "",
+          confidence: "high",
+          failed: false,
+        },
+      ],
+      cvChecks: [],
+      ratings: [
+        {
+          target: "competency",
+          competencyId: versionCompetencies[0]!.id,
+          languageId: null,
+          label: "B competency",
+          weight: 1,
+          proposedLevel: "meets",
+          anchorLevel: "meets",
+          rationale: "",
+          evidence: [],
+          limitations: [],
+          failed: false,
+        },
+      ],
+      policyChecks: [
+        {
+          criterion: "knock_out",
+          criterionId: "k1",
+          label: "B knock-out",
+          result: "unknown",
+          evidence: [],
+          failed: false,
+        },
+      ],
+      draftScore: {
+        score: 75,
+        coverage: 1,
+        coverageThreshold: 0.6,
+        breakdown: [],
+        knockOutFlags: [],
+        formulaVersion: "1",
+        policyVersion: "0.0",
+      },
+      report: {
+        status: "draft",
+        sections: { summary: "B", strengths: [], concerns: [], jobFit: [], openQuestions: [] },
+        critic: { pass: true, issues: [] },
+        blocked: 0,
+      },
+    });
+    const d = (await getAssessmentDetail(s, a.id))!;
+    bAssessmentId = a.id;
+    bAnswerId = d.answers[0]!.id;
+    bRatingId = d.ratings[0]!.id;
+    bCheckId = d.policyChecks[0]!.id;
+  });
 });
 
 afterAll(async () => {
@@ -1186,6 +1407,10 @@ const bIds = (): Ids => ({
   practiceId: bPracticeId,
   sessionId: bSessionId,
   consentId: bConsentId,
+  assessmentId: bAssessmentId,
+  answerId: bAnswerId,
+  ratingId: bRatingId,
+  checkId: bCheckId,
 });
 
 describe("tenant isolation", () => {

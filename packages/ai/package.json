@@ -9,6 +9,7 @@
     "./start": "./src/start.ts",
     "./safety": "./src/safety/light.ts",
     "./prep": "./src/prep.ts",
+    "./assessment": "./src/assessment.ts",
     "./stt": "./src/stt.ts"
   },
   "scripts": {

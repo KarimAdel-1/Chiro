@@ -42,6 +42,12 @@ describe("light entries", () => {
     expect(typeof prep.buildTemplateQuestions).toBe("function");
   });
 
+  it("@ii/ai/assessment loads without the SDK or LangGraph", async () => {
+    const a = await import("./assessment");
+    expect(a.mmss(61_000)).toBe("01:01");
+    expect(typeof a.clarifyCvText).toBe("function");
+  });
+
   it("the mocks really throw (so the two tests above prove something)", async () => {
     await expect(import("openai")).rejects.toThrow();
     await expect(import("@langchain/langgraph")).rejects.toThrow();

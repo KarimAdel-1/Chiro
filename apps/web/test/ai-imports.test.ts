@@ -8,7 +8,13 @@ import { describe, expect, it } from "vitest";
  * the token routes (`@ii/ai/stt`) in live mode.
  */
 
-const ALLOWED = new Set(["@ii/ai/start", "@ii/ai/stt", "@ii/ai/safety", "@ii/ai/prep"]);
+const ALLOWED = new Set([
+  "@ii/ai/start",
+  "@ii/ai/stt",
+  "@ii/ai/safety",
+  "@ii/ai/prep",
+  "@ii/ai/assessment",
+]);
 
 async function files(dir: string): Promise<string[]> {
   const out: string[] = [];
