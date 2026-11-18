@@ -5,3 +5,4 @@ export * from "./errors";
 export * from "./auth";
 export * from "./files";
 export * from "./capture";
+export * from "./scoring";

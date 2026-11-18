@@ -2,11 +2,12 @@
 
 Revision 2 (18 Nov 2026). Each task ends with its verification step; report exact commands and results. Tests never call a paid provider: workflow tests and E2E use the fake provider (`AI_FAKE=1`). Paid model calls (live evals, the exit gate on OpenAI) only with explicit approval (**⚠ paid call: ask first**).
 
-- [ ] 1. Score module and shared contracts
-  - [ ] 1.1 `packages/shared/src/scoring.ts`: `computeScore`, `knockOutFlags`, `LEVEL_POINTS`, `SCORE_FORMULA_VERSION` per design.md
-  - [ ] 1.2 Unit tests: equal and custom weights, `not_assessed` and unconfirmed excluded, threshold boundary (exactly 60 %), rounding half up, empty input, single rating; fast-check properties from design.md; knock-out flags only from confirmed `not_met`
-  - [ ] 1.3 `packages/shared`: permissions `policies.edit`, `assessments.review`, `assessments.read` with the role map (D6, D7); error codes `ASSESSMENT_REVIEWED`, `RATINGS_NOT_OPENED`, `RATINGS_UNCONFIRMED`, `REPORT_STALE`, `REPORT_APPROVED`, `ASSESSMENT_RUNNING`
-  - [ ] 1.4 `packages/validation/src/api/assessments.ts`: enums, policy schemas (limits from design.md), review request schemas, view schemas; a test that no assessment schema has a score, rank, recommendation, verdict-on-candidate or hire field other than the rubric `level`
+- [x] 1. Score module and shared contracts
+  - [x] 1.1 `packages/shared/src/scoring.ts`: `computeScore`, `knockOutFlags`, `LEVEL_POINTS`, `SCORE_FORMULA_VERSION` per design.md
+  - [x] 1.2 Unit tests: equal and custom weights, `not_assessed` and unconfirmed excluded, threshold boundary (exactly 60 %), rounding half up, empty input, single rating; fast-check properties from design.md; knock-out flags only from confirmed `not_met`
+  - [x] 1.3 `packages/shared`: permissions `policies.edit`, `assessments.review`, `assessments.read` with the role map (D6, D7); error codes `ASSESSMENT_REVIEWED`, `RATINGS_NOT_OPENED`, `RATINGS_UNCONFIRMED`, `REPORT_STALE`, `REPORT_APPROVED`, `ASSESSMENT_RUNNING`
+  - [x] 1.4 `packages/validation/src/api/assessments.ts`: enums, policy schemas (limits from design.md), review request schemas, view schemas; a test that no assessment schema has a score, rank, recommendation, verdict-on-candidate or hire field other than the rubric `level`
+  - Status (18 Nov 2026): done. `packages/shared/src/scoring.ts`: `computeScore` (integer weights, `not_assessed` and unconfirmed excluded but counted in coverage, threshold compared exactly, round half up, `null` = "Insufficient evidence"), `knockOutFlags` (confirmed `not_met` only), `LEVEL_POINTS`, `RATING_LEVELS`, `RATING_LABELS`, `POLICY_RESULTS`, `DEFAULT_COVERAGE_THRESHOLD`, formula version "1"; 15 tests including five fast-check properties. Permissions `policies.edit` (owner), `assessments.review` (owner, recruiter, interviewer), `assessments.read` (all four; services limit hiring managers and interviewers), `canEditPolicy(role, recruitersCanEdit)`; the reviewed matrix snapshot updated. Six error codes with safe messages. `packages/validation/src/api/assessments.ts`: enums, policy inputs (threshold in 5 % steps, limits, unique IDs, CEFR), evidence, report sections, critic issues, review requests; tests include a recursive check that no schema key mentions score, rank, recommend, hire, prefer, winner, best, shortlist or reject. Results: shared 44 pass, validation 68 pass, typecheck and lint clean.
   - Verify: `pnpm --filter @ii/shared test && pnpm --filter @ii/validation test`
   - _Requirements: 6.1, 6.2, 6.5, 6.7, 10.3, 14.2_
 

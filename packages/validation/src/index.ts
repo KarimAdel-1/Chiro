@@ -12,3 +12,4 @@ export * from "./api/sessions";
 export * from "./api/practice";
 export * from "./api/desktop";
 export * from "./desktop-ipc";
+export * from "./api/assessments";

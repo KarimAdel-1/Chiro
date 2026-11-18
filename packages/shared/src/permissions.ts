@@ -31,6 +31,10 @@ export const PERMISSIONS_LIST = [
   "recordings.play",
   "capture_settings.manage",
   "practice.run",
+  // Spec 03: hiring policy and the post-interview review (D6, D7)
+  "policies.edit",
+  "assessments.review",
+  "assessments.read",
 ] as const;
 export type Permission = (typeof PERMISSIONS_LIST)[number];
 
@@ -47,6 +51,12 @@ const SESSIONS: readonly Permission[] = [
   "recordings.play",
   "practice.run",
 ];
+
+/**
+ * Spec 03 D7: review drafts (verdicts, ratings, draft score, draft report) and read approved
+ * reports. Interviewers only for interviews they're assigned to (services).
+ */
+const ASSESSMENTS: readonly Permission[] = ["assessments.review", "assessments.read"];
 
 const PIPELINE: readonly Permission[] = [
   "roles.read",
@@ -70,8 +80,18 @@ const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     ...INTERVIEWS,
     ...SESSIONS,
     "capture_settings.manage",
+    "policies.edit",
+    ...ASSESSMENTS,
   ],
-  recruiter: ["workspace.read", "members.read", ...PIPELINE, ...INTERVIEWS, ...SESSIONS],
+  // Spec 03 D6: `policies.edit` only when the owner allows it (`canEditPolicy`).
+  recruiter: [
+    "workspace.read",
+    "members.read",
+    ...PIPELINE,
+    ...INTERVIEWS,
+    ...SESSIONS,
+    ...ASSESSMENTS,
+  ],
   // Spec 04 D3: limited further to assigned roles by the services (visibleRoleIds).
   // Spec 05 D2/D3: reads interviews on those roles (schedule only), never plan content.
   hiring_manager: [
@@ -83,10 +103,20 @@ const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     "interviews.read",
     "sessions.read",
     "practice.run",
+    // Spec 03 D7: approved reports and confirmed scores on assigned roles only.
+    "assessments.read",
   ],
   // Spec 04 D2: no role/candidate access. Spec 05 D2/D9: only the interviews they're assigned to.
-  interviewer: ["workspace.read", "interviews.read", "plans.edit", ...SESSIONS],
+  interviewer: ["workspace.read", "interviews.read", "plans.edit", ...SESSIONS, ...ASSESSMENTS],
 };
+
+/**
+ * Spec 03 D6: owners edit the hiring policy; recruiters too when the owner turned on "Recruiters
+ * can edit assessment policy" on the workspace policy.
+ */
+export function canEditPolicy(role: Role, recruitersCanEdit: boolean): boolean {
+  return can(role, "policies.edit") || (role === "recruiter" && recruitersCanEdit);
+}
 
 /**
  * Roles whose role/candidate access is limited to the job roles they're assigned to

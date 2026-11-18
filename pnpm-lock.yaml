@@ -542,6 +542,9 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
+      fast-check:
+        specifier: 4.10.2
+        version: 4.10.2
 
   packages/storage:
     dependencies:
@@ -5438,6 +5441,7 @@ snapshots:
       '@types/node': 26.6.6
     transitivePeerDependencies:
       - msw
+    optional: true
 
   w3c-xmlserializer@6.0.0:
     dependencies:

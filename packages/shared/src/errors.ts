@@ -47,6 +47,12 @@ export type ErrorCode =
   | "CAPTURE_QUOTA_EXCEEDED"
   | "RATE_LIMITED"
   | "PRACTICE_LIMIT_REACHED"
+  | "ASSESSMENT_REVIEWED"
+  | "ASSESSMENT_RUNNING"
+  | "RATINGS_NOT_OPENED"
+  | "RATINGS_UNCONFIRMED"
+  | "REPORT_STALE"
+  | "REPORT_APPROVED"
   | "INTERNAL";
 
 export class DomainError extends Error {
@@ -186,6 +192,25 @@ export const errors = {
       "PRACTICE_LIMIT_REACHED",
       "This workspace has reached today's practice limit. Try again tomorrow.",
     ),
+  // Spec 03: the post-interview review.
+  assessmentReviewed: () =>
+    new DomainError(
+      "ASSESSMENT_REVIEWED",
+      "This review has your changes. Re-running the analysis discards them; confirm to continue.",
+    ),
+  assessmentRunning: () =>
+    new DomainError("ASSESSMENT_RUNNING", "The analysis is running. Try again when it's done."),
+  ratingsNotOpened: () =>
+    new DomainError(
+      "RATINGS_NOT_OPENED",
+      "Open every rating before accepting them all, so each one gets a look.",
+    ),
+  ratingsUnconfirmed: () =>
+    new DomainError("RATINGS_UNCONFIRMED", "Confirm every rating before approving the report."),
+  reportStale: (details?: Record<string, unknown>) =>
+    new DomainError("REPORT_STALE", "The report changed. Showing the latest version.", details),
+  reportApproved: () =>
+    new DomainError("REPORT_APPROVED", "This report is approved and can't be changed."),
 };
 
 const HTTP_STATUS: Record<ErrorCode, number> = {
@@ -230,6 +255,12 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   CAPTURE_QUOTA_EXCEEDED: 429,
   RATE_LIMITED: 429,
   PRACTICE_LIMIT_REACHED: 429,
+  ASSESSMENT_REVIEWED: 409,
+  ASSESSMENT_RUNNING: 409,
+  RATINGS_NOT_OPENED: 409,
+  RATINGS_UNCONFIRMED: 409,
+  REPORT_STALE: 409,
+  REPORT_APPROVED: 409,
   INTERNAL: 500,
 };
 

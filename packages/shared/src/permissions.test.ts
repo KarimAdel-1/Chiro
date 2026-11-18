@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   can,
+  canEditPolicy,
   isLimitedToAssignedInterviews,
   isLimitedToAssignedRoles,
   isRole,
@@ -16,6 +17,7 @@ describe("permissions", () => {
     expect(matrix).toMatchInlineSnapshot(`
       {
         "hiring_manager": [
+          "assessments.read",
           "candidates.read",
           "interviews.read",
           "members.read",
@@ -26,6 +28,8 @@ describe("permissions", () => {
           "workspace.read",
         ],
         "interviewer": [
+          "assessments.read",
+          "assessments.review",
           "interviews.read",
           "plans.edit",
           "practice.run",
@@ -35,6 +39,8 @@ describe("permissions", () => {
           "workspace.read",
         ],
         "owner": [
+          "assessments.read",
+          "assessments.review",
           "audit.read",
           "candidates.manage",
           "candidates.read",
@@ -48,6 +54,7 @@ describe("permissions", () => {
           "members.update_role",
           "pipeline.move",
           "plans.edit",
+          "policies.edit",
           "practice.run",
           "recordings.play",
           "roles.manage",
@@ -58,6 +65,8 @@ describe("permissions", () => {
           "workspace.update",
         ],
         "recruiter": [
+          "assessments.read",
+          "assessments.review",
           "candidates.manage",
           "candidates.read",
           "interviews.manage",
@@ -179,5 +188,22 @@ describe("spec 06 permissions", () => {
   it("lets every role practise (spec 06 design: practice.run for all four roles)", () => {
     for (const role of ["owner", "recruiter", "hiring_manager", "interviewer"] as const)
       expect(can(role, "practice.run")).toBe(true);
+  });
+});
+
+describe("spec 03 permissions (D6, D7)", () => {
+  it("owners, recruiters and interviewers review; hiring managers only read approved work", () => {
+    for (const role of ["owner", "recruiter", "interviewer"] as const)
+      expect(can(role, "assessments.review")).toBe(true);
+    expect(can("hiring_manager", "assessments.review")).toBe(false);
+    for (const role of ROLES) expect(can(role, "assessments.read")).toBe(true);
+  });
+
+  it("policy: owners always; recruiters only when the owner allows; never the others", () => {
+    expect(canEditPolicy("owner", false)).toBe(true);
+    expect(canEditPolicy("recruiter", false)).toBe(false);
+    expect(canEditPolicy("recruiter", true)).toBe(true);
+    expect(canEditPolicy("hiring_manager", true)).toBe(false);
+    expect(canEditPolicy("interviewer", true)).toBe(false);
   });
 });

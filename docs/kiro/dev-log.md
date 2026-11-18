@@ -670,3 +670,9 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 - **What came out:** spec 03 rewritten against the code specs 04–06 built: fifteen recorded decisions (D1–D15, ADR-027), four new requirements (analysis start and failure, practice review, evidence and quotes, visibility), a detailed design (nine tables, the score module with its properties, nine agents with output schemas, the workflow graph, routes with permissions, screens, a test matrix) and a task list with a verify step per task.
 - **What changed from the first draft:** assessments belong to a session rather than an application, so practice sessions get the same review; questions are found in the transcript; notice and consent are already built by spec 06, so that task only checks them; the policy fills the planner hook spec 05 left open.
+
+### 2026-11-18 · Spec 03 task 1: the score in code, permissions and schemas
+
+- **What came out:** the candidate score as a pure function (confirmed levels to points, weighted, "Insufficient evidence" under the coverage threshold, knock-outs only as flags), the review and policy permissions, six new error messages, and the request and storage schemas for policy, evidence and the report.
+- **What went wrong and how it was fixed:** a threshold check written as a floating-point division would put "exactly 60 %" on the wrong side for some weight totals; the check compares integers instead, and the tests pin the boundary. Recruiters editing the policy depends on a switch in the policy itself, which a static permission map can't express, so it is a helper next to the map.
+- **Verification:** shared 44 pass (15 for the score, five of them fast-check properties), validation 68 pass, typecheck and lint clean.
