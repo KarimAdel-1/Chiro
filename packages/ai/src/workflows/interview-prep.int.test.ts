@@ -30,6 +30,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { PROMPTS_DIR } from "../index";
 import { TIERS, type ModelConfig } from "../config/models";
 import { FakeLlmProvider, type FakeStep } from "../providers/fake";
+import { createFakeLiveProvider } from "../providers/fake-live";
 import type { ProviderRequest } from "../providers/types";
 import { normalise } from "../safety/blocklist";
 import { UNTRUSTED_RULE } from "../safety/untrusted";
@@ -429,6 +430,19 @@ describe("interview.prep (Req 4, 5, 9)", () => {
     // Succeeded runs don't keep checkpoints (they hold CV facts).
     const cps = await withWorkspace(db, sys(f), (s) => s.tx.select().from(schema.graphCheckpoints));
     expect(cps.filter((c) => c.threadId === run.id)).toEqual([]);
+  });
+
+  it("in fake mode (AI_FAKE=1) gives a full plan: cited coverage, the mix and key points", async () => {
+    const f = await fixture();
+    const { result } = await runPrep(f, createFakeLiveProvider(), { questionCount: 4, mix: 50 });
+    expect(result).toEqual({ status: "succeeded" });
+    const { plan, items } = await planState(f);
+    expect(plan.coverage.length).toBeGreaterThan(0);
+    expect(plan.coverage.some((c) => c.sources.some((s) => s.kind === "cv"))).toBe(true);
+    expect(items).toHaveLength(4);
+    expect(items.filter((i) => i.kind === "technical")).toHaveLength(2);
+    expect(plan.generation).toMatchObject({ mixOff: false });
+    for (const i of items) expect(i.keyPoints).toHaveLength(3);
   });
 
   it("drops a protected-topic question and an item with invalid sources, and counts them", async () => {

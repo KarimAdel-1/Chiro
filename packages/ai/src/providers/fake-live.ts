@@ -166,6 +166,152 @@ function candidateAnswer(t: string): string {
     : "Sure. In my last role I worked on our order and payment services, mostly the queues and the database side.";
 }
 
+/* ------------------------------------------------------------------ interview prep plan */
+// The three prep agents (spec 02): answers built from the IDs in the rendered input, so the
+// plan's code checks (known IDs, CV quotes found in the CV, word limits, the mix) pass.
+
+const prepReqs = (t: string) =>
+  [...t.matchAll(/^- req:([\w-]+) \((must-have|nice-to-have)[^)]*\) (.+)$/gm)].map((m) => ({
+    id: m[1]!,
+    must: m[2] === "must-have",
+    text: m[3]!.trim(),
+  }));
+const prepComps = (t: string) =>
+  [...t.matchAll(/^- comp:([\w-]+) ([^:\n]+)/gm)].map((m) => ({ id: m[1]!, name: m[2]!.trim() }));
+const prepFacts = (t: string) =>
+  [...t.matchAll(/^- fact:([\w-]+) (.+?)(?: \(CV: (.+)\))?$/gm)].map((m) => ({
+    id: m[1]!,
+    text: m[2]!.trim(),
+    quote: (m[3] ?? m[2]!).trim(),
+  }));
+
+const keywords = (s: string) =>
+  new Set(
+    s
+      .toLowerCase()
+      .split(/[^a-z0-9+#]+/)
+      .filter((w) => w.length > 3),
+  );
+const noStop = (s: string) => s.replace(/[.?!]+$/, "");
+
+function prepCoverage(t: string) {
+  const facts = prepFacts(t);
+  const coverage = prepReqs(t).map((r) => {
+    const key = keywords(r.text);
+    const hits = facts
+      .map((f) => ({ f, n: [...keywords(f.text)].filter((w) => key.has(w)).length }))
+      .filter((h) => h.n > 0)
+      .sort((a, b) => b.n - a.n);
+    if (!hits.length)
+      return { requirementId: r.id, level: "none", note: "No evidence in the CV.", sources: [] };
+    return {
+      requirementId: r.id,
+      level: hits[0]!.n >= 2 ? "strong" : "partial",
+      note: "The CV mentions related work; ask for a concrete example.",
+      sources: hits.slice(0, 2).map((h) => ({
+        kind: "cv",
+        id: h.f.id,
+        quote: h.f.quote,
+        anchorLevel: null,
+      })),
+    };
+  });
+  const numbered = facts.find((f) => /\d/.test(f.text));
+  return {
+    coverage,
+    claims: numbered
+      ? [{ factId: numbered.id, reason: "A specific number; check it with an example." }]
+      : [],
+  };
+}
+
+const TECHNICAL = [
+  (x: string) =>
+    `Walk me through a recent piece of work where you used ${x}. What did you decide, and why?`,
+  (x: string) => `What went wrong the last time you worked on ${x}, and how did you fix it?`,
+  (x: string) => `How would you explain your approach to ${x} to a new teammate?`,
+];
+const BEHAVIOURAL = [
+  (x: string) => `Tell me about a time ${x} mattered in your work. What did you do?`,
+  (x: string) => `Describe a situation where you had to improve at ${x}. What changed?`,
+  (x: string) => `What feedback have you had about ${x}, and what did you do with it?`,
+];
+
+function prepQuestions(t: string) {
+  const m = /Write (\d+) new questions?: (\d+) technical/.exec(t);
+  const needed = Number(m?.[1] ?? 0);
+  const technical = Number(m?.[2] ?? 0);
+  const reqs = prepReqs(t);
+  const comps = prepComps(t);
+  const avoid = new Set(
+    [...t.matchAll(/^- in the plan: (.+)$/gm)].map((a) => a[1]!.trim().toLowerCase()),
+  );
+  const targets = [
+    ...reqs.map((r) => ({
+      type: "requirement" as const,
+      id: r.id,
+      label: noStop(r.text),
+      source: { kind: "requirement", id: r.id, quote: null, anchorLevel: null },
+    })),
+    ...comps.map((c) => ({
+      type: "competency" as const,
+      id: c.id,
+      label: c.name.charAt(0).toLowerCase() + c.name.slice(1),
+      source: { kind: "competency", id: c.id, quote: null, anchorLevel: null },
+    })),
+  ];
+  if (!targets.length) return { questions: [] };
+  const questions: unknown[] = [];
+  const used = new Set(avoid);
+  for (let i = 0, tries = 0; questions.length < needed && tries < needed * 12; tries++, i++) {
+    const kind = questions.length < technical ? "technical" : "behavioural";
+    const pool =
+      kind === "technical"
+        ? targets.filter((x) => x.type === "requirement")
+        : targets.filter((x) => x.type === "competency");
+    const list = pool.length ? pool : targets;
+    const target = list[i % list.length]!;
+    const templates = kind === "technical" ? TECHNICAL : BEHAVIOURAL;
+    const label = target.label.split(/\s+/).slice(0, 8).join(" ");
+    const question = templates[Math.floor(i / list.length) % templates.length]!(label);
+    if (used.has(question.toLowerCase())) continue;
+    used.add(question.toLowerCase());
+    questions.push({
+      question,
+      why:
+        kind === "technical"
+          ? "Checks hands-on depth on this requirement."
+          : "Shows how they behave in practice.",
+      kind,
+      targetType: target.type,
+      targetId: target.id,
+      priority: reqs.find((r) => r.id === target.id)?.must ? 1 : 2,
+      sources: [target.source],
+    });
+  }
+  return { questions };
+}
+
+function prepGuide(t: string) {
+  const guides = [...t.matchAll(/^- q:(\d+) target (req|comp):([\w-]+) /gm)].map((m) => {
+    const source = {
+      kind: m[2] === "req" ? "requirement" : "competency",
+      id: m[3]!,
+      quote: null,
+      anchorLevel: null,
+    };
+    return {
+      questionIndex: Number(m[1]),
+      keyPoints: [
+        "A specific situation and their own part in it",
+        "The decision they made and the reason for it",
+        "What happened as a result, ideally with a number",
+      ].map((text) => ({ text, sources: [source] })),
+    };
+  });
+  return { guides };
+}
+
 const FAKE_PERSONA = {
   name: "Robin Avery",
   seniority: "Mid-level",
@@ -260,6 +406,18 @@ export function createFakeLiveProvider(
     .on(
       (r) => r.instructions.startsWith("You help a human interviewer during a live job interview"),
       (r) => ({ kind: "text", text: suggestLines(input(r)) }),
+    )
+    .on(
+      (r) => r.output?.name === "interviews_coverage_analyst",
+      (r) => ({ kind: "json", value: prepCoverage(input(r)) }),
+    )
+    .on(
+      (r) => r.output?.name === "interviews_question_writer",
+      (r) => ({ kind: "json", value: prepQuestions(input(r)) }),
+    )
+    .on(
+      (r) => r.output?.name === "interviews_answer_guide",
+      (r) => ({ kind: "json", value: prepGuide(input(r)) }),
     )
     .on(() => true, { kind: "json", value: {} });
 }
