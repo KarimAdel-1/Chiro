@@ -11,8 +11,9 @@ export default defineConfig({
   },
   test: {
     // Loopback only: no test may reach the network (spec 01, task 11.2).
-    setupFiles: ["@ii/shared/testing/no-network"],
-    include: ["src/**/*.test.ts", "test/**/*.test.ts"],
+    // Component tests opt into jsdom per file (`// @vitest-environment jsdom`).
+    setupFiles: ["@ii/shared/testing/no-network", "./test/dom-setup.ts"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "test/**/*.test.ts"],
     exclude: ["**/*.int.test.ts", "**/node_modules/**"],
     // Some tests import heavy server modules on first use; allow for a busy machine.
     testTimeout: 20_000,
