@@ -235,9 +235,9 @@ function Row({
                 Coverage {i.coverage}%
               </Pill>
             ) : null}
-            {i.reviewHref ? (
+            {i.status === "awaiting_review" || i.reviewHref ? (
               <Link
-                href={i.reviewHref}
+                href={i.reviewHref ?? `${briefing}/review`}
                 className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white"
               >
                 Review <Icon name="arrowRight" className="h-3.5 w-3.5" />
@@ -252,7 +252,16 @@ function Row({
             )}
           </>
         ) : (
-          <Pill tone="green">Done</Pill>
+          <>
+            <Pill tone="green">Done</Pill>
+            {/* Spec 03: the approved report. */}
+            <Link
+              href={`${briefing}/review`}
+              className="flex h-9 items-center rounded-full border border-line px-3.5 text-[12.5px] font-medium hover:bg-surface"
+            >
+              Report
+            </Link>
+          </>
         )}
       </div>
     </li>

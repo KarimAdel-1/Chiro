@@ -28,11 +28,17 @@ async function reviewUrl(page) {
   for (const tab of [/Awaiting review/, /Completed/]) {
     await page.getByRole("button", { name: tab }).click();
     await page.waitForTimeout(600);
-    const open = page.getByRole("link", { name: "Open", exact: true }).first();
+    // The seeded finished interview is the Screening round (other finished rounds may come from
+    // desktop E2E runs).
+    const open = page
+      .getByRole("listitem")
+      .filter({ hasText: "Screening" })
+      .getByRole("link", { name: /^(Review|Report)$/ })
+      .first();
     if (await open.isVisible().catch(() => false)) {
       await open.click();
-      await page.waitForURL(/interviews\/[0-9a-f-]{36}$/, { timeout: 120000 });
-      return page.url();
+      await page.waitForURL(/interviews\/[0-9a-f-]{36}\/review$/, { timeout: 120000 });
+      return page.url().replace(/\/review$/, "");
     }
   }
   throw new Error("no finished interview on the board");

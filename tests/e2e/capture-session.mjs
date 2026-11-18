@@ -40,8 +40,15 @@ async function run(viewport, mobile, prefix) {
   await page.getByRole("button", { name: /Awaiting review/ }).click();
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${outDir}/${prefix}-board-review.png`, fullPage: !mobile });
-  await page.getByRole("link", { name: "Open", exact: true }).first().click();
-  await page.waitForURL(/interviews\/[0-9a-f-]{36}$/, { timeout: 120000 });
+  // The row links to the review (spec 03); the session section is on the interview page.
+  const review = await page
+    .getByRole("link", { name: "Review", exact: true })
+    .first()
+    .getAttribute("href");
+  await page.goto(`${base}${review.replace(/\/review$/, "")}`, {
+    waitUntil: "load",
+    timeout: 180000,
+  });
   await page.addStyleTag({ content: hideDev });
   await page
     .getByText("Transcript only")
