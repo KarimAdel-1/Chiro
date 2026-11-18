@@ -17,6 +17,7 @@ import {
   listClaims,
   listClashes,
   listCompetencies,
+  listReports,
   overrideVerdict,
   recordAudit,
   recordRatingOpened,
@@ -45,7 +46,7 @@ import type {
   ScoreView,
 } from "@/lib/views/assessments";
 import { aiEnabled, getWorkflowStarter, mapAiStartError } from "../ai";
-import { requireInterview } from "./interview-access";
+import { interviewViewer, requireInterview } from "./interview-access";
 import { requireVisibleApplication } from "./applications";
 
 /**
@@ -543,6 +544,37 @@ export async function approveAssessmentReport(
     metadata: { version: row.version, sessionId: assessment.sessionId },
   });
   return payloadFor(scope, role, assessment);
+}
+
+export type ReportListItem = {
+  assessmentId: string;
+  interviewId: string;
+  candidateName: string;
+  roleTitle: string;
+  status: "draft" | "needs_review" | "approved";
+  version: number;
+  summary: string;
+  updatedAt: string;
+  confirmedScore: number | null;
+};
+
+/** The Reports screen (task 6.3): reviewers see drafts; hiring managers approved ones (D7). */
+export async function listReportItems(scope: Scope, role: Role): Promise<ReportListItem[]> {
+  const viewer = await interviewViewer(scope, role);
+  const readOnly = role === "hiring_manager";
+  const rows = await listReports(scope, viewer, { approvedOnly: readOnly });
+  return rows.map((r) => ({
+    assessmentId: r.assessmentId,
+    interviewId: r.interviewId,
+    candidateName: r.candidateName,
+    roleTitle: r.roleTitle,
+    // Hiring managers see the approved version even while a newer draft exists.
+    status: readOnly ? "approved" : r.reportStatus,
+    version: r.version,
+    summary: readOnly && r.reportStatus !== "approved" ? "" : r.summary,
+    updatedAt: r.updatedAt.toISOString(),
+    confirmedScore: r.confirmedScore,
+  }));
 }
 
 /** The confirmed score of an application (D9); never a draft. */

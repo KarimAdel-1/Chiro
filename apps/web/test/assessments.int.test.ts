@@ -22,6 +22,7 @@ import * as reportApprove from "@/app/api/v1/workspaces/[workspaceId]/assessment
 import * as reportEdit from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/report/route";
 import * as applicationScore from "@/app/api/v1/workspaces/[workspaceId]/applications/[applicationId]/score/route";
 import * as sessionAssessment from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/assessment/route";
+import { listReportItems } from "@/server/services/assessments";
 import { call, makeWorkspace, newUser, type Member, type WorkspaceFixture } from "./helpers";
 import { makeCandidate, makeRole, scheduleAs, type RoleSetup } from "./interview-fixtures";
 
@@ -411,6 +412,34 @@ describe("reviewing (FR-604, FR-611, Req 7.4, D11)", () => {
     expect(JSON.stringify(events.map((e) => e.metadata))).not.toMatch(
       /production examples|Edited summary|Missed indexing/,
     );
+  });
+});
+
+describe("reports list (task 6.3)", () => {
+  it("lists the interview's report for reviewers; hiring managers only once approved", async () => {
+    const owner = await withWorkspace(
+      app.db,
+      { workspaceId: W.id, userId: W.members.owner.userId },
+      (s) => listReportItems(s, "owner"),
+    );
+    expect(owner).toEqual([
+      expect.objectContaining({ assessmentId, status: "draft", version: 2, confirmedScore: 100 }),
+    ]);
+    const hm = await withWorkspace(
+      app.db,
+      { workspaceId: W.id, userId: W.members.hiring_manager.userId },
+      (s) => listReportItems(s, "hiring_manager"),
+    );
+    // Version 2 is a draft, but version 1 was approved: the hiring manager sees it as approved.
+    expect(hm).toEqual([
+      expect.objectContaining({ assessmentId, status: "approved", summary: "" }),
+    ]);
+    const other = await withWorkspace(
+      app.db,
+      { workspaceId: W.id, userId: otherInterviewer.userId },
+      (s) => listReportItems(s, "interviewer"),
+    );
+    expect(other).toEqual([]);
   });
 });
 

@@ -1,35 +1,21 @@
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { ReportReview } from "@/components/app/report-review";
-import { answersFor, candidateById, reportById, roleById } from "@/lib/demo/app-data";
+import { getAssessment } from "@ii/database";
+import { can } from "@ii/shared";
+import { notFound, redirect } from "next/navigation";
+import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ reportId: string }>;
-}): Promise<Metadata> {
-  const { reportId } = await params;
-  const r = reportById(reportId);
-  return { title: r ? `Report · ${candidateById(r.candidateId)?.name}` : "Report" };
-}
-
+/**
+ * A report link (`reportId` is the assessment): the report lives on its interview's review page,
+ * which applies who may see what (D7).
+ */
 export default async function ReportPage({
   params,
 }: {
   params: Promise<{ workspace: string; reportId: string }>;
 }) {
-  const { workspace, reportId } = await params;
-  const report = reportById(reportId);
-  if (!report) notFound();
-  const candidate = candidateById(report.candidateId)!;
-  const role = roleById(report.roleId)!;
-  return (
-    <ReportReview
-      base={`/app/${workspace}`}
-      report={report}
-      candidate={candidate}
-      role={role}
-      answers={answersFor(role.id)}
-    />
-  );
+  const { workspace: slug, reportId } = await params;
+  const { user, workspace } = await requireWorkspace(slug);
+  if (!can(workspace.role, "assessments.read") || !/^[0-9a-f-]{36}$/i.test(reportId)) notFound();
+  const a = await withPageWorkspace(workspace, user, (scope) => getAssessment(scope, reportId));
+  if (!a?.interviewId) notFound();
+  redirect(`/app/${slug}/interviews/${a.interviewId}/review`);
 }

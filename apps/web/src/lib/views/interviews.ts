@@ -180,7 +180,12 @@ export type Interview = {
 };
 
 /** Spec 06: the latest session's state, from the page load or the dashboard socket. */
-export type SessionState = { status: InterviewStatus; failureCode?: string | null };
+export type SessionState = {
+  status: InterviewStatus;
+  failureCode?: string | null;
+  /** Spec 03: the interview's report is approved (Awaiting review → Completed). */
+  reportApproved?: boolean;
+};
 
 const FAILURES: Record<string, string> = {
   UPLOAD_FAILED: "The recording didn't upload. The desktop app retries it.",
@@ -197,7 +202,7 @@ export function failureMessage(code: string | null | undefined): string {
  * the row leaves the board (cancelled).
  */
 export function withSessionState(row: Interview, s: SessionState): Interview | null {
-  const status = toBoardStatus(s.status, { reportApproved: false });
+  const status = toBoardStatus(s.status, { reportApproved: s.reportApproved ?? false });
   if (!status) return null;
   return {
     ...row,
@@ -211,7 +216,10 @@ export function withSessionState(row: Interview, s: SessionState): Interview | n
 /** Board rows from interview views; cancelled interviews are left out. */
 export function toBoardInterviews(
   views: readonly InterviewView[],
-  sessions: ReadonlyMap<string, { failureCode: string | null }> = new Map(),
+  sessions: ReadonlyMap<
+    string,
+    { failureCode: string | null; reportApproved?: boolean }
+  > = new Map(),
 ): Interview[] {
   return views.flatMap((v) => {
     const status = toBoardStatus(v.status, { reportApproved: false });
@@ -230,7 +238,11 @@ export function toBoardInterviews(
         status,
         prepStatus: v.prepStatus,
       },
-      { status: v.status, failureCode: sessions.get(v.id)?.failureCode },
+      {
+        status: v.status,
+        failureCode: sessions.get(v.id)?.failureCode,
+        reportApproved: sessions.get(v.id)?.reportApproved,
+      },
     );
     return row ? [row] : [];
   });

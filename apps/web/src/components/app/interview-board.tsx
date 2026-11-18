@@ -43,7 +43,8 @@ export function InterviewBoard({
     setInterviews((rows) =>
       rows.flatMap((r) => {
         if (r.id !== interviewId) return [r];
-        const next = withSessionState(r, s);
+        // The feed knows sessions, not reports: a row already Completed stays Completed.
+        const next = withSessionState(r, { ...s, reportApproved: r.status === "completed" });
         return next ? [next] : [];
       }),
     );

@@ -40,6 +40,10 @@ describe("withSessionState (Req 26.1)", () => {
       failedReason: failureMessage("UPLOAD_ABANDONED"),
     });
     expect(withSessionState(row, { status: "cancelled" })).toBeNull();
+    // Spec 03: an approved report moves a finished interview to Completed.
+    expect(withSessionState(row, { status: "completed", reportApproved: true })).toMatchObject({
+      status: "completed",
+    });
     expect(failureMessage(null)).toBe("The session didn't finish.");
   });
 });

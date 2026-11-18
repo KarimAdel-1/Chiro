@@ -383,6 +383,106 @@ export async function listAssessmentStates(
   return out;
 }
 
+export type ReportRow = {
+  assessmentId: string;
+  sessionId: string;
+  interviewId: string;
+  candidateId: string;
+  candidateName: string;
+  roleId: string;
+  roleTitle: string;
+  reportStatus: "draft" | "needs_review" | "approved";
+  version: number;
+  summary: string;
+  updatedAt: Date;
+  confirmedScore: number | null;
+  confirmedCoverage: number | null;
+  hasApproved: boolean;
+};
+
+/**
+ * The Reports screen (spec 03 task 6.3): current assessments of real interviews, newest first,
+ * with their latest report version and confirmed score. `viewer` limits them like interviews
+ * (assigned interviews; assigned roles); `approvedOnly` for hiring managers (D7).
+ */
+export async function listReports(
+  scope: Scope,
+  viewer:
+    | { kind: "all" }
+    | { kind: "participant"; userId: string }
+    | { kind: "roles"; roleIds: string[] },
+  opts: { approvedOnly: boolean; limit?: number },
+): Promise<ReportRow[]> {
+  const filter =
+    viewer.kind === "participant"
+      ? sql`AND EXISTS (SELECT 1 FROM interview_participants p
+               WHERE p.workspace_id = a.workspace_id AND p.interview_id = a.interview_id
+                 AND p.user_id = ${viewer.userId})`
+      : viewer.kind === "roles"
+        ? viewer.roleIds.length
+          ? sql`AND ap.job_role_id IN (${sql.join(
+              viewer.roleIds.map((id) => sql`${id}::uuid`),
+              sql`, `,
+            )})`
+          : sql`AND false`
+        : sql``;
+  const res = await scope.tx.execute<{
+    assessment_id: string;
+    session_id: string;
+    interview_id: string;
+    candidate_id: string;
+    candidate_name: string;
+    role_id: string;
+    role_title: string;
+    report_status: "draft" | "needs_review" | "approved";
+    version: number;
+    summary: string | null;
+    updated_at: Date | string;
+    confirmed_score: number | null;
+    confirmed_coverage: string | number | null;
+    has_approved: boolean;
+  }>(sql`
+    SELECT a.id AS assessment_id, a.session_id, a.interview_id, c.id AS candidate_id,
+           c.full_name AS candidate_name, jr.id AS role_id, jr.title AS role_title,
+           r.status AS report_status, r.version, r.sections ->> 'summary' AS summary,
+           GREATEST(a.updated_at, r.created_at, COALESCE(r.edited_at, r.created_at),
+                    COALESCE(r.approved_at, r.created_at)) AS updated_at,
+           cs.score AS confirmed_score, cs.coverage AS confirmed_coverage,
+           EXISTS (SELECT 1 FROM assessment_reports x
+                   WHERE x.assessment_id = a.id AND x.status = 'approved') AS has_approved
+    FROM assessments a
+    JOIN applications ap ON ap.workspace_id = a.workspace_id AND ap.id = a.application_id
+    JOIN candidates c ON c.workspace_id = a.workspace_id AND c.id = ap.candidate_id
+    JOIN job_roles jr ON jr.workspace_id = a.workspace_id AND jr.id = ap.job_role_id
+    JOIN LATERAL (
+      SELECT status, version, sections, created_at, edited_at, approved_at
+      FROM assessment_reports x WHERE x.assessment_id = a.id ORDER BY version DESC LIMIT 1
+    ) r ON true
+    LEFT JOIN candidate_scores cs
+      ON cs.workspace_id = a.workspace_id AND cs.assessment_id = a.id AND cs.kind = 'confirmed'
+    WHERE a.workspace_id = ${ws(scope)} AND a.status <> 'superseded' AND a.practice = false
+      ${filter}
+      ${opts.approvedOnly ? sql`AND EXISTS (SELECT 1 FROM assessment_reports x WHERE x.assessment_id = a.id AND x.status = 'approved')` : sql``}
+    ORDER BY updated_at DESC
+    LIMIT ${opts.limit ?? 100}`);
+  return res.rows.map((r) => ({
+    assessmentId: r.assessment_id,
+    sessionId: r.session_id,
+    interviewId: r.interview_id,
+    candidateId: r.candidate_id,
+    candidateName: r.candidate_name,
+    roleId: r.role_id,
+    roleTitle: r.role_title,
+    reportStatus: r.report_status,
+    version: r.version,
+    summary: r.summary ?? "",
+    updatedAt: new Date(r.updated_at),
+    confirmedScore: r.confirmed_score,
+    confirmedCoverage: r.confirmed_coverage === null ? null : Number(r.confirmed_coverage),
+    hasApproved: r.has_approved,
+  }));
+}
+
 /* -------------------------------------------------------------------------------- review */
 
 /** Record that the reviewer opened a rating (FR-611). Idempotent. */

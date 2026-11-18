@@ -45,7 +45,7 @@ await d.waitForTimeout(3200);
 await d.screenshot({ path: `${outDir}/landing-dashboard.png` });
 await signIn(d);
 await shot(d, "/app/northwind", "app-dashboard.png");
-await shot(d, "/app/northwind/reports/r1", "app-report-review.png");
+await shot(d, "/app/northwind/reports", "app-report-review.png");
 await shot(d, "/app/northwind/candidates/maya-okafor", "app-candidate.png");
 
 // Phone

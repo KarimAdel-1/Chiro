@@ -1,3 +1,4 @@
+import { listAssessmentStates, listLatestSessions } from "@ii/database";
 import { can } from "@ii/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -19,7 +20,7 @@ import { cx } from "@/components/ui";
 import { InterviewSchedule } from "@/components/app/interview-schedule";
 import { LocalDateTime } from "@/components/app/local-time";
 import { prepLabel } from "@/components/app/prep-status";
-import { CANDIDATES, REPORTS, ROLES } from "@/lib/demo/app-data";
+import { CANDIDATES, ROLES } from "@/lib/demo/app-data";
 import { candidateSearch } from "@/lib/links";
 import { toBoardInterviews } from "@/lib/views/interviews";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
@@ -49,9 +50,32 @@ export default async function DashboardPage({
           from: new Date(now - 24 * 60 * 60 * 1000).toISOString(),
         });
         const all = await listInterviewsFor(scope, workspace.role, {});
+        const sessions = await listLatestSessions(
+          scope,
+          all.items.filter((v) => v.status !== "scheduled").map((v) => v.id),
+        );
+        const states = await listAssessmentStates(
+          scope,
+          sessions.map((x) => x.id),
+        );
+        const bySession = new Map(
+          sessions.flatMap((x) =>
+            x.interviewId
+              ? [
+                  [
+                    x.interviewId,
+                    {
+                      failureCode: x.failureCode,
+                      reportApproved: states.get(x.id)?.status === "approved",
+                    },
+                  ] as const,
+                ]
+              : [],
+          ),
+        );
         return {
           upcoming: upcoming.items,
-          board: toBoardInterviews(all.items),
+          board: toBoardInterviews(all.items, bySession),
           kinds: (await getScheduleOptions(scope)).roundTypes.map((r) => r.label),
         };
       })
@@ -59,7 +83,8 @@ export default async function DashboardPage({
   const toReview = iv.board.filter(
     (i) => i.status === "awaiting_review" || i.status === "failed",
   ).length;
-  const awaiting = toReview + REPORTS.filter((r) => r.status !== "approved").length;
+  // Interviews whose report isn't approved yet (spec 03): the board's Awaiting review tab.
+  const awaiting = toReview;
   const schedule = iv.upcoming.map((v) => ({
     id: v.id,
     scheduledAt: v.scheduledAt,

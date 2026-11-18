@@ -10,7 +10,7 @@ import { ScheduleInterviewButton } from "@/components/app/schedule-interview";
 import { DesktopAppCard } from "@/components/app/widgets";
 import { Icon } from "@/components/icons";
 import { Avatar } from "@/components/marketing/animated/kit";
-import { listLatestSessions } from "@ii/database";
+import { listAssessmentStates, listLatestSessions } from "@ii/database";
 import { toBoardInterviews, type InterviewView } from "@/lib/views/interviews";
 import { getEnv } from "@/server/env";
 import { realtimeUrl } from "@/server/realtime-url";
@@ -66,10 +66,27 @@ export default async function InterviewsPage({
     const detail = next ? await getInterviewDetail(scope, role, next.id) : null;
     const plan = next && readPlan ? await getPlan(scope, role, next.id) : null;
     const options = await getScheduleOptions(scope);
+    // Spec 03: an approved report moves the interview from Awaiting review to Completed.
+    const states = await listAssessmentStates(
+      scope,
+      sessions.map((s) => s.id),
+    );
     return {
       views,
       sessions: new Map(
-        sessions.flatMap((s) => (s.interviewId ? [[s.interviewId, s] as const] : [])),
+        sessions.flatMap((s) =>
+          s.interviewId
+            ? [
+                [
+                  s.interviewId,
+                  {
+                    failureCode: s.failureCode,
+                    reportApproved: states.get(s.id)?.status === "approved",
+                  },
+                ] as const,
+              ]
+            : [],
+        ),
       ),
       next,
       detail,
