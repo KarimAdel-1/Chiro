@@ -163,6 +163,9 @@ export function speakerRole(
 ): SpeakerRole {
   const assigned = map.get(seg.speaker);
   if (assigned) return assigned;
+  // A line the interviewer labelled (in person, or a correction).
+  if (seg.speaker === "candidate") return "candidate";
+  if (seg.speaker === "other") return "other";
   if (seg.channel === "synthetic" || seg.channel === "system") return "candidate";
   if (seg.channel === "mic")
     return seg.speaker === "mic" || seg.speaker === "interviewer" ? "interviewer" : "other";

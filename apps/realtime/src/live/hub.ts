@@ -24,6 +24,7 @@ import {
   setCoverageOverride,
   setRollingSummary,
   setSessionCopilotRun,
+  setSegmentSpeaker,
   setSpeakerRole,
   touchSession,
   transitionSession,
@@ -322,6 +323,33 @@ export class LiveSession {
             serverSeq: 0,
             segmentId: row.id,
             text: row.text ?? undefined,
+          });
+        return;
+      }
+      case "segment.speaker": {
+        const row = await this.scoped(async (s) => {
+          const r = await setSegmentSpeaker(
+            s,
+            this.session.id,
+            msg.segmentId,
+            msg.role,
+            this.userId,
+          );
+          if (r)
+            await recordAudit(s, {
+              action: "transcript.speaker_changed",
+              resourceType: "session",
+              resourceId: this.session.id,
+              metadata: { role: msg.role },
+            });
+          return r;
+        });
+        if (row)
+          this.push({
+            type: "transcript.updated",
+            serverSeq: 0,
+            segmentId: row.id,
+            speaker: msg.role,
           });
         return;
       }

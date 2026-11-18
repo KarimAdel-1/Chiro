@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { speakerRole } from "../src/live/context";
 import { TurnController, type Timers, type Turn } from "../src/live/turns";
 
 /** Spec 06 task 7.5: turn end on a switch and on the client-measured gap (D8 revised). */
@@ -101,5 +102,15 @@ describe("TurnController", () => {
         },
       ),
     );
+  });
+});
+
+describe("speakerRole (in person, D29 manual labels)", () => {
+  it("treats a line the interviewer labelled as theirs", () => {
+    const none = new Map();
+    expect(speakerRole({ channel: "mic", speaker: "candidate" }, none)).toBe("candidate");
+    expect(speakerRole({ channel: "mic", speaker: "interviewer" }, none)).toBe("interviewer");
+    expect(speakerRole({ channel: "mic", speaker: "pending" }, none)).toBe("other");
+    expect(speakerRole({ channel: "system", speaker: "system" }, none)).toBe("candidate");
   });
 });

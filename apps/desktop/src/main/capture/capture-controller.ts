@@ -132,6 +132,11 @@ export class CaptureController {
   /** Warnings that stay until their cause ends (level updates come every 100 ms). */
   private sticky = new Set<"access_lost" | "max_duration" | "long_silence">();
   private live: Live | null = null;
+  /**
+   * In person, until speaker labels exist (D29): who the interviewer says is speaking. Pieces
+   * are labelled with it as they're transcribed; "pending" until the first click.
+   */
+  private inPersonSpeaker: "interviewer" | "candidate" | null = null;
   /** The session being ended: its recorders' last chunks still arrive after End. */
   private ending: Live | null = null;
   private stoppedWaiters: (() => void)[] = [];
@@ -440,6 +445,7 @@ export class CaptureController {
     this.phase = "live";
     this.lastVoiceAt = this.now();
     this.silencePrompted = false;
+    this.inPersonSpeaker = null;
     this.sticky.clear();
     for (const channel of this.channels()) {
       live.stt[channel] = this.deps.stt({
@@ -533,7 +539,11 @@ export class CaptureController {
       return; // D28: the candidate's voice through the speakers, not the interviewer.
     }
     const speaker =
-      channel === "system" ? "system" : live.mode === "video_call" ? "interviewer" : "pending";
+      channel === "system"
+        ? "system"
+        : live.mode === "video_call"
+          ? "interviewer"
+          : (this.inPersonSpeaker ?? "pending");
     const seg = {
       type: "segment.final" as const,
       seq: ++live.seq,
@@ -554,6 +564,12 @@ export class CaptureController {
       endMs: seg.endMs,
       text: seg.text,
     });
+  }
+
+  /** In person: the interviewer marks who is speaking now (one click, Req 8.4). */
+  setSpeaker(speaker: "interviewer" | "candidate"): { speaker: string } {
+    this.inPersonSpeaker = speaker;
+    return { speaker };
   }
 
   send(m: ClientMessage) {

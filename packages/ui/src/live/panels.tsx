@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CoverageItem, LiveSourceRef, SuggestionOut } from "@ii/validation";
 import { Avatar, cx, LiveIcon, Panel, PanelHeader, Pill, Voice, type Tone } from "./primitives";
 
@@ -29,6 +29,79 @@ export const mmss = (ms: number) => {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
+const STORED = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** One line's text, editable in place (Req 22.1: the copilot reads the corrected text). */
+function LineText({
+  line,
+  onEdit,
+}: {
+  line: TranscriptLine;
+  onEdit?: (id: string, text: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(line.text);
+  const editable = !!onEdit && !line.live && STORED.test(line.id);
+  if (editing && editable)
+    return (
+      <form
+        className="mt-1 grid gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const text = draft.trim();
+          if (text && text !== line.text) onEdit!(line.id, text);
+          setEditing(false);
+        }}
+      >
+        <textarea
+          aria-label="Edit this line"
+          autoFocus
+          rows={2}
+          maxLength={4000}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setEditing(false);
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+          className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px] leading-[1.5] focus:outline-none focus:ring-2 focus:ring-accent/30"
+        />
+        <span className="flex gap-2 text-[12px]">
+          <button type="submit" className="rounded-full bg-ink px-3 py-1 font-medium text-white">
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing(false)}
+            className="rounded-full px-3 py-1 text-muted hover:text-ink"
+          >
+            Cancel
+          </button>
+        </span>
+      </form>
+    );
+  return (
+    <p className={cx("mt-1 text-[14px] leading-[1.55] text-ink", line.live && "text-muted")}>
+      {line.text}
+      {editable ? (
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(line.text);
+            setEditing(true);
+          }}
+          className="ml-2 align-baseline text-[11.5px] text-subtle underline-offset-2 hover:text-ink hover:underline"
+        >
+          Edit
+        </button>
+      ) : null}
+    </p>
+  );
+}
+
 export function TranscriptPanel({
   lines,
   title = "Transcript",
@@ -36,6 +109,8 @@ export function TranscriptPanel({
   footer,
   className,
   live = true,
+  onSpeaker,
+  onEdit,
 }: {
   lines: TranscriptLine[];
   title?: string;
@@ -43,6 +118,10 @@ export function TranscriptPanel({
   footer?: ReactNode;
   className?: string;
   live?: boolean;
+  /** Correct who said a stored line (in person, until speaker labels exist). */
+  onSpeaker?: (id: string, who: "interviewer" | "candidate") => void;
+  /** Correct a stored line's text. */
+  onEdit?: (id: string, text: string) => void;
 }) {
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
@@ -93,12 +172,33 @@ export function TranscriptPanel({
                   <span className="tabular-nums">{mmss(l.atMs)}</span>
                   {l.note ? <span>{l.note}</span> : null}
                   {l.live ? <Voice className="ml-1" /> : null}
+                  {onSpeaker && !l.live && STORED.test(l.id) ? (
+                    <span className="flex gap-1" role="group" aria-label="Who said this">
+                      {(
+                        [
+                          ["interviewer", "You"],
+                          ["candidate", "Candidate"],
+                        ] as const
+                      ).map(([who, label]) => (
+                        <button
+                          key={who}
+                          type="button"
+                          aria-pressed={!l.pending && l.who === who}
+                          onClick={() => onSpeaker(l.id, who)}
+                          className={cx(
+                            "rounded-full px-2 py-0.5 text-[11px]",
+                            !l.pending && l.who === who
+                              ? "bg-ink text-white"
+                              : "bg-surface text-muted hover:text-ink",
+                          )}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </span>
+                  ) : null}
                 </p>
-                <p
-                  className={cx("mt-1 text-[14px] leading-[1.55] text-ink", l.live && "text-muted")}
-                >
-                  {l.text}
-                </p>
+                <LineText line={l} onEdit={onEdit} />
               </div>
             </motion.li>
           ))

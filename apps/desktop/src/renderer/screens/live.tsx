@@ -1,5 +1,6 @@
 import {
   CoveragePanel,
+  cx,
   StatusDot,
   SuggestionsPanel,
   TranscriptPanel,
@@ -50,10 +51,12 @@ export function Live({
 }) {
   const [compact, setCompact] = useState(false);
   const [silenceDismissed, setSilenceDismissed] = useState(false);
+  /** In person: who the interviewer says is speaking (D29 labels don't exist yet). */
+  const [speaking, setSpeaking] = useState<"interviewer" | "candidate" | null>(null);
   const names = useMemo(() => ({ candidate: briefing.candidate.name, you: "You" }), [briefing]);
   const [state, dispatch] = useReducer(
     (s: LiveState, a: Action) =>
-      a.t === "server" ? onServer(s, a.m) : onTranscript(s, a.e, names),
+      a.t === "server" ? onServer(s, a.m, names) : onTranscript(s, a.e, names),
     initialLive,
   );
   const [cap, setCap] = useState<CaptureEvent | null>(null);
@@ -123,6 +126,30 @@ export function Live({
     setCompact(next);
   }
 
+  function markSpeaker(who: "interviewer" | "candidate") {
+    setSpeaking(who);
+    void call("capture:speaker", { speaker: who });
+  }
+
+  // In person: I = you are speaking, C = the candidate is (not while typing in a field).
+  useEffect(() => {
+    if (mode !== "in_person") return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "i" || e.key === "I") markSpeaker("interviewer");
+      if (e.key === "c" || e.key === "C") markSpeaker("candidate");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mode]);
+
+  const correctSpeaker = (id: string, who: "interviewer" | "candidate") =>
+    void call("copilot:send", { message: { type: "segment.speaker", segmentId: id, role: who } });
+  const editLine = (id: string, text: string) =>
+    void call("copilot:send", { message: { type: "transcript.edit", segmentId: id, text } });
+
   function flag() {
     void call("copilot:send", {
       message: {
@@ -164,6 +191,41 @@ export function Live({
           {ending ? "Ending…" : "End"}
         </Button>
       </div>
+      {mode === "in_person" ? (
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/80 px-4 py-2.5 text-[13px]"
+          role="group"
+          aria-label="Who's speaking"
+        >
+          <span className="font-medium">Who&apos;s speaking?</span>
+          {(
+            [
+              ["interviewer", "You", "I"],
+              ["candidate", briefing.candidate.name, "C"],
+            ] as const
+          ).map(([who, label, key]) => (
+            <button
+              key={who}
+              type="button"
+              aria-pressed={speaking === who}
+              aria-keyshortcuts={key}
+              onClick={() => markSpeaker(who)}
+              className={cx(
+                "flex h-9 items-center gap-2 rounded-full px-4",
+                speaking === who ? "bg-ink text-white" : "border border-line/70 bg-white text-ink",
+              )}
+            >
+              {label}
+              <kbd className="rounded bg-black/10 px-1.5 text-[11px]">{key}</kbd>
+            </button>
+          ))}
+          <span className="text-[12px] text-subtle">
+            {speaking
+              ? "New lines get this speaker. Fix any line in the transcript."
+              : 'Pick who\'s speaking: until then lines show "Speaker?" and suggestions wait.'}
+          </span>
+        </div>
+      ) : null}
       {cap?.stt === "reconnecting" || cap?.stt === "unavailable" ? (
         <Notice tone="warning">Transcription is reconnecting. Recording continues.</Notice>
       ) : null}
@@ -215,7 +277,11 @@ export function Live({
             ) : null;
           })()
         ) : (
-          <TranscriptPanel lines={[...state.lines, ...partials]} />
+          <TranscriptPanel
+            lines={[...state.lines, ...partials]}
+            onEdit={editLine}
+            onSpeaker={mode === "in_person" ? correctSpeaker : undefined}
+          />
         )}
         <SuggestionsPanel
           compact={compact}

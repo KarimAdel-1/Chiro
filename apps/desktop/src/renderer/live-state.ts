@@ -64,7 +64,7 @@ export function onTranscript(s: LiveState, e: TranscriptEvent, names: Names): Li
   };
 }
 
-export function onServer(s: LiveState, m: ServerMessage): LiveState {
+export function onServer(s: LiveState, m: ServerMessage, names?: Names): LiveState {
   switch (m.type) {
     case "session.joined":
       return {
@@ -86,7 +86,29 @@ export function onServer(s: LiveState, m: ServerMessage): LiveState {
     case "transcript.updated":
       return {
         ...s,
-        lines: s.lines.map((l) => (l.id === m.segmentId ? { ...l, text: m.text ?? l.text } : l)),
+        lines: s.lines.map((l) => {
+          if (l.id !== m.segmentId) return l;
+          const next = { ...l, text: m.text ?? l.text };
+          if (!m.speaker) return next;
+          // A corrected speaker (in person, or a fix by the interviewer).
+          const w =
+            m.speaker === "candidate"
+              ? "candidate"
+              : m.speaker === "interviewer"
+                ? "interviewer"
+                : "other";
+          return {
+            ...next,
+            who: w,
+            pending: m.speaker === "pending",
+            name:
+              w === "candidate"
+                ? (names?.candidate ?? l.name)
+                : w === "interviewer"
+                  ? (names?.you ?? l.name)
+                  : "Speaker?",
+          };
+        }),
       };
     case "suggestions.update":
     case "suggestions.append": {

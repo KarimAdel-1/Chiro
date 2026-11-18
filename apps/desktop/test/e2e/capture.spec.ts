@@ -161,6 +161,15 @@ test("in person: audio check, consent, live transcript, End", async () => {
   await expect.poll(() => api.seen.segments.length, { timeout: 20_000 }).toBeGreaterThan(0);
   expect(api.seen.segments[0]).toMatchObject({ seq: 1 });
   await expect(page.getByText("Speaker?").first()).toBeVisible();
+  // In person: one key marks the candidate as speaking; new lines get that speaker (D29 manual).
+  await page.keyboard.press("c");
+  await expect(page.getByRole("button", { name: /Maya Okafor/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect
+    .poll(() => api.seen.segments.some((x) => x.speaker === "candidate"), { timeout: 20_000 })
+    .toBe(true);
   await expect(page.getByText("Recording", { exact: true })).toBeVisible();
   await shot("live");
 

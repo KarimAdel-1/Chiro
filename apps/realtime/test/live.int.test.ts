@@ -217,6 +217,33 @@ describe("a live interview turn on the fake copilot", () => {
     expect(c.of("suggestion.state").filter((m) => m.suggestionId === first.id)).toHaveLength(1);
   });
 
+  it("stores a corrected speaker for one line, audits it and pushes the change (in person)", async () => {
+    c.send({
+      type: "segment.final",
+      seq: 60,
+      channel: "mic",
+      speaker: "pending",
+      startMs: 60_000,
+      endMs: 61_000,
+      text: "I led the payments team for two years.",
+      silenceMs: 0,
+    });
+    const ack = await c.next((m) => m.type === "segment.ack" && m.seq === 60);
+    const segmentId = ack.segmentId as string;
+    c.send({ type: "segment.speaker", segmentId, role: "candidate" });
+    await c.next(
+      (m) =>
+        m.type === "transcript.updated" && m.segmentId === segmentId && m.speaker === "candidate",
+    );
+    const aCtx = { workspaceId: A.workspaceId, userId: A.interviewerId };
+    const seg = (await withWorkspace(db, aCtx, (s) => listSegments(s, aSession.id))).find(
+      (x) => x.id === segmentId,
+    );
+    expect(seg?.speaker).toBe("candidate");
+    const audit = await withWorkspace(db, aCtx, (s) => s.tx.select().from(schema.auditEvents));
+    expect(audit.some((a) => a.action === "transcript.speaker_changed")).toBe(true);
+  });
+
   it("explains a term from the cache the second time without a model call", async () => {
     c.send({ type: "term.explain", requestId: "t1", term: "Idempotency" });
     const a = await c.next((m) => m.type === "term.explanation" && m.requestId === "t1");

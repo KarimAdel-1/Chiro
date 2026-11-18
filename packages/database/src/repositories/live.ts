@@ -115,6 +115,31 @@ export async function listSegments(
 }
 
 /** A person's correction (Req 14): the first edit keeps the original text. */
+/**
+ * Sets who said one segment: the interviewer's correction, or a label once in-person labelling
+ * exists (D29). The text is untouched.
+ */
+export async function setSegmentSpeaker(
+  scope: Scope,
+  sessionId: string,
+  segmentId: string,
+  speaker: string,
+  userId: string,
+): Promise<TranscriptSegment | null> {
+  const [row] = await scope.tx
+    .update(transcriptSegments)
+    .set({ speaker, editedBy: userId, editedAt: new Date() })
+    .where(
+      and(
+        eq(transcriptSegments.workspaceId, ws(scope)),
+        eq(transcriptSegments.sessionId, sessionId),
+        eq(transcriptSegments.id, segmentId),
+      ),
+    )
+    .returning();
+  return row ?? null;
+}
+
 export async function editSegmentText(
   scope: Scope,
   sessionId: string,
@@ -140,25 +165,6 @@ export async function editSegmentText(
     )
     .returning();
   return row ?? null;
-}
-
-/** Relabel a pending in-person segment once its speaker label arrives (D29). */
-export async function setSegmentSpeaker(
-  scope: Scope,
-  sessionId: string,
-  segmentId: string,
-  speaker: string,
-): Promise<void> {
-  await scope.tx
-    .update(transcriptSegments)
-    .set({ speaker })
-    .where(
-      and(
-        eq(transcriptSegments.workspaceId, ws(scope)),
-        eq(transcriptSegments.sessionId, sessionId),
-        eq(transcriptSegments.id, segmentId),
-      ),
-    );
 }
 
 /* -------------------------------------------------------------------------------- coverage */

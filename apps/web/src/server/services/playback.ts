@@ -62,6 +62,7 @@ function roleOf(
   const assigned = map.get(seg.speaker);
   if (assigned === "interviewer" || assigned === "candidate" || assigned === "other")
     return assigned;
+  if (seg.speaker === "candidate") return "candidate";
   if (seg.channel === "system" || seg.channel === "synthetic") return "candidate";
   if (seg.speaker === "mic" || seg.speaker === "interviewer") return "interviewer";
   return "other";

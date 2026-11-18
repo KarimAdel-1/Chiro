@@ -74,6 +74,30 @@ describe("live reducer", () => {
     expect(s.lines[0]).toMatchObject({ who: "other", name: "Speaker?", pending: true });
   });
 
+  it("applies a corrected speaker from the server", () => {
+    const id = randomUUID();
+    let s = onTranscript(
+      initialLive,
+      {
+        kind: "final",
+        seq: 1,
+        channel: "mic",
+        speaker: "pending",
+        startMs: 0,
+        endMs: 900,
+        text: "I led the team.",
+      },
+      names,
+    );
+    s = onServer(s, { type: "segment.ack", seq: 1, segmentId: id });
+    s = onServer(
+      s,
+      { type: "transcript.updated", serverSeq: 2, segmentId: id, speaker: "candidate" },
+      names,
+    );
+    expect(s.lines[0]).toMatchObject({ who: "candidate", name: "Maya Okafor", pending: false });
+  });
+
   it("ends on a non-running session status", () => {
     expect(
       onServer(initialLive, { type: "session.status", serverSeq: 1, status: "syncing" } as never)

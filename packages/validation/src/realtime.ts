@@ -60,6 +60,12 @@ export const ClientMessage = z.discriminatedUnion("type", [
     segmentId: z.uuid(),
     text: z.string().min(1).max(4_000),
   }),
+  /** Who said one line (in person without speaker labels: the interviewer corrects it). */
+  z.strictObject({
+    type: z.literal("segment.speaker"),
+    segmentId: z.uuid(),
+    role: SpeakerRole,
+  }),
   z.strictObject({
     type: z.literal("speaker.assign"),
     speaker: z.string().min(1).max(32),

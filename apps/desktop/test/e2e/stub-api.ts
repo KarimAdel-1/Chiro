@@ -22,7 +22,7 @@ export type StubApi = {
   seen: {
     userAgent: string[];
     posts: string[];
-    segments: { seq: number; text: string }[];
+    segments: { seq: number; text: string; speaker: string }[];
     stored: Map<string, Buffer>;
     records: unknown[];
     events: string[];
@@ -234,7 +234,12 @@ export async function startStubApi(): Promise<StubApi> {
   rt.on("connection", (ws, req) => {
     if (req.headers.authorization !== `Bearer ${TOKEN}`) return ws.close(4401);
     ws.on("message", (raw) => {
-      const m = JSON.parse(String(raw)) as { type: string; seq?: number; text?: string };
+      const m = JSON.parse(String(raw)) as {
+        type: string;
+        seq?: number;
+        text?: string;
+        speaker?: string;
+      };
       if (m.type === "session.join")
         ws.send(
           JSON.stringify({
@@ -247,7 +252,7 @@ export async function startStubApi(): Promise<StubApi> {
           }),
         );
       if (m.type === "segment.final") {
-        seen.segments.push({ seq: m.seq!, text: m.text! });
+        seen.segments.push({ seq: m.seq!, text: m.text!, speaker: m.speaker! });
         ws.send(JSON.stringify({ type: "segment.ack", seq: m.seq, segmentId: randomUUID() }));
       }
     });

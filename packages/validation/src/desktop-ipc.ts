@@ -32,6 +32,8 @@ export const IPC_INVOKE = {
   }),
   /** Stops the audio check (nothing was recorded, stored or sent). */
   "capture:stopCheck": z.strictObject({}),
+  /** In person: who is speaking now, until speaker labels exist (D29). */
+  "capture:speaker": z.strictObject({ speaker: z.enum(["interviewer", "candidate"]) }),
   "capture:pause": z.strictObject({}),
   "capture:resume": z.strictObject({}),
   "capture:end": z.strictObject({}),
@@ -52,6 +54,7 @@ export const IPC_INVOKE = {
         "note.add",
         "coverage.set",
         "transcript.edit",
+        "segment.speaker",
         "speaker.assign",
         "term.explain",
       ].includes(m.type),

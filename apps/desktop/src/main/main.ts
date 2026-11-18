@@ -353,6 +353,7 @@ function registerIpc() {
       return { opened: true };
     },
     "capture:pause": async () => capture.pause(),
+    "capture:speaker": async ({ speaker }) => capture.setSpeaker(speaker),
     "capture:resume": async () => capture.resume(),
     "copilot:send": async ({ message }) => {
       capture.send(message);

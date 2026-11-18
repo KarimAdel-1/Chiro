@@ -262,6 +262,26 @@ describe("start (Req 5.5, 6, 7)", () => {
     expect(t.windowCmds.at(-1)).toEqual({ type: "stop" });
   });
 
+  it("in person, labels new pieces with the speaker the interviewer picked", async () => {
+    const t = setup();
+    await t.ctl.start({
+      interviewId: INTERVIEW,
+      consentId: randomUUID(),
+      mode: "in_person",
+      screenShareWarningAcknowledged: null,
+    });
+    t.stts[0]!.final({ startMs: 0, endMs: 900, text: "Hello, thanks for coming in." });
+    t.ctl.setSpeaker("candidate");
+    t.stts[0]!.final({ startMs: 1000, endMs: 3000, text: "Thanks, glad to be here today." });
+    t.ctl.setSpeaker("interviewer");
+    t.stts[0]!.final({ startMs: 3500, endMs: 4500, text: "Let's start with your last role." });
+    expect(t.sent.map((m) => (m as { speaker: string }).speaker)).toEqual([
+      "pending",
+      "candidate",
+      "interviewer",
+    ]);
+  });
+
   it("in person, captures the microphone only and leaves speakers pending (D29)", async () => {
     const t = setup();
     await t.ctl.start({
