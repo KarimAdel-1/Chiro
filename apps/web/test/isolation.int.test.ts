@@ -30,6 +30,9 @@ import {
   insertConsent,
   startInterviewSession,
   insertAssessment,
+  insertKbChunk,
+  insertKbDocument,
+  QUESTION_BANK_SOURCE,
   getAssessmentDetail,
 } from "@ii/database";
 import { can, CV_MIME, type Permission } from "@ii/shared";
@@ -78,6 +81,8 @@ import * as captureSettings from "@/app/api/v1/workspaces/[workspaceId]/capture-
 import * as workspacePolicy from "@/app/api/v1/workspaces/[workspaceId]/policy/route";
 import * as rolePolicy from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/policy/route";
 import * as bankAnswers from "@/app/api/v1/workspaces/[workspaceId]/question-bank/answers/route";
+import * as bankQuestions from "@/app/api/v1/workspaces/[workspaceId]/question-bank/route";
+import * as bankQuestion from "@/app/api/v1/workspaces/[workspaceId]/question-bank/[questionId]/route";
 import * as sessionAssessment from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/assessment/route";
 import * as answerVerdict from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/answers/[answerId]/route";
 import * as ratingOpen from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/ratings/[ratingId]/open/route";
@@ -150,6 +155,7 @@ let bAssessmentId: string;
 let bAnswerId: string;
 let bRatingId: string;
 let bCheckId: string;
+let bQuestionId: string;
 
 type Ids = {
   workspaceId: string;
@@ -178,6 +184,8 @@ type Ids = {
   answerId: string;
   ratingId: string;
   checkId: string;
+  /** A question in the written question bank of B. */
+  questionId: string;
 };
 
 const competency = (name: string) => ({
@@ -391,6 +399,38 @@ const endpoints: Endpoint[] = [
     params: (i) => ({ workspaceId: i.workspaceId }),
     // B's ID inside the body: never a question bank of the workspace the request names.
     body: (i) => ({ kbDocumentId: i.documentId, chunkRef: "q1", keyPoints: ["A point"] }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/question-bank/route.ts",
+    method: "GET",
+    handler: bankQuestions.GET,
+    permission: "workspace.read",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+  },
+  {
+    route: "workspaces/[workspaceId]/question-bank/route.ts",
+    method: "POST",
+    handler: bankQuestions.POST,
+    permission: "workspace.read",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    body: () => ({ text: "How do you size a cache?", keyPoints: ["Hit rate"] }),
+  },
+  {
+    route: "workspaces/[workspaceId]/question-bank/[questionId]/route.ts",
+    method: "PATCH",
+    handler: bankQuestion.PATCH,
+    permission: "workspace.read",
+    params: (i) => ({ workspaceId: i.workspaceId, questionId: i.questionId }),
+    body: () => ({ text: "Changed by another workspace", keyPoints: [] }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/question-bank/[questionId]/route.ts",
+    method: "DELETE",
+    handler: bankQuestion.DELETE,
+    permission: "workspace.read",
+    params: (i) => ({ workspaceId: i.workspaceId, questionId: i.questionId }),
     hasResource: true,
   },
   // Spec 06: capture settings, the desktop list and briefing, consent, sessions and uploads.
@@ -1399,6 +1439,13 @@ beforeAll(async () => {
     bAnswerId = d.answers[0]!.id;
     bRatingId = d.ratings[0]!.id;
     bCheckId = d.policyChecks[0]!.id;
+    const bank = await insertKbDocument(s, {
+      kind: "question_bank",
+      title: "Question bank",
+      sourceRef: QUESTION_BANK_SOURCE,
+      contentHash: "manual",
+    });
+    bQuestionId = (await insertKbChunk(s, bank.id, "B's question about caching")).id;
   });
 });
 
@@ -1431,6 +1478,7 @@ const bIds = (): Ids => ({
   answerId: bAnswerId,
   ratingId: bRatingId,
   checkId: bCheckId,
+  questionId: bQuestionId,
 });
 
 describe("tenant isolation", () => {

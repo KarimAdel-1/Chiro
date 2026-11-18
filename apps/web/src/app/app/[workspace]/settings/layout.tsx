@@ -20,6 +20,7 @@ export default async function SettingsLayout({
     ...(can(workspace.role, "roles.read")
       ? [{ href: `${base}/policy`, label: "Assessment policy" }]
       : []),
+    { href: `${base}/question-bank`, label: "Question bank" },
     ...(can(workspace.role, "capture_settings.manage")
       ? [{ href: `${base}/recording`, label: "Recording & consent" }]
       : []),

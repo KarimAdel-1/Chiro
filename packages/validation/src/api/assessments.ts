@@ -219,3 +219,10 @@ export const QuestionBankAnswerInput = z.strictObject({
   chunkRef: z.string().min(1).max(120),
   keyPoints: z.array(z.string().trim().min(1).max(160)).min(1).max(6),
 });
+
+/** One question of the workspace question bank and its expected key points (task 3.3). */
+export const QuestionBankQuestionInput = z.strictObject({
+  text: z.string().trim().min(5).max(600),
+  keyPoints: z.array(z.string().trim().min(1).max(160)).max(6),
+});
+export type QuestionBankQuestionInput = z.infer<typeof QuestionBankQuestionInput>;

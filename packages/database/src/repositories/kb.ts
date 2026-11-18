@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Transaction } from "../client";
 import { isUuid, type Scope } from "../context";
@@ -288,4 +289,88 @@ export async function searchChunksByText(
     .where(and(filterConditions(scope, opts), sql`${kbChunks.tsv} @@ ${q}`))
     .orderBy(desc(rank), asc(kbChunks.id))
     .limit(opts.limit);
+}
+
+/* --------------------------------------------------------------- the workspace question bank */
+// Spec 03 task 3.3: one written question bank per workspace (a `question_bank` document whose
+// chunks are the questions, one each). Questions keep their chunk ID when edited, so their
+// expected key points (`question_bank_answers.chunk_ref`) stay attached. Structure after
+// Moodle's question bank (questions with their expected answers, edited in place).
+
+export const QUESTION_BANK_SOURCE = "manual:question-bank";
+
+/** The workspace's written question bank, or null before the first question. */
+export async function getQuestionBankDocument(scope: Scope): Promise<KbDocument | null> {
+  const [row] = await scope.tx
+    .select()
+    .from(kbDocuments)
+    .where(
+      and(
+        docIn(scope),
+        eq(kbDocuments.kind, "question_bank"),
+        eq(kbDocuments.sourceRef, QUESTION_BANK_SOURCE),
+      ),
+    )
+    .orderBy(asc(kbDocuments.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+const textHash = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** Add one question at the end of a document. */
+export async function insertKbChunk(
+  scope: Scope,
+  documentId: string,
+  text: string,
+): Promise<KbChunk> {
+  const [last] = await scope.tx
+    .select({ ordinal: kbChunks.ordinal })
+    .from(kbChunks)
+    .where(and(chunkIn(scope), eq(kbChunks.documentId, documentId)))
+    .orderBy(desc(kbChunks.ordinal))
+    .limit(1);
+  const [row] = await scope.tx
+    .insert(kbChunks)
+    .values({
+      workspaceId: scope.ctx.workspaceId,
+      documentId,
+      ordinal: (last?.ordinal ?? -1) + 1,
+      text,
+      sourceLocation: {},
+      contentHash: textHash(text),
+    })
+    .returning();
+  return row!;
+}
+
+/** Change one question's text in place (its embedding, if any, is cleared). */
+export async function updateKbChunkText(
+  scope: Scope,
+  documentId: string,
+  chunkId: string,
+  text: string,
+): Promise<KbChunk | null> {
+  if (!isUuid(chunkId)) return null;
+  const [row] = await scope.tx
+    .update(kbChunks)
+    .set({ text, contentHash: textHash(text), embeddingModel: null })
+    .where(and(chunkIn(scope), eq(kbChunks.documentId, documentId), eq(kbChunks.id, chunkId)))
+    .returning();
+  if (row && (await hasVectorColumns(scope.tx)))
+    await scope.tx.execute(sql`UPDATE kb_chunks SET embedding = NULL WHERE id = ${row.id}`);
+  return row ?? null;
+}
+
+export async function deleteKbChunk(
+  scope: Scope,
+  documentId: string,
+  chunkId: string,
+): Promise<boolean> {
+  if (!isUuid(chunkId)) return false;
+  const rows = await scope.tx
+    .delete(kbChunks)
+    .where(and(chunkIn(scope), eq(kbChunks.documentId, documentId), eq(kbChunks.id, chunkId)))
+    .returning({ id: kbChunks.id });
+  return rows.length > 0;
 }
