@@ -35,6 +35,8 @@ if (suites.length === 0) {
 }
 
 const results = [];
+/** Live runs: what each suite cost, from its budget. */
+const spend: [string, number][] = [];
 for (const suite of suites) {
   // A fresh context per suite keeps fixture queues and budgets separate.
   const { ctx, model } = live
@@ -58,9 +60,16 @@ for (const suite of suites) {
     }
   }
   results.push({ result, comparison });
+  if (ctx.mode === "live") spend.push([suite.id, ctx.budget.spentMicros]);
 }
 
-const report = renderReport(results);
+let report = renderReport(results);
+if (spend.length) {
+  const usd = (m: number) => `$${(m / 1_000_000).toFixed(4)}`;
+  const total = spend.reduce((n, [, m]) => n + m, 0);
+  const lines = spend.map(([id, m]) => `- ${id}: ${usd(m)}`).join("\n");
+  report += `\n## Spend\n\n${lines}\n- Total: ${usd(total)}\n`;
+}
 await mkdir(join(ROOT, "reports"), { recursive: true });
 await writeFile(join(ROOT, "reports", "latest.md"), report);
 process.stdout.write(`${report}\n`);
