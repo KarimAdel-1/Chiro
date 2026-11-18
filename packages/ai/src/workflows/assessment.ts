@@ -592,11 +592,21 @@ function findingsOf(
   a: Analysed,
 ): Omit<WriterInput, "repair" | "transcript" | "rules" | "roleTitle"> {
   const score = a.draftScore.score === null ? "Insufficient evidence" : String(a.draftScore.score);
+  // The quotes behind each finding (already located in the transcript or CV by code), so the
+  // critic can check the report's quotes against them: without them it flagged every quote as
+  // QUOTE_MISMATCH in the first run on the real provider (18 Nov 2026).
+  const quoted = (qs: string[]) =>
+    qs.length
+      ? ` (quotes: ${qs
+          .slice(0, 3)
+          .map((q) => `“${q}”`)
+          .join(" ")})`
+      : "";
   return {
     requirements: l.requirements.map((r) => r.text),
     answers: a.answers.map(
       (x) =>
-        `${x.questionText.slice(0, 200)} → ${x.failed ? "not evaluated" : x.verdict}${x.right ? `; right: ${x.right}` : ""}${x.missing ? `; missing: ${x.missing}` : ""}`,
+        `${x.questionText.slice(0, 200)} → ${x.failed ? "not evaluated" : x.verdict}${x.right ? `; right: ${x.right}` : ""}${x.missing ? `; missing: ${x.missing}` : ""}${quoted(x.answerQuote ? [x.answerQuote] : [])}`,
     ),
     cvChecks: a.cvChecks.map(
       (c) =>
@@ -604,10 +614,11 @@ function findingsOf(
     ),
     ratings: a.ratings.map(
       (r) =>
-        `${r.label} (weight ${r.weight}): ${RATING_LABELS[r.proposedLevel]}${r.rationale ? `: ${r.rationale}` : ""}`,
+        `${r.label} (weight ${r.weight}): ${RATING_LABELS[r.proposedLevel]}${r.rationale ? `: ${r.rationale}` : ""}${quoted(r.evidence.map((e) => e.evidence.quote))}`,
     ),
     policy: a.policyChecks.map(
-      (p) => `${p.criterion === "must_have" ? "Must-have" : "Knock-out"}: ${p.label} → ${p.result}`,
+      (p) =>
+        `${p.criterion === "must_have" ? "Must-have" : "Knock-out"}: ${p.label} → ${p.result}${quoted(p.evidence.map((e) => e.quote))}`,
     ),
     score: `${score} (coverage ${Math.round(a.draftScore.coverage * 100)}%)`,
   };
