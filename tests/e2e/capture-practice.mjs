@@ -77,10 +77,14 @@ async function run(viewport, mobile, prefix) {
     await page.screenshot({ path: `${outDir}/${prefix}-suggestions.png` });
   }
   await page.getByRole("button", { name: "End practice" }).first().click();
-  await page
-    .getByText("The review appears when assessment is available.")
-    .waitFor({ timeout: 60000 });
+  await page.getByText("Your practice review is on its way.").waitFor({ timeout: 60000 });
   await page.screenshot({ path: `${outDir}/${prefix}-ended.png` });
+  // Spec 03: the practice review once the analysis is done.
+  await page.getByRole("link", { name: "Open the practice review" }).click();
+  await page.getByRole("heading", { name: "Answer review" }).waitFor({ timeout: 120000 });
+  await page.addStyleTag({ content: hideDev });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${outDir}/${prefix}-review.png`, fullPage: !mobile });
   await ctx.close();
 }
 

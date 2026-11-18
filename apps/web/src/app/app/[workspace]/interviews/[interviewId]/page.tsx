@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { AssessmentCard } from "@/components/app/assessment-card";
 import { CopyNoticeLine } from "@/components/app/copy-notice-line";
 import { InterviewActions } from "@/components/app/interview-actions";
 import { Panel, PanelHeader, Pill, RoundButton } from "@/components/app/kit";
@@ -19,6 +20,7 @@ import { getInterviewDetail, getScheduleOptions } from "@/server/services/interv
 import { failureMessage } from "@/lib/views/interviews";
 import { getSessionView } from "@/server/services/live-sessions";
 import { getPlan } from "@/server/services/plans";
+import { getSessionAssessment } from "@/server/services/assessments";
 
 type Params = Promise<{ workspace: string; interviewId: string }>;
 
@@ -72,6 +74,20 @@ const load = cache(async (slug: string, interviewId: string) => {
               };
             })()
           : null,
+        // Spec 03: the analysis of the latest finished session.
+        assessment: can(workspace.role, "assessments.read")
+          ? await (async () => {
+              const [latest] = await listSessionsForInterview(scope, interviewId);
+              if (!latest || latest.kind !== "interview" || latest.status !== "completed")
+                return null;
+              return {
+                sessionId: latest.id,
+                payload: await getSessionAssessment(scope, workspace.role, latest.id).catch(
+                  () => null,
+                ),
+              };
+            })()
+          : null,
         notice:
           can(workspace.role, "interviews.manage") || can(workspace.role, "sessions.run")
             ? (({ notice: n }) => ({ line: n.invitationLine, version: n.version }))(
@@ -100,7 +116,7 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
   const { workspace: slug, interviewId } = await params;
   const data = await load(slug, interviewId);
   if (data.denied) return <PermissionDenied what="interviews" />;
-  const { workspace, detail, plan, options, notice, session } = data;
+  const { workspace, detail, plan, options, notice, session, assessment } = data;
   const { interview: i, context } = detail;
   const base = `/app/${slug}`;
   const role = workspace.role;
@@ -218,7 +234,7 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
       </Panel>
 
       {session ? (
-        <Panel className="p-5 sm:p-6">
+        <Panel className="scroll-mt-24 p-5 sm:p-6" id="session">
           <PanelHeader
             title="Session"
             subtitle={
@@ -299,6 +315,15 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
             </div>
           ) : null}
         </Panel>
+      ) : null}
+
+      {assessment?.payload ? (
+        <AssessmentCard
+          workspaceId={workspace.workspaceId}
+          sessionId={assessment.sessionId}
+          reviewHref={`${base}/interviews/${i.id}/review`}
+          initial={assessment.payload}
+        />
       ) : null}
 
       {plan.planVisible ? (

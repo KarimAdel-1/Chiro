@@ -12,7 +12,7 @@ import { expect, test } from "@playwright/test";
 const EMAIL = process.env.DEMO_EMAIL ?? "owner@northwind.example.com";
 const PASSWORD = process.env.DEMO_PASSWORD ?? "demo-password-2026";
 
-test("@fake practice interview: answers, suggestions, coverage, clash, keys, terms, End", async ({
+test("@fake practice interview: answers, suggestions, coverage, clash, keys, terms, End, review", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -80,8 +80,17 @@ test("@fake practice interview: answers, suggestions, coverage, clash, keys, ter
   });
 
   await page.getByRole("button", { name: "End practice" }).first().click();
-  await expect(page.getByText("The review appears when assessment is available.")).toBeVisible({
+  await expect(page.getByText("Your practice review is on its way.")).toBeVisible({
     timeout: 60_000,
   });
+  // Spec 03 D13: the practice review, drafted by the analysis on the fake provider.
+  await page.getByRole("link", { name: "Open the practice review" }).click();
+  await page.waitForURL(/practice\/[0-9a-f-]{36}\/review$/, { timeout: 120_000 });
+  await expect(page.getByText("Practice · Simulated candidate")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("heading", { name: "Answer review" })).toBeVisible({
+    timeout: 120_000,
+  });
+  await expect(page.getByRole("heading", { name: "Competency ratings" })).toBeVisible();
+  await expect(page.getByText("Draft score from proposals")).toBeVisible();
   expect(errors).toEqual([]);
 });

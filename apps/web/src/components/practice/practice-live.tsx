@@ -20,6 +20,7 @@ import type {
   ServerMessage,
   SuggestionOut,
 } from "@ii/validation";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
@@ -473,13 +474,22 @@ export function PracticeLive({
 
       {ended ? (
         <Panel className="p-5">
-          <p className="text-[15px] font-medium">
-            The review appears when assessment is available.
-          </p>
-          <p className="mt-1 text-[13px] text-muted">
-            This practice and its transcript are visible only to you and are deleted after a few
-            days.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[15px] font-medium">Your practice review is on its way.</p>
+              <p className="mt-1 text-[13px] text-muted">
+                Answer verdicts, ratings and a draft report on the simulated candidate, in a minute
+                or so. This practice and its transcript are visible only to you and are deleted after
+                a few days.
+              </p>
+            </div>
+            <Link
+              href={`/app/${slug}/interviews/practice/${initial.id}/review`}
+              className="inline-flex h-10 items-center rounded-full bg-ink px-4 text-[13px] font-medium text-white"
+            >
+              Open the practice review
+            </Link>
+          </div>
         </Panel>
       ) : null}
 

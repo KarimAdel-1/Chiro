@@ -14,14 +14,18 @@ import { cx } from "../ui";
 export function Panel({
   children,
   className,
+  id,
   as: Tag = "section",
 }: {
   children: ReactNode;
   className?: string;
+  /** An anchor to link to (for example `#session`). */
+  id?: string;
   as?: "section" | "div" | "aside" | "article";
 }) {
   return (
     <Tag
+      id={id}
       className={cx(
         "rounded-[24px] border border-white/90 bg-white/70 backdrop-blur-xl",
         className,
