@@ -303,8 +303,10 @@ export function InterviewReportPdf({ m }: { m: ReportPdfModel }) {
               <Text style={s.overall}>{m.overall}</Text>
               <Text style={s.overallLabel}>Overall score</Text>
             </View>
-            <Text style={s.recLabel}>Recommendation (by the interviewer)</Text>
-            <Text style={s.rec}>{m.verdict ?? "No recommendation was written."}</Text>
+            <Text style={s.recLabel}>Recommendation</Text>
+            <Text style={s.rec}>
+              {m.verdict ?? "The evidence was too thin for a recommendation."}
+            </Text>
             {m.flags.map((f) => (
               <Text key={f} style={s.flag}>
                 Knock-out not met: {f}. A flag for review; nobody is rejected automatically.
@@ -315,8 +317,8 @@ export function InterviewReportPdf({ m }: { m: ReportPdfModel }) {
 
         <View style={s.footerLine} fixed />
         <Text style={s.footerText} fixed>
-          {m.approvedBy ? `Approved by ${m.approvedBy} · ` : ""}Report version {m.version} · Drafted
-          with AI from the interview and confirmed by the interviewer
+          {m.approvedBy ? `Approved by ${m.approvedBy} · ` : ""}Report version {m.version} · Written
+          by AI from the interview; ratings confirmed by the interviewer
         </Text>
       </Page>
     </Document>

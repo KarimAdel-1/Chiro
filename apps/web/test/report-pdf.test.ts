@@ -113,9 +113,19 @@ describe("report PDF content", () => {
     ]);
     expect(m.improvements).toEqual(["BDD concepts and Gherkin syntax"]);
     expect(m.scores).toEqual([
-      { area: "Automation Fundamentals", score: "10", comment: "Strong practical workflow." },
-      { area: "CI/CD Integration", score: "5", comment: "Limited hands-on exposure." },
-      { area: "Parallel Execution", score: "–", comment: "Not assessed" },
+      {
+        area: "Automation Fundamentals",
+        score: "10",
+        comment: "Strong practical workflow.",
+        proposed: false,
+      },
+      {
+        area: "CI/CD Integration",
+        score: "5",
+        comment: "Limited hands-on exposure.",
+        proposed: false,
+      },
+      { area: "Parallel Execution", score: "–", comment: "Not assessed", proposed: false },
     ]);
     expect(m.overall).toBe("7.8 / 10");
     expect(m.verdict).toBe("Suitable for a mid-level automation QA role.");
@@ -135,6 +145,20 @@ describe("report PDF content", () => {
     expect(m.flags).toEqual(["Right to work in the EU"]);
     expect(m.title).toBe("Interview Evaluation Report");
     expect(m.overview).toMatch(/^The candidate was evaluated through an interview of 3 questions/);
+  });
+
+  it("uses the AI's overview (D17); a draft shows proposals and the draft score, marked", () => {
+    const v = view();
+    v.report!.sections.overview = "The candidate was evaluated through a technical discussion.";
+    v.report!.status = "needs_review";
+    v.ratings[0] = { ...v.ratings[0]!, confirmed: null, proposed: "meets" };
+    v.scores.confirmed = { ...v.scores.confirmed!, score: null };
+    v.scores.draft = { ...v.scores.confirmed, score: 64 };
+    const m = reportPdfModel(v, ctx);
+    expect(m.overview).toBe("The candidate was evaluated through a technical discussion.");
+    expect(m.approved).toBe(false);
+    expect(m.scores[0]).toMatchObject({ score: "7.5", proposed: true });
+    expect(m.overall).toBe("6.4 / 10");
   });
 
   it("renders a PDF", async () => {

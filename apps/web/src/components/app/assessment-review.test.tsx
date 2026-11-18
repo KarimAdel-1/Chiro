@@ -19,6 +19,11 @@ import { AssessmentReview, type ReviewHeader } from "./assessment-review";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api-client", () => ({ api }));
+// The logo mark's static import has no size outside Next's bundler.
+vi.mock("next/image", () => ({
+  // eslint-disable-next-line @next/next/no-img-element -- a plain stand-in in jsdom
+  default: ({ alt }: { alt: string }) => <img alt={alt} />,
+}));
 vi.mock("next/link", () => ({
   default: ({
     href,
@@ -233,7 +238,8 @@ describe("the reviewer's gates", () => {
     expect(api).toHaveBeenCalledWith(`/workspaces/${WS}/assessments/${view().id}/ratings/r1/open`, {
       method: "POST",
     });
-    expect(screen.getByText(/Described sizing a connection pool/)).toBeTruthy();
+    const card = screen.getByRole("radiogroup", { name: "System design" }).closest("li")!;
+    expect(within(card).getByText(/Described sizing a connection pool/)).toBeTruthy();
     expect(screen.getByText(/Rubric anchor \(Meets\)/)).toBeTruthy();
     expect(screen.getByText(/We capped the pool at forty/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open each rating first (1 left)" })).toBeTruthy();
@@ -407,7 +413,64 @@ describe("read-only view (hiring manager, D7)", () => {
     for (const radio of screen.getAllByRole("radio")) {
       expect((radio as HTMLButtonElement).disabled).toBe(true);
     }
-    expect(screen.getByText("Approved by Nina Patel")).toBeTruthy();
+    expect(screen.getByText(/Approved by Nina Patel/)).toBeTruthy();
+  });
+});
+
+describe("the report document (D16, D17)", () => {
+  const withReport = (status: "needs_review" | "approved") =>
+    view({
+      status: status === "approved" ? "approved" : "needs_review",
+      ratings: [
+        rating("r1", "System design", {
+          opened: true,
+          confirmed: status === "approved" ? "meets" : null,
+        }),
+      ],
+      report: {
+        ...view().report!,
+        status,
+        approvedBy: status === "approved" ? "Nina Patel" : null,
+        sections: {
+          ...view().report!.sections,
+          overview:
+            "The candidate was evaluated through a technical discussion covering PostgreSQL.",
+          strengths: [{ text: "Explained the pool sizing with numbers.", evidence: [] }],
+          concerns: [{ text: "Failover stayed general.", evidence: [] }],
+          verdict: "Suitable for a mid-level backend role on this evidence.",
+        },
+      },
+    });
+
+  it("shows the template's six sections and the AI's verdict, with no editing", () => {
+    renderReview(payload({ assessment: withReport("needs_review") }));
+    const doc = screen.getByRole("article");
+    for (const h of [
+      "Overview",
+      "Assessment Summary",
+      "Strengths",
+      "Areas of Improvement",
+      "Scoring Criteria",
+      "Final Verdict",
+    ])
+      expect(within(doc).getByRole("heading", { name: new RegExp(h) })).toBeTruthy();
+    expect(within(doc).getByText(/technical discussion covering PostgreSQL/)).toBeTruthy();
+    expect(
+      within(doc).getByText("Suitable for a mid-level backend role on this evidence."),
+    ).toBeTruthy();
+    // A draft: the proposed level stands in (7.5 for Meets), marked as a proposal; no PDF yet.
+    expect(within(doc).getByTitle("Proposed, not confirmed yet").textContent).toBe("7.5");
+    expect(within(doc).queryByRole("link", { name: /Download PDF/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Edit/ })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("an approved report offers the PDF", () => {
+    renderReview(payload({ state: "approved", assessment: withReport("approved") }));
+    const link = within(screen.getByRole("article")).getByRole("link", { name: /Download PDF/ });
+    expect(link.getAttribute("href")).toBe(
+      `/api/v1/workspaces/${WS}/interviews/${view().interviewId}/report-pdf`,
+    );
   });
 });
 

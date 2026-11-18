@@ -6,16 +6,16 @@
   },
   "prompt": {
     "id": "assessment.critic",
-    "version": 1,
-    "templateHash": "f8205b2174e21c20ca9b8fd2b676b01cfac49a3f3217ef54372cdce9bbeffaef"
+    "version": 2,
+    "templateHash": "aaf4075016c00bbc135cc883783630da887e2ee5c375235d7cc2bb6a562be11c"
   },
   "model": "fixture",
   "mode": "fixtures",
-  "cases": 4,
+  "cases": 6,
   "metrics": {
     "schema": 1,
     "pass_agreement": 1,
     "flagged_found": 1
   },
-  "recordedAt": "2026-11-18T15:59:58.862Z"
+  "recordedAt": "2026-11-18T21:31:13.339Z"
 }

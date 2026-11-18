@@ -171,16 +171,23 @@ export const ReportSections = z.strictObject({
   concerns: z.array(ReportItem).max(8),
   jobFit: z.array(ReportItem).max(12),
   openQuestions: z.array(ReportItem).max(8),
-  /**
-   * The interviewer's own recommendation for the report's "Final verdict" (D16). Written by a
-   * person in the editor, never by the AI (the writer's output schema has no such field).
-   */
+  /** What the interview covered (D17: written by the report writer; older reports have none). */
+  overview: z.string().trim().max(800).optional(),
+  /** The final verdict: the level the evidence supports and what to strengthen (D17). */
   verdict: z.string().trim().max(800).optional(),
 });
 export type ReportSections = z.infer<typeof ReportSections>;
 
 export const CriticIssue = z.strictObject({
-  section: z.enum(["summary", "strengths", "concerns", "jobFit", "openQuestions"]),
+  section: z.enum([
+    "overview",
+    "summary",
+    "strengths",
+    "concerns",
+    "jobFit",
+    "openQuestions",
+    "verdict",
+  ]),
   index: z.int().min(0).max(20),
   code: z.enum(["UNSUPPORTED", "QUOTE_MISMATCH", "POLICY", "BIASED_WORDING"]),
   detail: z.string().max(300),

@@ -17,6 +17,18 @@ if (typeof window !== "undefined") {
     removeEventListener() {},
     dispatchEvent: () => false,
   })) as typeof window.matchMedia;
+  // Motion's whileInView needs it; jsdom has none (nothing is ever "in view" here).
+  window.IntersectionObserver ??= class {
+    readonly root = null;
+    readonly rootMargin = "";
+    readonly thresholds = [];
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  } as unknown as typeof IntersectionObserver;
   const { cleanup } = await import("@testing-library/react");
   afterEach(() => cleanup());
 }

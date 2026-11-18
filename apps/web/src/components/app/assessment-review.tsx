@@ -1,11 +1,12 @@
 "use client";
 
 import { LEVEL_POINTS, RATING_LABELS, RATING_LEVELS, type RatingLevel } from "@ii/shared";
-import type { AnswerVerdict, ReportItem, ReportSections } from "@ii/validation";
+import type { AnswerVerdict } from "@ii/validation";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
+import { reportPdfModel } from "@/lib/report-pdf-model";
 import {
   ASSESSMENT_FAILURES,
   type AssessmentPayload,
@@ -17,6 +18,7 @@ import { Avatar } from "../marketing/animated/kit";
 import { EASE_OUT } from "../motion/reveal";
 import { cx } from "../ui";
 import { Panel, PanelHeader, Pill, type Tone } from "./kit";
+import { ReportDocument } from "./report-document";
 import { ScoreRing } from "./score-ring";
 
 /**
@@ -187,16 +189,6 @@ export function AssessmentReview({
               {header.roundLabel ? ` · ${header.roundLabel}` : ""} · Interview review
             </p>
           </div>
-          {a && approved && !a.practice && a.interviewId ? (
-            <a
-              href={`/api/v1/workspaces/${workspaceId}/interviews/${a.interviewId}/report-pdf`}
-              download
-              className="flex h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-[13px] font-medium hover:bg-surface"
-            >
-              <Icon name="arrowRight" className="h-4 w-4 rotate-90" />
-              Download PDF
-            </a>
-          ) : null}
           {a && review ? (
             <div className="hidden md:flex md:items-center md:gap-2">
               {payload.canStart ? (
@@ -319,17 +311,7 @@ export function AssessmentReview({
               }
               onAcceptAll={() => void act(`/assessments/${a.id}/ratings/accept-all`, "POST")}
             />
-            <ReportPanel
-              a={a}
-              editable={editable}
-              busy={busy}
-              onSave={(sections) =>
-                act(`/assessments/${a.id}/report`, "PUT", {
-                  sections,
-                  revision: a.report!.revision,
-                })
-              }
-            />
+            <ReportPanel a={a} header={header} workspaceId={workspaceId} />
           </div>
 
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:sticky lg:top-[92px]">
@@ -1007,173 +989,51 @@ function CvPanel({ a }: { a: AssessmentView }) {
   );
 }
 
-type ListSection = "strengths" | "concerns" | "jobFit" | "openQuestions";
-
-const SECTION_TITLES: [ListSection, string][] = [
-  ["strengths", "Strengths"],
-  ["concerns", "Concerns"],
-  ["jobFit", "Job fit"],
-  ["openQuestions", "Open questions for the next round"],
-];
-
+/** The report: the same document as the PDF (D16), written by the AI and read-only (D17). */
 function ReportPanel({
   a,
-  editable,
-  busy,
-  onSave,
+  header,
+  workspaceId,
 }: {
   a: AssessmentView;
-  editable: boolean;
-  busy: boolean;
-  onSave: (s: ReportSections) => Promise<unknown>;
+  header: ReviewHeader;
+  workspaceId: string;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<ReportSections | null>(null);
   const r = a.report;
   if (!r) return null;
-  const sections = editing && draft ? draft : r.sections;
-  const aiText = (k: ListSection, item: ReportItem) =>
-    r.aiSections?.[k].some((x) => x.text === item.text) ?? false;
-  const setItem = (k: ListSection, i: number, text: string) =>
-    setDraft((d) => (d ? { ...d, [k]: d[k].map((x, j) => (j === i ? { ...x, text } : x)) } : d));
+  const m = reportPdfModel(a, {
+    candidateName: header.candidateName,
+    roleTitle: header.roleTitle,
+    roundLabel: header.roundLabel,
+    date: r.approvedAt ?? a.createdAt,
+  });
+  const flagged = a.mode === "review" && r.status !== "approved" && r.critic && !r.critic.pass;
   return (
-    <Panel className="p-5 sm:p-6">
-      <PanelHeader
-        title={`Report · version ${r.version}`}
-        subtitle={
-          r.status === "approved"
-            ? `Approved${r.approvedBy ? ` by ${r.approvedBy}` : ""}`
-            : r.editedBy
-              ? `Edited by ${r.editedBy}; AI-written lines are marked until approval`
-              : "AI draft: edit anything before approving"
-        }
-        action={
-          editable ? (
-            editing ? (
-              <span className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditing(false)}
-                  className="h-9 px-2 text-[12.5px] text-subtle"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={async () => {
-                    if (draft && (await onSave(draft))) setEditing(false);
-                  }}
-                  className="h-9 rounded-full bg-ink px-4 text-[12.5px] font-medium text-white"
-                >
-                  Save
-                </button>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setDraft(structuredClone(r.sections));
-                  setEditing(true);
-                }}
-                className="h-9 rounded-full border border-line bg-white px-3.5 text-[12.5px] font-medium hover:bg-surface"
-              >
-                {r.status === "approved" ? "Edit (new version)" : "Edit"}
-              </button>
-            )
-          ) : null
-        }
-      />
-      {r.critic && !r.critic.pass && r.critic.issues.length ? (
-        <div
-          className="mt-4 rounded-2xl bg-[#fff3df] p-3 text-[12.5px] text-[#8a5300]"
-          role="status"
-        >
-          <p className="font-medium">The checker flagged these lines:</p>
-          <ul className="mt-1 list-disc pl-5">
-            {r.critic.issues.map((x, i) => (
-              <li key={i}>
-                {x.section} {x.index + 1}: {x.detail}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {editing && draft ? (
-        <label className="mt-4 grid gap-1.5 text-[12.5px] font-medium">
-          Summary
-          <textarea
-            rows={3}
-            maxLength={1500}
-            value={draft.summary}
-            onChange={(e) => setDraft({ ...draft, summary: e.target.value })}
-            className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[13px] font-normal focus:ring-2 focus:ring-accent/30 focus:outline-none"
-          />
-        </label>
-      ) : null}
-      <div className="mt-4 grid gap-5">
-        {SECTION_TITLES.map(([k, title]) => (
-          <section key={k}>
-            <h3 className="text-[13px] font-medium">{title}</h3>
-            {sections[k].length === 0 ? (
-              <p className="mt-1 text-[12.5px] text-subtle">Nothing here.</p>
-            ) : null}
-            <ul className="mt-2 space-y-2">
-              {sections[k].map((item, i) => (
-                <li key={i} className="text-[13px] leading-relaxed text-muted">
-                  {editing ? (
-                    <textarea
-                      aria-label={`${title} ${i + 1}`}
-                      rows={2}
-                      maxLength={400}
-                      value={item.text}
-                      onChange={(e) => setItem(k, i, e.target.value)}
-                      className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[13px] focus:ring-2 focus:ring-accent/30 focus:outline-none"
-                    />
-                  ) : (
-                    <>
-                      {item.text}
-                      {r.status !== "approved" && aiText(k, item) ? (
-                        <span className="ml-1.5 rounded-full bg-accent-soft px-1.5 text-[10.5px] text-accent-strong">
-                          AI
-                        </span>
-                      ) : null}
-                      {item.evidence[0] ? (
-                        <span className="mt-0.5 block text-[11.5px] text-subtle">
-                          &ldquo;{item.evidence[0].quote}&rdquo;
-                        </span>
-                      ) : null}
-                    </>
-                  )}
+    <ReportDocument
+      m={m}
+      pdfHref={
+        r.status === "approved" && !a.practice && a.interviewId
+          ? `/api/v1/workspaces/${workspaceId}/interviews/${a.interviewId}/report-pdf`
+          : null
+      }
+      notice={
+        flagged && r.critic!.issues.length ? (
+          <div
+            role="status"
+            className="rounded-2xl bg-warning-soft px-4 py-3 text-[12.5px] text-warning"
+          >
+            <p className="font-medium">The checker flagged these lines:</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              {r.critic!.issues.map((x, i) => (
+                <li key={i}>
+                  {x.section} {x.index + 1}: {x.detail}
                 </li>
               ))}
             </ul>
-          </section>
-        ))}
-        <section>
-          <h3 className="text-[13px] font-medium">Your recommendation</h3>
-          {editing && draft ? (
-            <textarea
-              aria-label="Your recommendation"
-              rows={3}
-              maxLength={800}
-              value={draft.verdict ?? ""}
-              onChange={(e) => setDraft({ ...draft, verdict: e.target.value })}
-              placeholder="For example: Suitable for a mid-level role; strengthen CI/CD before senior."
-              className="mt-2 w-full rounded-xl border border-line bg-white px-3 py-2 text-[13px] focus:ring-2 focus:ring-accent/30 focus:outline-none"
-            />
-          ) : (
-            <p className="mt-1 text-[13px] leading-relaxed text-muted">
-              {sections.verdict?.trim() || (
-                <span className="text-subtle">
-                  Written by you, never by the AI. It appears as the final verdict in the PDF.
-                </span>
-              )}
-            </p>
-          )}
-        </section>
-      </div>
-    </Panel>
+          </div>
+        ) : null
+      }
+    />
   );
 }
 

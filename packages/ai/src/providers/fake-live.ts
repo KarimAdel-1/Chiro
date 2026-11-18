@@ -466,6 +466,7 @@ function fakeReport(t: string) {
       .map((l) => l.replace(/^- /, ""))
       .filter((l) => l && l !== "(none)") ?? [];
   return {
+    overview: `The candidate was evaluated through a structured interview covering their recent work${reqs.length ? ` and ${reqs.slice(0, 3).join(", ")}` : ""}.`,
     summary:
       "The interview covered the candidate's recent work and several of the role's requirements. The findings below show where the answers gave concrete evidence and what stayed open.",
     strengths: said.length
@@ -486,6 +487,8 @@ function fakeReport(t: string) {
         quotes: [],
       },
     ],
+    verdict:
+      "Suitable for a mid-level position on the evidence so far: concrete examples from recent work; explain trade-offs and results more fully before a senior position.",
   };
 }
 

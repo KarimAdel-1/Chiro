@@ -302,11 +302,13 @@ export type WriterInput = z.infer<typeof WriterInput>;
 
 const WriterItem = z.object({ text: text(400), quotes: z.array(text(400)).max(3) });
 export const WriterOutput = z.object({
+  overview: text(800),
   summary: text(1_500),
   strengths: z.array(WriterItem).max(8),
   concerns: z.array(WriterItem).max(8),
   jobFit: z.array(WriterItem).max(12),
   openQuestions: z.array(WriterItem).max(8),
+  verdict: text(800),
 });
 export type WriterOutput = z.infer<typeof WriterOutput>;
 
@@ -314,9 +316,10 @@ export const reportWriterAgent: AgentDefinition<WriterInput, WriterOutput> = {
   id: "assessment.report_writer",
   version: 1,
   description:
-    "The draft report: summary, strengths, concerns, job fit, open questions, each claim quoted.",
+    "The report: overview, summary, strengths, concerns, job fit, open questions and the final verdict, each claim quoted.",
   tier: "balanced",
-  prompt: { id: "assessment.report", version: 1 },
+  // v2 (D17): also writes the overview and the final verdict (the level the evidence supports).
+  prompt: { id: "assessment.report", version: 2 },
   input: WriterInput,
   output: WriterOutput,
   tools: [],
@@ -367,7 +370,15 @@ export const CriticOutput = z.object({
   issues: z
     .array(
       z.object({
-        section: z.enum(["summary", "strengths", "concerns", "jobFit", "openQuestions"]),
+        section: z.enum([
+          "overview",
+          "summary",
+          "strengths",
+          "concerns",
+          "jobFit",
+          "openQuestions",
+          "verdict",
+        ]),
         index: z.number().int().min(0).max(20),
         code: z.enum(["UNSUPPORTED", "QUOTE_MISMATCH", "POLICY", "BIASED_WORDING"]),
         detail: text(300),
@@ -383,7 +394,8 @@ export const criticAgent: AgentDefinition<CriticInput, CriticOutput> = {
   description:
     "Checks a draft report against its findings and the policy: unsupported claims, bad quotes, biased wording.",
   tier: "advanced",
-  prompt: { id: "assessment.critic", version: 1 },
+  // v2 (D17): the report now has an overview and a verdict; a supported level verdict is allowed.
+  prompt: { id: "assessment.critic", version: 2 },
   input: CriticInput,
   output: CriticOutput,
   tools: [],

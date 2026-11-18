@@ -278,7 +278,8 @@ async function load(
     practice,
     interviewId,
     applicationId,
-    roleTitle: role.title,
+    // With its level when set (D17): the report's verdict is judged against the role's level.
+    roleTitle: role.seniority ? `${role.title} (${role.seniority} level)` : role.title,
     rubricVersionId: roleFacts.rubricVersion.id,
     segments,
     pairs,
@@ -624,8 +625,9 @@ function findingsOf(
   };
 }
 
-const findingsText = (f: ReturnType<typeof findingsOf>) =>
+const findingsText = (f: ReturnType<typeof findingsOf>, role: string) =>
   [
+    `Role: ${role}`,
     "Requirements:",
     ...f.requirements.map((x) => `- ${x}`),
     "Answer review:",
@@ -642,13 +644,14 @@ const findingsText = (f: ReturnType<typeof findingsOf>) =>
 const SECTIONS = ["strengths", "concerns", "jobFit", "openQuestions"] as const;
 
 function draftText(r: ReportSections): string {
-  const lines = [`summary[0]: ${r.summary}`];
+  const lines = [`overview[0]: ${r.overview ?? ""}`, `summary[0]: ${r.summary}`];
   for (const k of SECTIONS)
     r[k].forEach((item, i) =>
       lines.push(
         `${k}[${i}]: ${item.text}${item.evidence.length ? ` (quotes: ${item.evidence.map((e) => `“${e.quote}”`).join(" ")})` : ""}`,
       ),
     );
+  lines.push(`verdict[0]: ${r.verdict ?? ""}`);
   return lines.join("\n");
 }
 
@@ -672,11 +675,13 @@ function toSections(
       return [{ text: x.text.trim().slice(0, 400), evidence }];
     });
   return {
+    overview: out.overview.trim().slice(0, 800),
     summary: out.summary.trim().slice(0, 1_500),
     strengths: items(out.strengths, true),
     concerns: items(out.concerns, true),
     jobFit: items(out.jobFit, false),
     openQuestions: items(out.openQuestions, false),
+    verdict: out.verdict.trim().slice(0, 800),
   };
 }
 
@@ -710,7 +715,7 @@ async function report(
     (
       await deps.executor.run<CriticOutput>(
         criticAgent.id,
-        { rules, draft: draftText(sections), findings: findingsText(findings) },
+        { rules, draft: draftText(sections), findings: findingsText(findings, l.roleTitle) },
         runtime.agentContext,
       )
     ).output;
@@ -727,13 +732,21 @@ async function report(
   } catch (err) {
     if (fatal(err)) throw err;
     bump("FAILED");
-    sections = { summary: "", strengths: [], concerns: [], jobFit: [], openQuestions: [] };
+    sections = {
+      overview: "",
+      summary: "",
+      strengths: [],
+      concerns: [],
+      jobFit: [],
+      openQuestions: [],
+      verdict: "",
+    };
     critic = { pass: false, issues: [] };
   }
 
   // Fairness guard (Req 7.3): every model sentence, report context, fails closed.
   type Ref =
-    | { k: "summary" }
+    | { k: "summary" | "overview" | "verdict" }
     | { k: "item"; section: (typeof SECTIONS)[number]; i: number }
     | { k: "rating"; i: number; field: "rationale" }
     | { k: "answer"; i: number; field: "right" | "missing" }
@@ -746,7 +759,9 @@ async function report(
       texts.push(t);
     }
   };
+  push({ k: "overview" }, sections.overview ?? "");
   push({ k: "summary" }, sections.summary);
+  push({ k: "verdict" }, sections.verdict ?? "");
   for (const s of SECTIONS)
     sections[s].forEach((it, i) => push({ k: "item", section: s, i }, it.text));
   a.ratings.forEach((r, i) => push({ k: "rating", i, field: "rationale" }, r.rationale));
@@ -772,14 +787,15 @@ async function report(
     if (v.allowed) return;
     blocked++;
     const r = refs[n]!;
-    if (r.k === "summary") sections = { ...sections, summary: "" };
+    if (r.k === "summary" || r.k === "overview" || r.k === "verdict")
+      sections = { ...sections, [r.k]: "" };
     else if (r.k === "item") {
       const set = dropItems.get(r.section) ?? new Set<number>();
       set.add(r.i);
       dropItems.set(r.section, set);
     } else if (r.k === "rating") analysed.ratings[r.i]!.rationale = "";
     else if (r.k === "answer") analysed.answers[r.i]![r.field] = "";
-    else analysed.cvChecks[r.i]!.note = "";
+    else if (r.k === "cv") analysed.cvChecks[r.i]!.note = "";
   });
   for (const [section, set] of dropItems)
     sections = {
