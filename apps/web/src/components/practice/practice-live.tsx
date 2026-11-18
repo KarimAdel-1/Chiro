@@ -479,8 +479,8 @@ export function PracticeLive({
               <p className="text-[15px] font-medium">Your practice review is on its way.</p>
               <p className="mt-1 text-[13px] text-muted">
                 Answer verdicts, ratings and a draft report on the simulated candidate, in a minute
-                or so. This practice and its transcript are visible only to you and are deleted after
-                a few days.
+                or so. This practice and its transcript are visible only to you and are deleted
+                after a few days.
               </p>
             </div>
             <Link
