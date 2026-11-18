@@ -203,15 +203,20 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
         <div className="mt-6 flex flex-wrap items-center gap-2">
           {i.status === "scheduled" || i.status === "in_progress" ? (
             <span className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled
-                title="Available in the desktop app"
-                className="flex h-10 cursor-not-allowed items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white opacity-50"
-              >
-                <Icon name="desktop" className="h-4 w-4" /> Start live session
-              </button>
-              <span className="text-[12px] text-subtle">Available in the desktop app</span>
+              {can(role, "sessions.run") ? (
+                <a
+                  href={`${base}/interviews/${i.id}/launch`}
+                  target="_blank"
+                  rel="noopener"
+                  className="flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-[#26262c]"
+                >
+                  <Icon name="desktop" className="h-4 w-4" />
+                  {i.status === "in_progress" ? "Open in Kivra" : "Start in Kivra"}
+                </a>
+              ) : null}
+              <span className="text-[12px] text-subtle">
+                Opens the Kivra app in a new tab; it records beside your call
+              </span>
               {notice ? <CopyNoticeLine line={notice.line} version={notice.version} /> : null}
             </span>
           ) : cancelled ? (
@@ -298,7 +303,9 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
           ) : null}
           {session.view.status === "in_progress" || session.view.status === "syncing" ? (
             <a
-              href="kivra://open"
+              href={`${base}/interviews/${i.id}/launch`}
+              target="_blank"
+              rel="noopener"
               className="mt-4 inline-flex h-10 items-center gap-2 rounded-full border border-line px-4 text-[13px] font-medium hover:bg-surface"
             >
               <Icon name="desktop" className="h-4 w-4" /> Open in desktop app

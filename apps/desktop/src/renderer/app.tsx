@@ -36,6 +36,31 @@ export function App() {
     return off;
   }, []);
 
+  // "Open in Kivra" from the web app: open that interview's briefing once signed in, switching to
+  // its workspace first. Never during a session (the live view keeps the screen).
+  const [openNotice, setOpenNotice] = useState<string | null>(null);
+  const signedIn = auth?.signedIn === true;
+  const inSession = route.name === "live" || route.name === "setup";
+  useEffect(() => {
+    if (!signedIn || inSession) return;
+    const take = async () => {
+      const open = await call<{ workspaceId: string; interviewId: string } | null>("open:take");
+      if (!open) return;
+      const current = await call<AuthStateView>("auth:state");
+      if (!current.signedIn) return;
+      if (!current.workspaces.some((w) => w.workspaceId === open.workspaceId)) {
+        setOpenNotice("That interview is in a workspace you aren't a member of.");
+        return;
+      }
+      if (current.workspaceId !== open.workspaceId)
+        setAuth(await call<AuthStateView>("workspace:select", { workspaceId: open.workspaceId }));
+      setOpenNotice(null);
+      setRoute({ name: "briefing", id: open.interviewId });
+    };
+    void take().catch(() => undefined);
+    return subscribe("event:open", () => void take().catch(() => undefined));
+  }, [signedIn, inSession]);
+
   if (!auth) return <main className="min-h-dvh" aria-busy="true" />;
   if (!auth.signedIn) return <SignIn revoked={auth.reason === "revoked"} />;
 
@@ -104,6 +129,14 @@ export function App() {
         )}
       </header>
       <main className="mx-auto max-w-[1180px] p-4 sm:p-6">
+        {openNotice ? (
+          <p
+            role="alert"
+            className="mb-4 rounded-2xl bg-[#fff3df] px-4 py-3 text-[13px] text-[#8a5300]"
+          >
+            {openNotice}
+          </p>
+        ) : null}
         {!auth.workspaceId ? (
           <p className="text-[13.5px] text-muted">
             You aren&apos;t a member of any workspace yet. Ask an owner to invite you.

@@ -29,6 +29,7 @@ import { SessionStore } from "./recording/local-store";
 import { Uploader } from "./recording/uploader";
 import { DesktopController } from "./controller";
 import { RealtimeClient } from "./live/realtime-client";
+import { parseOpenInterview, type OpenInterview } from "./open-link";
 import { protectionSelfCheck } from "./window/protection";
 import { IpcRefused, RENDERER_ORIGIN, dispatch, isRendererUrl, type IpcHandlers } from "./ipc";
 import { PrefsStore } from "./prefs";
@@ -265,9 +266,27 @@ async function followRedirect(url: string) {
   if (location) await controller.handleProtocolUrl(location);
 }
 
+/** An "Open in Kivra" link from the web app, until the signed-in renderer takes it. */
+let pendingOpen: OpenInterview | null = null;
+
+function handleLink(url: string) {
+  const open = parseOpenInterview(url);
+  if (open) {
+    pendingOpen = open;
+    send("event:open", {});
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+    }
+    return;
+  }
+  void controller.handleProtocolUrl(url).catch(() => undefined);
+}
+
 function handleArgv(argv: string[]) {
   const url = argv.find((a) => a.startsWith("kivra://"));
-  if (url) void controller.handleProtocolUrl(url).catch(() => undefined);
+  if (url) handleLink(url);
 }
 
 app.on("second-instance", (_e, argv) => {
@@ -279,12 +298,17 @@ app.on("second-instance", (_e, argv) => {
 });
 app.on("open-url", (e, url) => {
   e.preventDefault();
-  void controller.handleProtocolUrl(url).catch(() => undefined);
+  handleLink(url);
 });
 
 function registerIpc() {
   const handlers = {
     ...controller.handlers(),
+    "open:take": async () => {
+      const open = pendingOpen;
+      pendingOpen = null;
+      return open;
+    },
     "consent:submit": ({ interviewId, consent }) => capture.consent(interviewId, consent),
     "capture:check": async ({ mode, micDeviceId }) => capture.check(mode, micDeviceId),
     "capture:stopCheck": async () => capture.stopCheck(),

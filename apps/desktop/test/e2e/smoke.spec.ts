@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect, test } from "@playwright/test";
-import { startStubApi, TOKEN, type StubApi } from "./stub-api";
+import { INTERVIEW, startStubApi, TOKEN, WS, type StubApi } from "./stub-api";
 
 /**
  * Spec 06 task 22.5: the built app against a stubbed API. Sign in (PKCE through the stub's
@@ -78,6 +78,18 @@ test("sign in, Today, briefing, settings and sign-out", async () => {
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByText("0.1.0")).toBeVisible();
   await shot("settings");
+
+  // "Open in Kivra" from the web app's launch page: the link Windows hands to the running app
+  // (second-instance argv) opens that interview's briefing.
+  await app.evaluate(({ app: electronApp }, link) => {
+    electronApp.emit("second-instance", {}, ["kivra.exe", link], "");
+  }, `kivra://interview/${INTERVIEW}?workspace=${WS}`);
+  await expect(page.getByText("Walk me through a checkout outage you handled.")).toBeVisible();
+  // A link to a workspace the user isn't in is refused with a message.
+  await app.evaluate(({ app: electronApp }, link) => {
+    electronApp.emit("second-instance", {}, ["kivra.exe", link], "");
+  }, `kivra://interview/${INTERVIEW}?workspace=33333333-3333-4333-8333-333333333333`);
+  await expect(page.getByRole("alert")).toContainText("workspace you aren't a member of");
   await page.getByRole("button", { name: "Sign out" }).last().click();
   await expect(page.getByRole("heading", { name: "Sign in to Kivra" })).toBeVisible();
 

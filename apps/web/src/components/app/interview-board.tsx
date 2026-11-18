@@ -208,15 +208,17 @@ function Row({
             >
               Briefing
             </Link>
-            <button
-              type="button"
-              disabled
-              title="Available in the desktop app"
-              aria-label="Start: available in the desktop app"
-              className="flex h-9 cursor-not-allowed items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white opacity-50"
+            {/* Opens the launch tab, which hands the interview to the desktop app (records there). */}
+            <a
+              href={`${briefing}/launch`}
+              target="_blank"
+              rel="noopener"
+              title="Opens the Kivra desktop app in a new tab"
+              aria-label={`Start in the Kivra app: ${i.candidateName} (opens a new tab)`}
+              className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white hover:bg-[#26262c]"
             >
               <Icon name="desktop" className="h-4 w-4" /> Start
-            </button>
+            </a>
           </>
         ) : i.status === "awaiting_review" || i.status === "failed" ? (
           <>

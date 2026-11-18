@@ -19,6 +19,8 @@ export const IPC_INVOKE = {
   "workspace:select": z.strictObject({ workspaceId: uuid }),
   "interviews:list": z.strictObject({ range: z.enum(["today", "week"]) }),
   "interviews:briefing": z.strictObject({ interviewId: uuid }),
+  /** An "Open in Kivra" link waiting to be opened (taken once). */
+  "open:take": z.strictObject({}),
   "consent:submit": z.strictObject({ interviewId: uuid, consent: ConsentBody }),
   "capture:check": z.strictObject({
     mode: z.enum(["video_call", "in_person"]),
@@ -96,6 +98,8 @@ export function isIpcInvokeChannel(c: unknown): c is IpcInvokeChannel {
 /** main → renderer events. */
 export const IPC_EVENTS = {
   "event:auth": AuthStateView,
+  /** An "Open in Kivra" link arrived: the renderer takes it with `open:take`. */
+  "event:open": z.strictObject({}),
   "event:live": ServerMessage,
   "event:capture": z.strictObject({
     state: z.enum([
