@@ -718,3 +718,10 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **What came out:** two browser runs on the fake provider. A practice interview now ends on its practice review, drafted by the worker. The seeded finished interview goes through the full review: one rating changed with a reason, the rest opened and accepted, the report approved, and the interview shown as Completed.
 - **What went wrong and how it was fixed:** the board had no way into a review: Awaiting review rows only opened the interview, and Completed rows only said "Done". They now link to the review and to the report. The first test run picked another finished interview, left by an earlier desktop test, whose in-person transcript had no speaker labels; its review correctly said so and offered "Try again". The test now opens the seeded Screening interview by name. One run crashed the browser tab with under 2 GB of memory free; the rerun passed.
 - **Verification:** `pnpm test:e2e:fake` 2 pass. The exit-gate run on OpenAI waits for the owner's approval of the paid call.
+
+### 2026-11-18 · Opening suggestions (D33) and the D29 client-secret probe
+
+- **What came out:** a live interview now starts with up to three questions from the interview plan (pinned first) before the candidate has said anything, so the introduction isn't a blank panel. It costs nothing (no model call). A session without a plan starts empty as before.
+- **D29 probe (paid, under 1 cent, approved):** the desktop app's short-lived transcription secret is refused by the file-transcription endpoint (401), while the server key works and labelled the test clip correctly in 6.9 s. Automatic in-person speaker labels therefore need a server route that does the labelling; the manual "Who's speaking?" switch stays until then.
+- **What went wrong and how it was fixed:** the first version filled the opening set from the must-have templates too, which left the fallback nothing new to show after the candidate's first answer (a latency test caught it). The opening set now uses plan questions only.
+- **Verification:** realtime integration 22 pass (1 new); typecheck and lint clean.

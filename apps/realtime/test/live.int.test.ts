@@ -18,9 +18,16 @@ import {
   startPracticeSession,
   withWorkspace,
   listSegments,
+  insertPlan,
+  addPlanItems,
+  setPlanItemPinned,
   type InterviewSession,
 } from "@ii/database";
-import { makeInterviewWorkspace, type InterviewWs } from "@ii/database/testing/interviews";
+import {
+  makeInterviewWorkspace,
+  planItem,
+  type InterviewWs,
+} from "@ii/database/testing/interviews";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
 import pino from "pino";
@@ -281,6 +288,42 @@ describe("dashboard sockets (Req 26.3)", () => {
       true,
     );
     dash.ws.close();
+  });
+});
+
+describe("opening suggestions (D33)", () => {
+  it("a new session with a plan opens with its open questions, pinned first; none without a plan", async () => {
+    const session = await startSession(db, A);
+    await withWorkspace(db, { workspaceId: A.workspaceId, userId: A.ownerId }, async (s) => {
+      const plan = await insertPlan(s, {
+        interviewId: session.interviewId!,
+        applicationId: A.applicationId,
+      });
+      const [, second] = await addPlanItems(s, plan.id, [
+        planItem(A, "Walk me through your most recent project."),
+        planItem(A, "How do you review a teammate's pull request?"),
+      ]);
+      await setPlanItemPinned(s, plan.id, second!.id, true);
+    });
+    const c = new Client(server.port, A.interviewerId);
+    await c.open();
+    join(c, A, session.id);
+    const joined = await c.next((m) => m.type === "session.joined");
+    const items = joined.suggestions as { question: string; origin: string; status: string }[];
+    expect(items.map((i) => i.question)).toEqual([
+      "How do you review a teammate's pull request?",
+      "Walk me through your most recent project.",
+    ]);
+    expect(items.every((i) => i.origin === "fallback_plan" && i.status === "shown")).toBe(true);
+    c.ws.close();
+    // aSession's interview has no plan: nothing until the candidate speaks.
+    expect(
+      (
+        await withWorkspace(db, { workspaceId: A.workspaceId, userId: A.ownerId }, (s) =>
+          listSuggestions(s, aSession.id),
+        )
+      ).filter((x) => x.turnSeq === 0),
+    ).toEqual([]);
   });
 });
 

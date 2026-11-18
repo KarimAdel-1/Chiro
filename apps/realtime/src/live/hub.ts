@@ -230,6 +230,47 @@ export class LiveSession {
     }
     if (this.session.kind === "practice") this.startPracticeClock();
     else this.startReminder();
+    await this.openingSuggestions().catch((e) => this.fail("opening", e));
+  }
+
+  /**
+   * Opening suggestions (D33): before the candidate has said anything, up to three open questions
+   * from the interview plan, pinned first. No model call; no plan, no opening set. Only for a session with no suggestions yet; the join message
+   * that follows carries them.
+   */
+  private async openingSuggestions() {
+    if (!this.stat || this.ended) return;
+    if ((await this.scoped((s) => listSuggestions(s, this.session.id))).length) return;
+    const pack = await this.scoped((s) => loadPack(s, this.session, this.stat!, []));
+    // Plan questions only: the must-have templates stay for the fallback during the interview.
+    const items = fallbackPick(pack, 3).filter((i) => i.origin === "fallback_plan");
+    if (!items.length) return;
+    const rows = await this.scoped((s) =>
+      insertSuggestions(
+        s,
+        this.session.id,
+        items.map((i) => ({
+          turnSeq: 0,
+          type: i.type,
+          question: i.question,
+          why: "To open with: from your interview plan.",
+          keyPoints: i.keyPoints,
+          targets: i.targets,
+          sources: i.sources,
+          priority: i.priority,
+          origin: i.origin,
+          planItemId: i.planItemId,
+        })),
+      ),
+    );
+    const out = rows.map(toSuggestionOut);
+    this.push({
+      type: "suggestions.update",
+      serverSeq: 0,
+      turnSeq: 0,
+      items: out,
+      origin: out[0]!.origin,
+    });
   }
 
   /**
