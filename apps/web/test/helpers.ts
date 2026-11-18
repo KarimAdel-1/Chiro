@@ -51,9 +51,13 @@ export async function call(handler: RouteHandler, opts: CallOptions = {}) {
     status: res.status,
     headers: res.headers,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test responses are inspected loosely
-    body: (text ? JSON.parse(text) : null) as any,
+    body: (text ? parseBody(text, res.headers.get("content-type")) : null) as any,
   };
 }
+
+/** JSON bodies parsed; anything else (a PDF download) kept as text. */
+const parseBody = (text: string, type: string | null): unknown =>
+  type && !type.includes("json") ? text : JSON.parse(text);
 
 // ---------------------------------------------------------------------------------------------
 // Fixtures

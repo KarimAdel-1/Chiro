@@ -187,6 +187,16 @@ export function AssessmentReview({
               {header.roundLabel ? ` · ${header.roundLabel}` : ""} · Interview review
             </p>
           </div>
+          {a && approved && !a.practice && a.interviewId ? (
+            <a
+              href={`/api/v1/workspaces/${workspaceId}/interviews/${a.interviewId}/report-pdf`}
+              download
+              className="flex h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-[13px] font-medium hover:bg-surface"
+            >
+              <Icon name="arrowRight" className="h-4 w-4 rotate-90" />
+              Download PDF
+            </a>
+          ) : null}
           {a && review ? (
             <div className="hidden md:flex md:items-center md:gap-2">
               {payload.canStart ? (
@@ -997,7 +1007,9 @@ function CvPanel({ a }: { a: AssessmentView }) {
   );
 }
 
-const SECTION_TITLES: [keyof Omit<ReportSections, "summary">, string][] = [
+type ListSection = "strengths" | "concerns" | "jobFit" | "openQuestions";
+
+const SECTION_TITLES: [ListSection, string][] = [
   ["strengths", "Strengths"],
   ["concerns", "Concerns"],
   ["jobFit", "Job fit"],
@@ -1020,9 +1032,9 @@ function ReportPanel({
   const r = a.report;
   if (!r) return null;
   const sections = editing && draft ? draft : r.sections;
-  const aiText = (k: keyof Omit<ReportSections, "summary">, item: ReportItem) =>
+  const aiText = (k: ListSection, item: ReportItem) =>
     r.aiSections?.[k].some((x) => x.text === item.text) ?? false;
-  const setItem = (k: keyof Omit<ReportSections, "summary">, i: number, text: string) =>
+  const setItem = (k: ListSection, i: number, text: string) =>
     setDraft((d) => (d ? { ...d, [k]: d[k].map((x, j) => (j === i ? { ...x, text } : x)) } : d));
   return (
     <Panel className="p-5 sm:p-6">
@@ -1138,6 +1150,28 @@ function ReportPanel({
             </ul>
           </section>
         ))}
+        <section>
+          <h3 className="text-[13px] font-medium">Your recommendation</h3>
+          {editing && draft ? (
+            <textarea
+              aria-label="Your recommendation"
+              rows={3}
+              maxLength={800}
+              value={draft.verdict ?? ""}
+              onChange={(e) => setDraft({ ...draft, verdict: e.target.value })}
+              placeholder="For example: Suitable for a mid-level role; strengthen CI/CD before senior."
+              className="mt-2 w-full rounded-xl border border-line bg-white px-3 py-2 text-[13px] focus:ring-2 focus:ring-accent/30 focus:outline-none"
+            />
+          ) : (
+            <p className="mt-1 text-[13px] leading-relaxed text-muted">
+              {sections.verdict?.trim() || (
+                <span className="text-subtle">
+                  Written by you, never by the AI. It appears as the final verdict in the PDF.
+                </span>
+              )}
+            </p>
+          )}
+        </section>
       </div>
     </Panel>
   );

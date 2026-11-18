@@ -82,6 +82,7 @@ import * as workspacePolicy from "@/app/api/v1/workspaces/[workspaceId]/policy/r
 import * as rolePolicy from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/policy/route";
 import * as bankAnswers from "@/app/api/v1/workspaces/[workspaceId]/question-bank/answers/route";
 import * as bankQuestions from "@/app/api/v1/workspaces/[workspaceId]/question-bank/route";
+import * as reportPdf from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/report-pdf/route";
 import * as bankQuestion from "@/app/api/v1/workspaces/[workspaceId]/question-bank/[questionId]/route";
 import * as sessionAssessment from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/assessment/route";
 import * as answerVerdict from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/answers/[answerId]/route";
@@ -431,6 +432,14 @@ const endpoints: Endpoint[] = [
     handler: bankQuestion.DELETE,
     permission: "workspace.read",
     params: (i) => ({ workspaceId: i.workspaceId, questionId: i.questionId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/interviews/[interviewId]/report-pdf/route.ts",
+    method: "GET",
+    handler: reportPdf.GET,
+    permission: "assessments.read",
+    params: (i) => ({ workspaceId: i.workspaceId, interviewId: i.interviewId }),
     hasResource: true,
   },
   // Spec 06: capture settings, the desktop list and briefing, consent, sessions and uploads.

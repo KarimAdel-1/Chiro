@@ -171,6 +171,11 @@ export const ReportSections = z.strictObject({
   concerns: z.array(ReportItem).max(8),
   jobFit: z.array(ReportItem).max(12),
   openQuestions: z.array(ReportItem).max(8),
+  /**
+   * The interviewer's own recommendation for the report's "Final verdict" (D16). Written by a
+   * person in the editor, never by the AI (the writer's output schema has no such field).
+   */
+  verdict: z.string().trim().max(800).optional(),
 });
 export type ReportSections = z.infer<typeof ReportSections>;
 

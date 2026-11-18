@@ -20,6 +20,7 @@
     "@ii/storage": "workspace:*",
     "@ii/ui": "workspace:*",
     "@ii/validation": "workspace:*",
+    "@react-pdf/renderer": "^4.9.0",
     "better-auth": "1.7.18",
     "drizzle-orm": "^0.45.4",
     "geist": "^1.9.2",

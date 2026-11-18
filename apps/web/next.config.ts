@@ -38,7 +38,15 @@ const config: NextConfig = {
     "@ii/validation",
     "geist",
   ],
-  serverExternalPackages: ["pg", "pino", "pg-boss"],
+  // @react-pdf/renderer runs as a plain Node package (its App Router guidance).
+  serverExternalPackages: ["pg", "pino", "pg-boss", "@react-pdf/renderer"],
+  // Read from disk at runtime by the report PDF (fonts and the logo mark).
+  outputFileTracingIncludes: {
+    "/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/report-pdf": [
+      "./src/server/pdf/assets/**",
+      "./src/assets/kivra-mark-128.png",
+    ],
+  },
   // Serve images as-is. The only next/image use is the small logo PNG, and image optimization
   // needs sharp, which we don't install (LGPL libvips binaries; ADR-021, pnpm-workspace.yaml).
   images: { unoptimized: true },

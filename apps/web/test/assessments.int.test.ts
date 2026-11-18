@@ -20,6 +20,7 @@ import * as ratingOpen from "@/app/api/v1/workspaces/[workspaceId]/assessments/[
 import * as ratingConfirm from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/ratings/[ratingId]/route";
 import * as reportApprove from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/report/approve/route";
 import * as reportEdit from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/report/route";
+import * as reportPdf from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/report-pdf/route";
 import * as applicationScore from "@/app/api/v1/workspaces/[workspaceId]/applications/[applicationId]/score/route";
 import * as candidatesRoute from "@/app/api/v1/workspaces/[workspaceId]/candidates/route";
 import * as sessionAssessment from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/assessment/route";
@@ -39,6 +40,7 @@ let sessionId: string;
 let assessmentId: string;
 let otherInterviewer: Member;
 let ids: { answer: string; ratings: string[]; knockOut: string };
+let interviewIdOf: string;
 
 const sys = () => ({ workspaceId: W.id, userId: null });
 
@@ -49,6 +51,7 @@ beforeAll(async () => {
   const interviewId = (
     await scheduleAs(W.members.owner, W, applicationId, [W.members.interviewer.userId])
   ).body.interview.id as string;
+  interviewIdOf = interviewId;
   const user = newUser("rev-int2");
   const userId = await upsertUser(app.db, { ...user, displayName: user.name });
   const membershipId = await withWorkspace(
@@ -334,7 +337,13 @@ describe("reviewing (FR-604, FR-611, Req 7.4, D11)", () => {
       concerns: [],
       jobFit: [],
       openQuestions: [],
+      verdict: "Suitable for a mid-level role.",
     };
+    const pdf = (as: Member) =>
+      call(reportPdf.GET, { as, params: { workspaceId: W.id, interviewId: interviewIdOf } });
+    // D16: no PDF before approval, for anyone.
+    expect((await pdf(W.members.interviewer)).status).toBe(404);
+    expect((await pdf(W.members.hiring_manager)).status).toBe(404);
     const stale = await call(reportEdit.PUT, {
       as: W.members.interviewer,
       method: "PUT",
@@ -350,7 +359,7 @@ describe("reviewing (FR-604, FR-611, Req 7.4, D11)", () => {
     });
     expect(edited.body.assessment.report).toMatchObject({
       revision: 2,
-      sections: { summary: "Edited summary." },
+      sections: { summary: "Edited summary.", verdict: "Suitable for a mid-level role." },
     });
     const approved = await call(reportApprove.POST, {
       as: W.members.interviewer,
@@ -363,6 +372,16 @@ describe("reviewing (FR-604, FR-611, Req 7.4, D11)", () => {
       state: "approved",
       assessment: { status: "approved", report: { status: "approved" } },
     });
+
+    // D16: the approved report downloads as a PDF, for the reviewer and the hiring manager.
+    for (const who of [W.members.interviewer, W.members.hiring_manager]) {
+      const res = await pdf(who);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("application/pdf");
+      expect(res.headers.get("content-disposition")).toMatch(/_Interview_Report\.pdf"$/);
+      expect(String(res.body).startsWith("%PDF-")).toBe(true);
+    }
+    expect((await pdf(otherInterviewer)).status).toBe(404);
 
     // The hiring manager now sees the approved report and confirmed values only.
     const hm = (await get(W.members.hiring_manager)).body.assessment;

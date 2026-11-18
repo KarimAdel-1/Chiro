@@ -71,6 +71,12 @@ Revision 2 (18 Nov 2026). Each task ends with its verification step; report exac
   - Verify: `pnpm eval --fixtures`
   - _Requirements: 10.3_
 
+- [x] 9. Report PDF (D16)
+  - [x] 9.1 Route `GET …/interviews/:interviewId/report-pdf` (`assessments.read`, the review's access rules, approved reports only), the content model and the PDF in Kivra's design
+  - [x] 9.2 "Your recommendation" in the report editor (`sections.verdict`, written by a person only); "Download PDF" on approved reviews
+  - Status (18 Nov 2026): done. `@react-pdf/renderer` (most-starred React PDF library; MIT, licence gate passes) renders `server/pdf/interview-report.tsx` with Geist (OFL, the TTFs and licence in `server/pdf/assets`), the ribbon mark, the aurora strip and the theme's tokens; `lib/report-pdf-model.ts` maps the approved review onto the template (scores: Below 2.5, Partially meets 5, Meets 7.5, Exceeds 10, Not assessed "–"; comment: the change reason, else the rating's first sentence; overall: confirmed score / 10 or "Insufficient evidence"; knock-out flags shown as flags). Page numbers are left out (react-pdf's `render` prop prints nothing in a server render). Tests: `test/report-pdf.test.ts` 3 (template mapping, missing score and recommendation, a real render); `test/assessments.int.test.ts` (no PDF before approval, PDF for the interviewer and the hiring manager after, 404 for an unassigned interviewer); one isolation entry. Checked in the running app on the OpenAI-analysed seeded interview. Screenshots `docs/kiro/media/spec-03-report-pdf*.png`.
+  - _Requirements: D16_
+
 - [x] 8. End to end and exit gate
   - [x] 8.1 `@fake` E2E: a practice interview → End → the practice review appears with verdicts, ratings, a draft score and a report; the seeded finished interview → Run analysis → review → confirm every rating with one change and a reason → confirmed score updates → approve → the board shows Completed and the hiring manager sees the approved report and confirmed score only
   - [x] 8.2 Exit gate (requirements.md): every criterion covered by a ticked task; the mock interview end to end on the fake provider; the same on OpenAI (**⚠ paid call: ask first**); report results, gaps and the next task
