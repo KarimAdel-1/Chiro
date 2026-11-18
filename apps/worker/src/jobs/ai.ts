@@ -1,6 +1,8 @@
 import { AiError, isAiError, type AiRuntime } from "@ii/ai";
 import {
+  getCurrentAssessment,
   getInterview,
+  getSession,
   getPlanForInterview,
   latestWorkflowRunFor,
   setPlanStartError,
@@ -8,7 +10,12 @@ import {
   withWorkspace,
   type Database,
 } from "@ii/database";
-import { DocumentJobPayload, InterviewJobPayload, WorkflowJobPayload } from "@ii/validation";
+import {
+  DocumentJobPayload,
+  InterviewJobPayload,
+  SessionJobPayload,
+  WorkflowJobPayload,
+} from "@ii/validation";
 import type { Job } from "pg-boss";
 import type { Logger } from "pino";
 
@@ -85,6 +92,61 @@ export async function processCvParse(deps: AiJobDeps, job: JobInfo) {
       );
       deps.logger.warn({ jobId: job.id, documentId, code }, "cv.parse not started");
       return { outcome: "refused" as const, code };
+    }
+    throw err;
+  }
+}
+
+/**
+ * `assessment.start` (spec 03 D15): start the analysis of a completed session, once. Skipped when
+ * the session is gone or not completed, already has an assessment, or a run is active; the
+ * idempotency key makes a retried start return the same run. Busy → retry with backoff.
+ */
+export async function processAssessmentStart(deps: AiJobDeps, job: JobInfo) {
+  const parsed = SessionJobPayload.safeParse(job.data);
+  if (!parsed.success) return { outcome: "invalid_payload" as const };
+  const { workspaceId, sessionId } = parsed.data;
+  const state = await withWorkspace(deps.db, system(workspaceId), async (s) => {
+    const session = await getSession(s, sessionId);
+    const interview = session?.interviewId
+      ? await getInterview(s, session.interviewId, { kind: "all" })
+      : null;
+    return {
+      session,
+      applicationId: interview?.applicationId ?? null,
+      current: session ? await getCurrentAssessment(s, sessionId) : null,
+      run: await latestWorkflowRunFor(s, "assessment.analyse", "sessionId", sessionId),
+    };
+  });
+  const skip = (reason: string) => {
+    deps.logger.info({ jobId: job.id, sessionId, reason }, "assessment.start skipped");
+    return { outcome: "skipped" as const, reason };
+  };
+  if (!state.session) return skip("gone");
+  if (state.session.status !== "completed") return skip("not_completed");
+  if (state.current) return skip("assessed");
+  if (state.run && ["queued", "running", "awaiting_human"].includes(state.run.status))
+    return skip("run_active");
+  try {
+    const started = await deps.ai.runner.start(
+      system(workspaceId),
+      "assessment.analyse",
+      { sessionId, applicationId: state.applicationId },
+      { idempotencyKey: `assessment:${sessionId}:auto` },
+    );
+    deps.logger.info(
+      { jobId: job.id, sessionId, runId: started.run.id, created: started.created },
+      "assessment started",
+    );
+    return { outcome: started.created ? ("started" as const) : ("exists" as const) };
+  } catch (err) {
+    if (isAiError(err, "CONCURRENCY_LIMIT") && job.retryCount < job.retryLimit) throw err;
+    if (isAiError(err, "CONCURRENCY_LIMIT") || isAiError(err, "BUDGET_EXCEEDED")) {
+      deps.logger.warn(
+        { jobId: job.id, sessionId, code: startErrorCode(err) },
+        "assessment not started",
+      );
+      return { outcome: "refused" as const, code: startErrorCode(err) };
     }
     throw err;
   }

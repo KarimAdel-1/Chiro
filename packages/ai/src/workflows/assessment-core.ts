@@ -1,5 +1,5 @@
 import type { EffectivePolicy, Evidence } from "@ii/validation";
-import { normalise } from "../safety/blocklist";
+import { checkBlocklist, normalise } from "../safety/blocklist";
 import { locateQuote } from "../safety/locate";
 
 /**
@@ -332,4 +332,36 @@ export function transcriptLimitations(t: {
   if (t.pausedMs >= 1000)
     out.push(`The interview was paused for ${mmss(t.pausedMs)}; nothing was captured then.`);
   return out;
+}
+
+/**
+ * Facts of a CV-shaped profile in reading order (a practice persona's synthetic CV): headline,
+ * summary, skills, experience titles, companies and points, education, claims. Facts the
+ * blocklist flags are left out before any agent sees them (as the planner does, spec 05 Req 6.4).
+ */
+export function profileFactList(data: unknown, max = 80): CoreFact[] {
+  const out: CoreFact[] = [];
+  const seen = new Set<string>();
+  const add = (f: unknown) => {
+    const x = f as { id?: unknown; text?: unknown } | undefined;
+    if (!x || typeof x.id !== "string" || typeof x.text !== "string" || !x.text.trim()) return;
+    if (seen.has(x.id) || checkBlocklist(x.text, "report").blocked) return;
+    seen.add(x.id);
+    out.push({ id: x.id, text: x.text, quote: x.text });
+  };
+  const d = (data ?? {}) as Record<string, unknown>;
+  add(d.headline);
+  add(d.summary);
+  for (const s of (d.skills as unknown[]) ?? []) add(s);
+  for (const e of (d.experience as Record<string, unknown>[]) ?? []) {
+    add(e.title);
+    add(e.company);
+    for (const p of (e.points as unknown[]) ?? []) add(p);
+  }
+  for (const e of (d.education as Record<string, unknown>[]) ?? []) {
+    add(e.institution);
+    add(e.qualification);
+  }
+  for (const c of (d.claims as unknown[]) ?? []) add(c);
+  return out.slice(0, max);
 }

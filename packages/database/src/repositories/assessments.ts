@@ -201,6 +201,33 @@ export async function supersedeCurrent(scope: Scope, sessionId: string): Promise
     );
 }
 
+/**
+ * Completed sessions of the last `sinceHours` with transcript text, no assessment and no
+ * `assessment.analyse` run yet (D15): the sweep starts their analysis. A failed run isn't
+ * retried here; a reviewer starts it again.
+ */
+export async function listSessionsAwaitingAssessment(
+  scope: Scope,
+  opts: { sinceHours: number; limit?: number },
+): Promise<string[]> {
+  const res = await scope.tx.execute<{ id: string }>(sql`
+    SELECT s.id FROM interview_sessions s
+    WHERE s.workspace_id = ${ws(scope)}
+      AND s.status = 'completed'
+      AND s.ended_at > now() - make_interval(hours => ${opts.sinceHours})
+      AND NOT EXISTS (SELECT 1 FROM assessments a WHERE a.workspace_id = s.workspace_id AND a.session_id = s.id)
+      AND NOT EXISTS (
+        SELECT 1 FROM workflow_runs r
+        WHERE r.workspace_id = s.workspace_id AND r.type = 'assessment.analyse'
+          AND r.input_ref ->> 'sessionId' = s.id::text)
+      AND EXISTS (
+        SELECT 1 FROM transcript_segments t
+        WHERE t.workspace_id = s.workspace_id AND t.session_id = s.id AND t.text IS NOT NULL)
+    ORDER BY s.ended_at
+    LIMIT ${opts.limit ?? 50}`);
+  return res.rows.map((r) => r.id);
+}
+
 /* ------------------------------------------------------------------------------- reading */
 
 export type AssessmentDetail = {

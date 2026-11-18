@@ -25,11 +25,14 @@ import {
 } from "@ii/shared";
 import {
   aiMode,
+  JOBS,
   type PersonaView,
   type PracticeSessionView,
   type StartPracticeBody,
 } from "@ii/validation";
+import { aiEnabled } from "../ai";
 import { getEnv } from "../env";
+import { enqueue } from "../jobs";
 import { visibleRoleIds } from "./visibility";
 
 /**
@@ -152,6 +155,12 @@ export async function endPractice(scope: Scope, sessionId: string): Promise<Inte
     resourceType: "session",
     resourceId: s.id,
   });
+  // Spec 03 D13/D15: the practice review.
+  if (aiEnabled())
+    await enqueue(scope, JOBS.assessmentStart, {
+      workspaceId: scope.ctx.workspaceId,
+      sessionId: s.id,
+    });
   return ended;
 }
 

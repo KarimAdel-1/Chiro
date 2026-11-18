@@ -15,6 +15,7 @@ import type { Logger } from "pino";
 import {
   processCvParse,
   processInterviewPrepStart,
+  processAssessmentStart,
   processWorkflowRun,
   processWorkflowRunFailed,
 } from "./jobs/ai";
@@ -97,7 +98,13 @@ export async function startWorker(options: {
   const enqueueFinalize = async (workspaceId: string, sessionId: string) => {
     await boss.send(JOBS.sessionFinalize, { workspaceId, sessionId });
   };
-  const sessionDeps = { db: database.db, storage, logger, enqueueFinalize };
+  // Spec 03 D15: only with AI on; otherwise completed sessions simply have no analysis yet.
+  const enqueueAssessment = options.ai
+    ? async (workspaceId: string, sessionId: string) => {
+        await boss.send(JOBS.assessmentStart, { workspaceId, sessionId });
+      }
+    : undefined;
+  const sessionDeps = { db: database.db, storage, logger, enqueueFinalize, enqueueAssessment };
   await boss.work(JOBS.mediaFinalize, async (jobs) => {
     const results = [];
     for (const job of jobs) results.push(await processMediaFinalize(sessionDeps, job));
@@ -172,6 +179,11 @@ export async function startWorker(options: {
     await boss.work(JOBS.interviewPrepStart, { includeMetadata: true }, async (jobs) => {
       const results = [];
       for (const job of jobs) results.push(await processInterviewPrepStart(aiDeps, job));
+      return results;
+    });
+    await boss.work(JOBS.assessmentStart, { includeMetadata: true }, async (jobs) => {
+      const results = [];
+      for (const job of jobs) results.push(await processAssessmentStart(aiDeps, job));
       return results;
     });
   } else {

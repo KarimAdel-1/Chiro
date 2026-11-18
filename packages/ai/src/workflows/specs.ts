@@ -54,6 +54,16 @@ export const WORKFLOW_SPECS = {
     budgetUsd: 0.1,
     maxConcurrency: 1,
   },
+  /**
+   * Spec 03: the post-interview analysis of one finished session (D1). `applicationId` (null for
+   * practice) lets candidate deletion find the run.
+   */
+  "assessment.analyse": {
+    type: "assessment.analyse",
+    input: z.strictObject({ sessionId: z.uuid(), applicationId: z.uuid().nullable() }),
+    budgetUsd: 0.6,
+    maxConcurrency: 4,
+  },
 } as const;
 
 export type WorkflowType = keyof typeof WORKFLOW_SPECS;

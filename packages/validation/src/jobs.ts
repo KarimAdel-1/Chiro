@@ -32,6 +32,8 @@ export const JOBS = {
   practicePurge: "practice.purge",
   /** Daily: delete expired term explanations (Req 22). */
   termCachePurge: "term_cache.purge",
+  /** Spec 03 D15: start the post-interview analysis of a completed session, once. */
+  assessmentStart: "assessment.start",
 } as const;
 
 export type JobName = (typeof JOBS)[keyof typeof JOBS];
@@ -94,6 +96,7 @@ export const JOB_PAYLOADS = {
   "transcript.retention": SweepJobPayload,
   "practice.purge": SweepJobPayload,
   "term_cache.purge": SweepJobPayload,
+  "assessment.start": SessionJobPayload,
 } as const satisfies Record<JobName, z.ZodType>;
 
 export type JobPayload<N extends JobName> = z.infer<(typeof JOB_PAYLOADS)[N]>;
@@ -198,4 +201,12 @@ export const JOB_QUEUE_OPTIONS = {
   "transcript.retention": SWEEP,
   "practice.purge": SWEEP,
   "term_cache.purge": SWEEP,
+  // Spec 03: like `interview.prep.start`; waits in the queue while AI is off.
+  "assessment.start": {
+    retryLimit: 3,
+    retryDelay: 60,
+    retryBackoff: true,
+    expireInSeconds: 600,
+    retentionSeconds: 30 * DAY,
+  },
 } as const satisfies Record<JobName, QueueSettings>;

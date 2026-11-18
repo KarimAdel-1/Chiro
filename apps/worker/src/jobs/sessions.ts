@@ -4,6 +4,7 @@ import {
   getSession,
   listChunks,
   listMediaAssets,
+  listSessionsAwaitingAssessment,
   listStaleSessions,
   listWorkspaceIds,
   markChunkVerified,
@@ -29,6 +30,8 @@ type Deps = {
   storage: Storage;
   logger: Logger;
   enqueueFinalize?: (workspaceId: string, sessionId: string) => Promise<void>;
+  /** Spec 03 D15: set when AI is on; starts the analysis of a completed session. */
+  enqueueAssessment?: (workspaceId: string, sessionId: string) => Promise<void>;
 };
 
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
@@ -165,6 +168,9 @@ export async function processSessionFinalize(deps: Deps, job: Pick<Job<unknown>,
       resourceId: sessionId,
     });
     return { outcome: "completed" as const };
+  }).then(async (r) => {
+    if (r.outcome === "completed") await deps.enqueueAssessment?.(workspaceId, sessionId);
+    return r;
   });
 }
 
@@ -174,10 +180,11 @@ export async function processSessionFinalize(deps: Deps, job: Pick<Job<unknown>,
  * sessions still running 5 minutes past their 15-minute limit end (`time_limit`), so a closed
  * browser doesn't leave one "In progress".
  */
-export async function processSessionSweep(deps: Pick<Deps, "db" | "logger">) {
+export async function processSessionSweep(deps: Pick<Deps, "db" | "logger" | "enqueueAssessment">) {
   let abandoned = 0;
   let expired = 0;
   let practiceEnded = 0;
+  let analyses = 0;
   for (const workspaceId of await listWorkspaceIds(deps.db)) {
     await withWorkspace(deps.db, { workspaceId, userId: null }, async (s) => {
       const stale = await listStaleSessions(s, {
@@ -198,10 +205,21 @@ export async function processSessionSweep(deps: Pick<Deps, "db" | "logger">) {
         practiceEnded++;
       }
     });
+    // Spec 03 D15: completed sessions (including those the realtime service ended) that have no
+    // analysis yet.
+    if (deps.enqueueAssessment) {
+      const waiting = await withWorkspace(deps.db, { workspaceId, userId: null }, (s) =>
+        listSessionsAwaitingAssessment(s, { sinceHours: 48 }),
+      );
+      for (const id of waiting) {
+        await deps.enqueueAssessment(workspaceId, id);
+        analyses++;
+      }
+    }
   }
   deps.logger.info(
-    { job: "session.sweep", abandoned, expired, practiceEnded },
+    { job: "session.sweep", abandoned, expired, practiceEnded, analyses },
     "session sweep done",
   );
-  return { abandoned, expired, practiceEnded };
+  return { abandoned, expired, practiceEnded, analyses };
 }
