@@ -5,12 +5,14 @@ import {
   getAnalysisPlan,
   getApplication,
   getDocument,
+  getEffectivePolicy,
   getInterview,
   getPlanForInterview,
   latestProfile,
   listCompetencies,
   listPlanItems,
   listRequirements,
+  loadPolicyRoleFacts,
   recordAudit,
   setPlanStartError,
   softDeletePlanItem,
@@ -93,7 +95,8 @@ import { WORKFLOW_SPECS } from "./specs";
 
 /** The company's planning policy (Req 16). Spec 03 wires the real loader (`hiring_policies`). */
 export type PlanningPolicy = {
-  version: number;
+  /** The effective policy version, "<workspace>.<role>" (spec 03 D5). */
+  version: string;
   /** Requirement IDs the policy treats as must-haves (instead of `job_requirements.priority`). */
   mustHaves: readonly string[];
   /** Custom rules in plain language, passed to the question writer as the company's own. */
@@ -101,8 +104,19 @@ export type PlanningPolicy = {
 };
 export type PolicyLoader = (scope: Scope, roleId: string) => Promise<PlanningPolicy | null>;
 
-/** Until spec 03 builds `hiring_policies`: no policy, must-haves from the requirements (16.3). */
+/** No policy: must-haves from the requirements (16.3). Tests use it; the default reads the DB. */
 export const noPolicy: PolicyLoader = async () => null;
+
+/**
+ * The effective hiring policy of the role (spec 03 task 3.4): its must-haves and rules reach the
+ * planner. Null while neither the workspace nor the role has saved a policy.
+ */
+export const dbPolicyLoader: PolicyLoader = async (scope, roleId) => {
+  const facts = await loadPolicyRoleFacts(scope, roleId);
+  const p = await getEffectivePolicy(scope, roleId, facts);
+  if (p.version === "0.0") return null;
+  return { version: p.version, mustHaves: p.mustHaves, rules: p.rules.map((r) => r.text) };
+};
 
 /* --------------------------------------------------------------------------- model shapes */
 
@@ -570,7 +584,7 @@ export function interviewPrepWorkflow(deps: {
   questionCount: number;
   mixTechnicalPct: number;
 }> {
-  const loadPolicy = deps.loadPolicy ?? noPolicy;
+  const loadPolicy = deps.loadPolicy ?? dbPolicyLoader;
   return {
     ...WORKFLOW_SPECS["interview.prep"],
     build(runtime, checkpointer) {
@@ -1048,7 +1062,7 @@ export function cvAnalysisWorkflow(deps: {
   safety: SafetyChecker;
   loadPolicy?: PolicyLoader;
 }): WorkflowDefinition<{ applicationId: string }> {
-  const loadPolicy = deps.loadPolicy ?? noPolicy;
+  const loadPolicy = deps.loadPolicy ?? dbPolicyLoader;
   return {
     ...WORKFLOW_SPECS["interview.cv_analysis"],
     build(runtime, checkpointer) {

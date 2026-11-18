@@ -238,7 +238,8 @@ export const PlanGeneration = z.strictObject({
       }),
     )
     .max(10),
-  policyVersion: z.int().min(1).nullable(),
+  /** Spec 05 stored an integer; spec 03 records the effective "<workspace>.<role>" version. */
+  policyVersion: z.union([z.int().min(1), z.string().regex(/^\d+\.\d+$/)]).nullable(),
   dropped: z.strictObject({
     UNKNOWN_ID: count,
     QUOTE_NOT_FOUND: count,

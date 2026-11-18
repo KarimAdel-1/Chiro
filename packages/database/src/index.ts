@@ -45,6 +45,17 @@ export type {
   MediaChunk,
   PracticePersona,
   TermExplanation,
+  HiringPolicy,
+  QuestionBankAnswer,
+  Assessment,
+  AnswerEvaluation,
+  CvConsistencyCheck,
+  CompetencyRating,
+  PolicyCheck,
+  CandidateScore,
+  AssessmentReport,
+  ComparisonSummary,
+  ScoreBreakdownLine,
 } from "./schema";
 export { WORKFLOW_RUN_STATUSES } from "./schema";
 export * from "./repositories/lookups";

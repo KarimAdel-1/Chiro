@@ -7,6 +7,7 @@ import { Panel, PanelHeader, Pill, RoundButton, Tag } from "@/components/app/kit
 import { PermissionDenied } from "@/components/app/permission-denied";
 import { RequirementsEditor } from "@/components/app/requirements-editor";
 import { EditRoleButton } from "@/components/app/role-form";
+import { RolePolicyForm } from "@/components/app/policy-editor";
 import { RubricEditor } from "@/components/app/rubric-editor";
 import { Icon } from "@/components/icons";
 import { cx } from "@/components/ui";
@@ -14,6 +15,7 @@ import { STATUS_LABEL } from "@/lib/views/roles";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getRoleDetail, listHiringManagerOptions } from "@/server/services/roles";
 import { aiEnabled } from "@/server/ai";
+import { getRolePolicy } from "@/server/services/policies";
 import { getRubric } from "@/server/services/rubrics";
 
 type Params = Promise<{ workspace: string; roleId: string }>;
@@ -31,6 +33,7 @@ const load = cache(async (slug: string, roleId: string) => {
       manage,
       role: await getRoleDetail(scope, workspace.role, roleId),
       rubric: await getRubric(scope, workspace.role, roleId),
+      policy: await getRolePolicy(scope, workspace.role, roleId),
       hiringManagers: manage ? await listHiringManagerOptions(scope) : [],
     }));
   } catch (err) {
@@ -55,8 +58,9 @@ export default async function RolePage({
   const { workspace: slug, roleId } = await params;
   const data = await load(slug, roleId);
   if (data.denied) return <PermissionDenied what="roles" />;
-  const { role, rubric, manage, hiringManagers, workspace } = data;
-  const tab = (await searchParams).tab === "rubric" ? "rubric" : "overview";
+  const { role, rubric, policy, manage, hiringManagers, workspace } = data;
+  const asked = (await searchParams).tab;
+  const tab = asked === "rubric" || asked === "policy" ? asked : "overview";
   const base = `/app/${slug}`;
   const here = `${base}/roles/${role.id}`;
 
@@ -135,6 +139,7 @@ export default async function RolePage({
             [
               ["overview", "Overview", here],
               ["rubric", "Rubric", `${here}?tab=rubric`],
+              ["policy", "Assessment policy", `${here}?tab=policy`],
             ] as const
           ).map(([id, label, href]) => (
             <Link
@@ -186,6 +191,12 @@ export default async function RolePage({
             editable={manage}
           />
         </div>
+      ) : tab === "policy" ? (
+        <RolePolicyForm
+          key={`${policy.policy.version}:${policy.rubric?.id ?? "none"}`}
+          workspaceId={workspace.workspaceId}
+          initial={policy}
+        />
       ) : (
         <RubricEditor
           key={rubric.latest ? `${rubric.latest.id}:${rubric.latest.status}` : "none"}

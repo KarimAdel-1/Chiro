@@ -73,6 +73,9 @@ import * as planTemplates from "@/app/api/v1/workspaces/[workspaceId]/interviews
 import * as interview from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/route";
 import * as interviews from "@/app/api/v1/workspaces/[workspaceId]/interviews/route";
 import * as captureSettings from "@/app/api/v1/workspaces/[workspaceId]/capture-settings/route";
+import * as workspacePolicy from "@/app/api/v1/workspaces/[workspaceId]/policy/route";
+import * as rolePolicy from "@/app/api/v1/workspaces/[workspaceId]/roles/[roleId]/policy/route";
+import * as bankAnswers from "@/app/api/v1/workspaces/[workspaceId]/question-bank/answers/route";
 import * as desktopInterviews from "@/app/api/v1/workspaces/[workspaceId]/desktop/interviews/route";
 import * as briefing from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/briefing/route";
 import * as consents from "@/app/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/consents/route";
@@ -180,6 +183,70 @@ type Endpoint = {
 const later = () => new Date(Date.now() + 2 * 86_400_000).toISOString();
 
 const endpoints: Endpoint[] = [
+  // Spec 03: hiring policy (workspace and role) and question-bank answers.
+  {
+    route: "workspaces/[workspaceId]/policy/route.ts",
+    method: "GET",
+    handler: workspacePolicy.GET,
+    permission: "workspace.read",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+  },
+  {
+    route: "workspaces/[workspaceId]/policy/route.ts",
+    method: "PUT",
+    handler: workspacePolicy.PUT,
+    permission: "workspace.read",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    body: () => ({
+      coverageThreshold: 0.6,
+      knockOuts: [],
+      languages: [],
+      rules: [],
+      recruitersCanEdit: false,
+      baseVersion: 0,
+    }),
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/[roleId]/policy/route.ts",
+    method: "GET",
+    handler: rolePolicy.GET,
+    permission: "roles.read",
+    params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/roles/[roleId]/policy/route.ts",
+    method: "PUT",
+    handler: rolePolicy.PUT,
+    permission: "roles.read",
+    params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId }),
+    body: () => ({
+      weights: {},
+      mustHaves: null,
+      knockOuts: [],
+      languages: [],
+      rules: [],
+      baseVersion: 0,
+    }),
+    hasResource: true,
+  },
+  {
+    route: "workspaces/[workspaceId]/question-bank/answers/route.ts",
+    method: "GET",
+    handler: bankAnswers.GET,
+    permission: "workspace.read",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+  },
+  {
+    route: "workspaces/[workspaceId]/question-bank/answers/route.ts",
+    method: "PUT",
+    handler: bankAnswers.PUT,
+    permission: "workspace.read",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    // B's ID inside the body: never a question bank of the workspace the request names.
+    body: (i) => ({ kbDocumentId: i.documentId, chunkRef: "q1", keyPoints: ["A point"] }),
+    hasResource: true,
+  },
   // Spec 06: capture settings, the desktop list and briefing, consent, sessions and uploads.
   {
     route: "workspaces/[workspaceId]/capture-settings/route.ts",

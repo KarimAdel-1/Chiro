@@ -3,7 +3,10 @@ import { DEFAULT_COVERAGE_THRESHOLD } from "@ii/shared";
 import type { EffectivePolicy, PolicyKnockOut, PolicyLanguage, PolicyRule } from "@ii/validation";
 import type { Scope } from "../context";
 import { pgErrorCode } from "../pg-errors";
+import { listRequirements } from "./roles";
+import { getRubricVersion, listCompetencies, listRubricVersions } from "./rubrics";
 import {
+  type RubricVersion,
   hiringPolicies,
   questionBankAnswers,
   type HiringPolicy,
@@ -211,4 +214,48 @@ export async function listQuestionBankAnswers(
       desc(questionBankAnswers.version),
     );
   return rows;
+}
+
+/**
+ * The role facts the effective policy needs, from a rubric version (the interview's, or by
+ * default the role's latest published version, else its latest draft).
+ */
+export async function loadPolicyRoleFacts(
+  scope: Scope,
+  roleId: string,
+  rubricVersionId?: string | null,
+): Promise<
+  PolicyRoleFacts & {
+    rubricVersion: { id: string; version: number; status: string } | null;
+    competencyRows: { id: string; name: string; defaultWeight: number }[];
+    requirementRows: { id: string; text: string; priority: "must" | "nice" }[];
+  }
+> {
+  let version: RubricVersion | null = null;
+  if (rubricVersionId) version = await getRubricVersion(scope, roleId, rubricVersionId);
+  if (!version) {
+    const all = await listRubricVersions(scope, roleId);
+    version =
+      [...all].filter((v) => v.status === "published").sort((a, b) => b.version - a.version)[0] ??
+      [...all].sort((a, b) => b.version - a.version)[0] ??
+      null;
+  }
+  const [competencies, requirements] = await Promise.all([
+    version ? listCompetencies(scope, [version.id]) : Promise.resolve([]),
+    listRequirements(scope, roleId),
+  ]);
+  return {
+    rubricVersion: version
+      ? { id: version.id, version: version.version, status: version.status }
+      : null,
+    competencies: competencies.map((c) => ({ id: c.id, defaultWeight: c.defaultWeight })),
+    competencyRows: competencies.map((c) => ({
+      id: c.id,
+      name: c.name,
+      defaultWeight: c.defaultWeight,
+    })),
+    mustRequirementIds: requirements.filter((r) => r.priority === "must").map((r) => r.id),
+    requirementIds: requirements.map((r) => r.id),
+    requirementRows: requirements.map((r) => ({ id: r.id, text: r.text, priority: r.priority })),
+  };
 }

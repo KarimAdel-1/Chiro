@@ -17,6 +17,7 @@ import {
   updateDocument,
   updatePlanItem,
   withWorkspace,
+  insertPolicyVersion,
   type InterviewPlan,
   type InterviewPlanItem,
   type WorkspaceContext,
@@ -695,10 +696,48 @@ describe("interview.prep (Req 4, 5, 9)", () => {
     ).toBe("succeeded");
   });
 
+  it("reads the saved hiring policy by default (spec 03 task 3.4): rules and must-haves", async () => {
+    const f = await fixture();
+    await withWorkspace(db, sys(f), async (s) => {
+      const w = await insertPolicyVersion(s, {
+        roleId: null,
+        baseVersion: 0,
+        coverageThreshold: 0.6,
+        weights: {},
+        mustHaves: null,
+        knockOuts: [],
+        languages: [],
+        rules: [{ id: randomUUID(), text: "Ask about on-call experience." }],
+        recruitersCanEdit: false,
+        createdBy: null,
+      });
+      expect("policy" in w).toBe(true);
+      await insertPolicyVersion(s, {
+        roleId: f.roleId,
+        baseVersion: 0,
+        coverageThreshold: null,
+        weights: {},
+        mustHaves: [f.reqs.k8s],
+        knockOuts: [],
+        languages: [],
+        rules: [],
+        recruitersCanEdit: false,
+        createdBy: null,
+      });
+    });
+    const p = provider(f, [four(f)]);
+    expect((await runPrep(f, p)).result.status).toBe("succeeded");
+    const sent = userText(callsOf(p, "interviews_question_writer")[0]!);
+    expect(sent).toContain("- Ask about on-call experience.");
+    // The role policy made the nice-to-have Kubernetes requirement a must-have.
+    expect(sent).toContain(`req:${f.reqs.k8s} (must-have`);
+    expect((await planState(f)).plan.generation!.policyVersion).toBe("1.1");
+  });
+
   it("passes the company's rules to the question writer and records the policy version", async () => {
     const f = await fixture();
     const policy: PlanningPolicy = {
-      version: 3,
+      version: "1.3",
       mustHaves: [],
       rules: ["Always ask one question about incident response."],
     };
@@ -710,7 +749,7 @@ describe("interview.prep (Req 4, 5, 9)", () => {
     expect(sent).toContain("Company rules:\n\n- Always ask one question about incident response.");
     // Outside every data block.
     expect(sent.indexOf("Always ask")).toBeLessThan(sent.indexOf("<data"));
-    expect((await planState(f)).plan.generation!.policyVersion).toBe(3);
+    expect((await planState(f)).plan.generation!.policyVersion).toBe("1.3");
 
     const g = await fixture();
     const q = provider(g, [four(g)]);
