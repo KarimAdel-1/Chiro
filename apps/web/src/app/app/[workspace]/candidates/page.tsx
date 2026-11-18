@@ -102,7 +102,13 @@ export default async function CandidatesPage({
         workspaceId={workspace.workspaceId}
         list={list}
         stages={stages}
-        filters={{ q: query.q, role: query.role, stage: query.stage, page: query.page }}
+        filters={{
+          q: query.q,
+          role: query.role,
+          stage: query.stage,
+          page: query.page,
+          sort: query.sort,
+        }}
         roleFilter={roleFilter ? { id: roleFilter.id, title: roleFilter.title } : null}
         canMove={can(workspace.role, "pipeline.move")}
         schedule={scheduleOptions ? { options: scheduleOptions, currentUserId: user.id } : null}

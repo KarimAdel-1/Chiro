@@ -57,6 +57,8 @@ export const CandidateListQuery = z.object({
     .regex(/^[a-z][a-z0-9_]{1,39}$/)
     .optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
+  /** Spec 03 Req 6.6: people may sort by the confirmed score (never a ranking by the product). */
+  sort: z.enum(["recent", "score"]).optional(),
 });
 export type CandidateListQuery = z.infer<typeof CandidateListQuery>;
 

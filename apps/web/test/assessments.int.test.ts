@@ -21,6 +21,7 @@ import * as ratingConfirm from "@/app/api/v1/workspaces/[workspaceId]/assessment
 import * as reportApprove from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/report/approve/route";
 import * as reportEdit from "@/app/api/v1/workspaces/[workspaceId]/assessments/[assessmentId]/report/route";
 import * as applicationScore from "@/app/api/v1/workspaces/[workspaceId]/applications/[applicationId]/score/route";
+import * as candidatesRoute from "@/app/api/v1/workspaces/[workspaceId]/candidates/route";
 import * as sessionAssessment from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/assessment/route";
 import { listReportItems } from "@/server/services/assessments";
 import { call, makeWorkspace, newUser, type Member, type WorkspaceFixture } from "./helpers";
@@ -459,5 +460,25 @@ describe("application score (D9)", () => {
         })
       ).status,
     ).toBe(403);
+  });
+
+  it("the candidates list shows the confirmed score and can sort by it (Req 6.6)", async () => {
+    const other = await makeCandidate(app.db, W, role.roleId, { cv: false, name: "Zed Example" });
+    const res = await call(candidatesRoute.GET, {
+      as: W.members.recruiter,
+      path: `/api/v1/workspaces/${W.id}/candidates?sort=score`,
+      params: { workspaceId: W.id },
+    });
+    expect(res.status).toBe(200);
+    const rows = res.body.rows as {
+      application: { id: string; score: { value: number | null; state: string } } | null;
+    }[];
+    expect(rows[0]!.application).toMatchObject({
+      id: applicationId,
+      score: { value: 100, state: "confirmed" },
+    });
+    expect(
+      rows.find((r) => r.application?.id === other.applicationId)?.application?.score,
+    ).toMatchObject({ value: null, state: "not_interviewed" });
   });
 });

@@ -123,6 +123,8 @@ export async function listCandidateRows(
     q?: string;
     roleId?: string;
     stageKey?: string;
+    /** `score`: confirmed score first (spec 03 D9), highest first, unscored last. */
+    sort?: "recent" | "score";
     limit: number;
     offset: number;
   },
@@ -184,8 +186,16 @@ export async function listCandidateRows(
     )
     .where(filters);
 
+  // The latest current assessment's confirmed score of the application (D9).
+  const confirmedScore = sql`(
+    SELECT cs.score FROM candidate_scores cs
+    JOIN assessments a ON a.workspace_id = cs.workspace_id AND a.id = cs.assessment_id
+    WHERE cs.workspace_id = ${applications.workspaceId} AND cs.application_id = ${applications.id}
+      AND cs.kind = 'confirmed' AND a.status <> 'superseded'
+    ORDER BY a.created_at DESC LIMIT 1)`;
   const rows = await base
     .orderBy(
+      ...(opts.sort === "score" ? [sql`${confirmedScore} DESC NULLS LAST`] : []),
       desc(sql`coalesce(${applications.createdAt}, ${candidates.createdAt})`),
       asc(candidates.id),
       asc(applications.id),

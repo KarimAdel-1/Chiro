@@ -37,7 +37,13 @@ const dateFmt = new Intl.DateTimeFormat(undefined, {
   year: "numeric",
 });
 
-type Filters = { q?: string; role?: string; stage?: string; page: number };
+type Filters = {
+  q?: string;
+  role?: string;
+  stage?: string;
+  page: number;
+  sort?: "recent" | "score";
+};
 
 /**
  * Candidates table (designs/ TalentsPro + Sakrome): pill tabs, search, selection, side drawer.
@@ -83,6 +89,7 @@ export function CandidatesTable({
       if (merged.role) params.set("role", merged.role);
       if (merged.stage) params.set("stage", merged.stage);
       if (merged.page > 1) params.set("page", String(merged.page));
+      if (merged.sort === "score") params.set("sort", "score");
       const qs = params.toString();
       startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
     },
@@ -190,7 +197,7 @@ export function CandidatesTable({
                   </span>
                   <span className="mt-2 flex flex-wrap gap-1.5">
                     {r.application ? <StageChip stage={r.application.stage} /> : null}
-                    <ScoreChip score={NOT_SCORED} />
+                    <ScoreChip score={r.application?.score ?? NOT_SCORED} />
                   </span>
                 </span>
                 <Icon name="chevronDown" className="h-4 w-4 shrink-0 -rotate-90 text-subtle" />
@@ -216,7 +223,26 @@ export function CandidatesTable({
                   />
                 </th>
                 <th className="py-3.5 font-normal">Name</th>
-                <th className="py-3.5 font-normal">Score</th>
+                <th
+                  className="py-3.5 font-normal"
+                  aria-sort={filters.sort === "score" ? "descending" : "none"}
+                >
+                  <button
+                    type="button"
+                    onClick={() => go({ sort: filters.sort === "score" ? undefined : "score" })}
+                    className="inline-flex items-center gap-1 hover:text-ink"
+                    title="Sort by confirmed score"
+                  >
+                    Score
+                    <Icon
+                      name="chevronDown"
+                      className={cx(
+                        "h-3.5 w-3.5 transition-opacity",
+                        filters.sort === "score" ? "opacity-100" : "opacity-30",
+                      )}
+                    />
+                  </button>
+                </th>
                 <th className="py-3.5 font-normal">Applied role</th>
                 <th className="py-3.5 font-normal">Stage</th>
                 <th className="py-3.5 font-normal">Applied</th>
@@ -256,7 +282,7 @@ export function CandidatesTable({
                       </div>
                     </td>
                     <td className="py-3">
-                      <ScoreChip score={NOT_SCORED} />
+                      <ScoreChip score={r.application?.score ?? NOT_SCORED} />
                     </td>
                     <td className="py-3">{r.application?.roleTitle ?? "—"}</td>
                     <td className="py-3">
@@ -528,10 +554,16 @@ function CandidateDrawer({
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2.5">
-                    <ScoreRing value={null} />
+                    <ScoreRing value={row?.application?.score.value ?? null} />
                     <div className="text-[11.5px]">
-                      <p className="text-subtle">Score</p>
-                      <p className="font-medium">Not scored</p>
+                      <p className="text-subtle">Confirmed score</p>
+                      <p className="font-medium">
+                        {row?.application?.score.state === "confirmed"
+                          ? `Coverage ${Math.round(row.application.score.coverage * 100)}%`
+                          : row?.application?.score.state === "insufficient"
+                            ? "Insufficient evidence"
+                            : "Not scored"}
+                      </p>
                     </div>
                   </div>
                 </div>

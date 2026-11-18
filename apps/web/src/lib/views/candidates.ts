@@ -1,5 +1,6 @@
 import type { StageKind } from "@ii/shared";
 import type { CandidateProfileData } from "@ii/validation";
+import type { Score } from "./score";
 
 /**
  * View types for the Candidates screens and API (spec 04 design, "Screens"). Plain serialisable
@@ -25,6 +26,8 @@ export type CandidateRowView = {
     stage: StageRef & { position: number };
     stageChangedAt: string;
     appliedAt: string;
+    /** Spec 03 D9: the confirmed score of this application, or "Not scored". */
+    score: Score;
   } | null;
 };
 

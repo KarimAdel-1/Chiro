@@ -1,6 +1,7 @@
 import "server-only";
 import {
   applicationCountsByStage,
+  confirmedScoresForApplications,
   countApplicationsCreated,
   countCandidatesWithoutApplication,
   deleteCandidate,
@@ -24,6 +25,7 @@ import {
   type Scope,
 } from "@ii/database";
 import { errors, type Role } from "@ii/shared";
+import { NOT_SCORED, type Score } from "@/lib/views/score";
 import {
   CandidateProfileData,
   JOBS,
@@ -74,10 +76,16 @@ export async function listCandidates(
     q: query.q || undefined,
     roleId: query.role,
     stageKey: query.stage,
+    sort: query.sort,
     limit: CANDIDATE_PAGE_SIZE,
     offset: (query.page - 1) * CANDIDATE_PAGE_SIZE,
   });
   const byStage = await applicationCountsByStage(scope, visibleIds);
+  // Spec 03 D9: confirmed scores only (never a draft).
+  const scores = await confirmedScoresForApplications(
+    scope,
+    rows.flatMap((r) => (r.applicationId ? [r.applicationId] : [])),
+  );
   // Candidates with no application are only listed for unrestricted users (they're on no role).
   const withoutApplication =
     visibleIds === null ? await countCandidatesWithoutApplication(scope) : 0;
@@ -106,6 +114,7 @@ export async function listCandidates(
               },
               stageChangedAt: (r.stageChangedAt ?? r.candidateCreatedAt).toISOString(),
               appliedAt: (r.appliedAt ?? r.candidateCreatedAt).toISOString(),
+              score: toScore(scores.get(r.applicationId)),
             }
           : null,
     })),
@@ -114,6 +123,13 @@ export async function listCandidates(
     pageSize: CANDIDATE_PAGE_SIZE,
     counts: { byStage: Object.fromEntries(byStage), withoutApplication },
   };
+}
+
+/** A confirmed score row as the screens show it (agents.md §3 states). */
+export function toScore(s: { score: number | null; coverage: number } | undefined): Score {
+  if (!s) return NOT_SCORED;
+  if (s.score === null) return { value: null, coverage: s.coverage, state: "insufficient" };
+  return { value: s.score, coverage: s.coverage, state: "confirmed" };
 }
 
 /** Load a candidate the caller may see, or throw NOT_FOUND (hiring managers: D3). */
