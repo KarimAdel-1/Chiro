@@ -299,9 +299,10 @@ Each task ends with its verification step; report exact commands and results. Th
   - _Requirements: 29.1, 29.2, 29.3, 29.4, 29.5, 36.6, 36.7, 36.8_
 
 - [ ] 30. **⚠ paid call: ask first** Owner-approved latency run against the real providers
-  - [ ] 30.1 A script plays the fixture's audio into a desktop session (real STT, LLM and classifier) and into a practice session (real speech); 20 candidate turns each
+  - [x] 30.1 A script plays the fixture's audio into a desktop session (real STT, LLM and classifier) and into a practice session (real speech); 20 candidate turns each
   - [ ] 30.2 Record p50 and p90 per step and end to end, the fallback rate and the cost in `docs/kiro/dev-log.md`; if p90 is over 4 s, stop and agree changes with the owner (tiers, `TURN_GAP_MS`, `COPILOT_FALLBACK_MS`)
   - Verify: the owner approves the spend before the run and confirms the dev-log entry afterwards
+  - Status (18 Nov 2026): 30.1 done, 30.2 measured and **stopped: p90 is over 4 s**, waiting for the owner's decision on changes. `apps/realtime/test/latency-live.run.ts` (`LATENCY_LIVE=1 pnpm --filter @ii/realtime latency:live`; `LATENCY_TURNS`, `LATENCY_ONLY=desktop`): 20 synthesised answers streamed in real time into `gpt-live-transcribe` exactly as the desktop does (40 ms frames, energy VAD -45 dB, commit after 500 ms, `silenceMs` from the VAD), finals into the real realtime service; practice: 20 typed questions to the simulated candidate with real speech. Results in the dev log. Found and fixed on the way (D34): coverage, summaries and term explanations ran on `small`, whose model refuses reasoning `none`, so every coverage update failed with 400; they now run on `fast`, and the adapter maps `none` to a model's lowest effort.
   - _Requirements: 17.1, 36.5_
 
 - [ ] 31. End-to-end and exit gate
