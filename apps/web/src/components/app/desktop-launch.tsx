@@ -84,6 +84,11 @@ export function DesktopLaunch({
             </a>
           ) : null}
         </div>
+        {downloadUrl ? (
+          <p className="mt-3 text-[11.5px] text-subtle">
+            Unsigned for now: if SmartScreen appears, choose More info, then Run anyway.
+          </p>
+        ) : null}
         <p className="mt-4 text-[12.5px] text-subtle" role="status" aria-live="polite">
           {left
             ? "Kivra should be open now. You can close this tab."

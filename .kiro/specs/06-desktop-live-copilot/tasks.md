@@ -262,11 +262,12 @@ Each task ends with its verification step; report exact commands and results. Th
   - _Requirements: 10.1, 10.2, 10.3, 10.6, 12.8, 25.1, 25.2_
 
 - [ ] 26. **⚠ decision** Windows installer build and publish
-  - [ ] 26.1 `electron-builder` NSIS target: unsigned, per-user, no admin rights; version from `package.json`; third-party notices included; a SHA-256 checksum file
-  - [ ] 26.2 A CI job (manual trigger) that builds the installer on `windows-latest` and attaches it to a draft GitHub Release; ask the owner before publishing the release
-  - [ ] 26.3 `DESKTOP_DOWNLOAD_URL` points at the published asset; the download card says the build is unsigned and how to get past SmartScreen
+  - [x] 26.1 `electron-builder` NSIS target: unsigned, per-user, no admin rights; version from `package.json`; third-party notices included; a SHA-256 checksum file
+  - [x] 26.2 A CI job (manual trigger) that builds the installer on `windows-latest` and attaches it to a draft GitHub Release; ask the owner before publishing the release
+  - [x] 26.3 `DESKTOP_DOWNLOAD_URL` points at the published asset; the download card says the build is unsigned and how to get past SmartScreen
   - [ ] 26.4 Smoke check on a clean Windows 11 user: install without admin rights, sign in, open a briefing; notes in the dev log
-  - Verify: `pnpm --filter @ii/desktop build:win` produces `apps/desktop/dist/*.exe` and its `.sha256`; `pnpm licenses:check` passes
+  - Status (18 Nov 2026): 26.1–26.3 done; 26.4 and publishing wait for the owner. `node build.mjs --win` (`pnpm --filter @ii/desktop build:win`) builds as usual, then stages `release/app` (the bundle and a lean manifest; the bundle only needs Electron and Node built-ins) and runs electron-builder: NSIS, x64, per-user, no admin rights, unsigned, desktop and Start-menu shortcuts, the `kivra` scheme registered at install time (so the web's "Open Kivra?" works before the first launch), `THIRD_PARTY_NOTICES.txt` from the esbuild metafiles (react, react-dom, scheduler, motion and its parts, ws, zod, electron), and `release/Kivra-Setup-<version>.exe.sha256`. Local build: `Kivra-Setup-0.1.0.exe`, 122 MB; the packaged app starts, reports Kivra 0.1.0 and registers the scheme (that registration was removed again afterwards; the dev app registers itself when it runs). Structure after Jitsi Meet Electron's electron-builder setup (protocols at install time); our own config. `.github/workflows/desktop-release.yml` (manual trigger, `windows-latest`): install, typecheck, desktop tests, licence check, `build:win`, upload the installer and checksum, attach them to a draft release for the given tag; publishing stays with the owner, and the job only runs once the branch is pushed. The download card and the launch tab say the build is unsigned and how to get past SmartScreen; `DESKTOP_DOWNLOAD_URL` gets the published asset's address. The licence check had been failing on `lightningcss` (MPL-2.0, transitive via better-auth's `vitest` dependency): ADR-028 allows it by name. Not done: 26.4 on a clean Windows user (installing on this machine would change it), and publishing the release.
+  - Verify: `pnpm --filter @ii/desktop build:win` produces `apps/desktop/release/*.exe` and its `.sha256`; `pnpm licenses:check` passes
   - _Requirements: 7.6, 35.1, 35.2, 35.3, 35.4_
 
 - [x] 27. Dashboard wiring, interview detail and playback

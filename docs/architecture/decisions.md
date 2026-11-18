@@ -239,3 +239,11 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 **Decision:** spec 03 revision 2 records D1–D15 in its requirements. The main ones: one assessment per finished session (so practice sessions get the same review with a draft score only); questions paired from the transcript in code, with key points from the question bank, the plan or the live suggestion; one workspace policy plus role policies, versioned; reviewers are the assigned interviewers, recruiters and owners, and hiring managers see only approved reports and confirmed scores; candidate lists show the confirmed score of the latest assessment (combining rounds is P1); notice and consent stay in spec 06.
 **Why:** it reuses what exists (transcripts, plan key points, clashes, consent) instead of a parallel model, and makes the judges' practice demo end in a real review.
 **Consequences:** each decision can be changed by the owner; a change is applied to the three spec documents before the affected code.
+
+## ADR-028 — lightningcss (MPL-2.0) as a transitive dependency · Accepted
+
+**Date:** 18 November 2026.
+**Context:** the licence gate (ADR-014) started failing: `better-auth` declares `vitest` as a regular dependency, and `vitest → vite → lightningcss` (and its platform binary, such as `lightningcss-win32-x64-msvc`) is MPL-2.0. Our code never imports it, and it's absent from the desktop installer and the web bundles.
+**Decision:** allow `lightningcss` and its platform packages by name in `infra/ci/check-licenses.mjs`, unmodified. MPL-2.0 is file-level copyleft: using and redistributing unmodified files is fine, and the source is public on npm. The Windows, Linux and macOS binaries are listed by name; another platform needs adding.
+**Why:** dropping or weakening the gate would hide future problems; this is a narrow, named exception.
+**Consequences:** if we ever modify lightningcss files, those files' source must be published under MPL-2.0. Revisit if better-auth stops depending on vitest.

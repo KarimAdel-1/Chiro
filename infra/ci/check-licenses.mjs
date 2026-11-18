@@ -23,6 +23,14 @@ const EXCEPTIONS = {
   geist: { adr: "ADR-017", reason: "SIL OFL-1.1, fonts only" },
   // sharp (LGPL libvips binaries) is deliberately NOT here: ADR-021 removed it. If it comes
   // back, this check fails, which is the point.
+  // Pulled in by better-auth's own `vitest` dependency (vitest → vite → lightningcss); never
+  // imported by our code, unmodified. MPL-2.0 is file-level copyleft.
+  lightningcss: { adr: "ADR-028", reason: "MPL-2.0, transitive via better-auth → vitest" },
+  "lightningcss-win32-x64-msvc": { adr: "ADR-028", reason: "MPL-2.0 binary of lightningcss" },
+  "lightningcss-linux-x64-gnu": { adr: "ADR-028", reason: "MPL-2.0 binary of lightningcss" },
+  "lightningcss-linux-x64-musl": { adr: "ADR-028", reason: "MPL-2.0 binary of lightningcss" },
+  "lightningcss-darwin-arm64": { adr: "ADR-028", reason: "MPL-2.0 binary of lightningcss" },
+  "lightningcss-darwin-x64": { adr: "ADR-028", reason: "MPL-2.0 binary of lightningcss" },
   "caniuse-lite": {
     adr: "ADR-021",
     reason:

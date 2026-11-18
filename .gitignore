@@ -28,3 +28,6 @@ CLAUDE.md
 
 # Local helper binaries (SeaweedFS for no-Docker storage tests)
 .tools/
+
+# Windows installer output (spec 06 task 26)
+apps/desktop/release/

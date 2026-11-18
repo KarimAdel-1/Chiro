@@ -1,0 +1,47 @@
+# Spec 06 task 26.2 (D23): build the Windows installer on demand and attach it to a DRAFT GitHub
+# Release. Publishing the release is a person's decision (the owner), never this job.
+name: Desktop installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. desktop-v0.1.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version comes from package.json "packageManager"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ii/desktop typecheck
+      - run: pnpm --filter @ii/desktop test
+      - run: pnpm licenses:check
+      - run: pnpm --filter @ii/desktop build:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kivra-windows-installer
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.sha256
+          if-no-files-found: error
+      - name: Attach to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --draft --title "Kivra desktop $TAG" \
+              --notes "Windows installer (unsigned, per-user). Check the SHA-256 file before installing."
+          gh release upload "$TAG" apps/desktop/release/*.exe apps/desktop/release/*.sha256 --clobber

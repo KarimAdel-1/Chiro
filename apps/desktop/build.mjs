@@ -1,11 +1,15 @@
 // Builds the desktop app into dist/ (spec 06 task 22.1):
 //   dist/main.cjs, dist/preload.cjs, dist/renderer/{index.html,renderer.js,styles.css,…}
 //   node build.mjs          build
-//   node build.mjs --win    the Windows installer (task 26, waiting for the owner's decision)
+//   node build.mjs --win    and the Windows installer in release/ (task 26, D23): NSIS, per-user,
+//                           no admin rights, unsigned, the kivra:// scheme registered, a SHA-256
+//                           file and third-party notices. Structure after Jitsi Meet Electron's
+//                           electron-builder setup (protocols at install time); our own config.
 // After building, the output is scanned (task 22.4): a key-shaped string or the provider key's
 // variable name anywhere in the bundle fails the build.
-import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { createHash } from "node:crypto";
+import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwind from "@tailwindcss/postcss";
 import { build } from "esbuild";
@@ -17,20 +21,21 @@ const src = join(here, "src");
 const out = join(here, "dist");
 const web = join(here, "..", "web");
 
-if (process.argv.includes("--win")) {
-  console.error(
-    "The Windows installer is spec 06 task 26, which waits for the owner's decision. Nothing built.",
-  );
-  process.exit(1);
-}
+const win = process.argv.includes("--win");
 
 const pkg = JSON.parse(await readFile(join(here, "package.json"), "utf8"));
 await rm(out, { recursive: true, force: true });
 await mkdir(join(out, "renderer", "fonts"), { recursive: true });
 await mkdir(join(out, "renderer", "capture"), { recursive: true });
 
-const common = { bundle: true, logLevel: "warning", legalComments: "none", sourcemap: false };
-await Promise.all([
+const common = {
+  bundle: true,
+  logLevel: "warning",
+  legalComments: "none",
+  sourcemap: false,
+  metafile: true,
+};
+const results = await Promise.all([
   build({
     ...common,
     entryPoints: [join(src, "main", "main.ts")],
@@ -115,3 +120,120 @@ if (failures.length) {
   process.exit(1);
 }
 console.warn(`desktop ${pkg.version} built into dist/`);
+
+if (win) await packageWindows(results);
+
+/** Third-party packages bundled into the app, with their licence texts (task 26.1). */
+async function notices(metafiles) {
+  const dirs = new Set();
+  for (const r of metafiles)
+    for (const input of Object.keys(r.metafile.inputs)) {
+      const m =
+        /^(.*node_modules[\\/](?:\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?(?:@[^\\/]+[\\/])?[^\\/]+)/.exec(
+          input,
+        );
+      if (m) dirs.add(m[1]);
+    }
+  const seen = new Map();
+  for (const dir of dirs) {
+    const abs = resolve(dir); // metafile paths are relative to the working directory
+    let meta;
+    try {
+      meta = JSON.parse(await readFile(join(abs, "package.json"), "utf8"));
+    } catch {
+      continue;
+    }
+    const key = `${meta.name}@${meta.version}`;
+    if (seen.has(key)) continue;
+    let text = "";
+    for (const f of await readdir(abs).catch(() => []))
+      if (/^(licen[cs]e|copying)(\.|$)/i.test(f)) {
+        text = await readFile(join(abs, f), "utf8");
+        break;
+      }
+    seen.set(
+      key,
+      `${key} (${meta.license ?? "see package"})\n\n${text.trim() || "No licence file in the package."}`,
+    );
+  }
+  const electron = JSON.parse(
+    await readFile(join(here, "node_modules", "electron", "package.json"), "utf8"),
+  );
+  seen.set(
+    `electron@${electron.version}`,
+    `electron@${electron.version} (MIT), with Chromium and Node.js: their licences ship in the installed app as LICENSES.chromium.html.`,
+  );
+  return [...seen.keys()]
+    .sort()
+    .map((k) => seen.get(k))
+    .join("\n\n----------------------------------------\n\n");
+}
+
+/** The Windows installer (D23): electron-builder on a staged app folder (dist + a lean manifest). */
+async function packageWindows(metafiles) {
+  const { build: builder, Platform } = await import("electron-builder");
+  const stage = join(here, "release", "app");
+  await rm(join(here, "release"), { recursive: true, force: true });
+  await mkdir(stage, { recursive: true });
+  await cp(out, join(stage, "dist"), { recursive: true });
+  await writeFile(
+    join(stage, "package.json"),
+    JSON.stringify(
+      {
+        name: "kivra",
+        productName: "Kivra",
+        version: pkg.version,
+        description: "Kivra: interview copilot for the desktop.",
+        author: "Kivra",
+        license: pkg.license,
+        main: "dist/main.cjs",
+      },
+      null,
+      2,
+    ),
+  );
+  await writeFile(join(stage, "THIRD_PARTY_NOTICES.txt"), await notices(metafiles));
+  await builder({
+    projectDir: stage,
+    targets: Platform.WINDOWS.createTarget(["nsis"], 1 /* x64 */),
+    publish: "never",
+    config: {
+      appId: "app.kivra.desktop",
+      productName: "Kivra",
+      artifactName: "Kivra-Setup-${version}.${ext}",
+      directories: { output: join(here, "release") },
+      files: ["dist/**/*", "package.json", "THIRD_PARTY_NOTICES.txt"],
+      extraResources: [{ from: "THIRD_PARTY_NOTICES.txt", to: "THIRD_PARTY_NOTICES.txt" }],
+      electronVersion: JSON.parse(
+        await readFile(join(here, "node_modules", "electron", "package.json"), "utf8"),
+      ).version,
+      npmRebuild: false,
+      asar: true,
+      // Registered at install time, so the browser's "Open Kivra?" works before the first launch.
+      protocols: [{ name: "Kivra", schemes: ["kivra"] }],
+      win: {
+        icon: join(web, "src", "app", "icon.png"),
+        // Unsigned for now (D23): SmartScreen shows "More info → Run anyway".
+        signAndEditExecutable: true,
+      },
+      nsis: {
+        oneClick: false,
+        perMachine: false,
+        allowElevation: false,
+        allowToChangeInstallationDirectory: false,
+        createDesktopShortcut: true,
+        createStartMenuShortcut: true,
+        shortcutName: "Kivra",
+        license: undefined,
+      },
+    },
+  });
+  for (const f of await readdir(join(here, "release")))
+    if (f.endsWith(".exe")) {
+      const hash = createHash("sha256")
+        .update(await readFile(join(here, "release", f)))
+        .digest("hex");
+      await writeFile(join(here, "release", `${f}.sha256`), `${hash}  ${f}\n`);
+      console.warn(`installer: release/${f}\nsha256: ${hash}`);
+    }
+}
