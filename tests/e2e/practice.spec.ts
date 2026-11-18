@@ -12,7 +12,9 @@ import { expect, test } from "@playwright/test";
 const EMAIL = process.env.DEMO_EMAIL ?? "owner@northwind.example.com";
 const PASSWORD = process.env.DEMO_PASSWORD ?? "demo-password-2026";
 
-test("@fake practice interview: answers, suggestions, coverage, clash, End", async ({ page }) => {
+test("@fake practice interview: answers, suggestions, coverage, clash, keys, terms, End", async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
 
@@ -59,6 +61,23 @@ test("@fake practice interview: answers, suggestions, coverage, clash, End", asy
   });
   // Coverage fills in: at least one requirement is touched or covered.
   await expect(page.getByText(/^(Touched|Covered)$/).first()).toBeVisible({ timeout: 30_000 });
+
+  // Keyboard only (Req 20.1): out of the question box, P pins the open suggestion.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("p");
+  await expect(page.getByText("Pinned", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+  // A manual coverage tick (Req 16.4): the row says it was set by you.
+  await page.getByRole("button", { name: "Not yet" }).first().click();
+  await expect(page.getByRole("button", { name: /· you$/ }).first()).toBeVisible({
+    timeout: 30_000,
+  });
+  // A term explanation by keyboard (Req 22.1).
+  await page.getByRole("button", { name: "Explain a term" }).click();
+  await page.getByRole("textbox", { name: "Term to explain" }).fill("read replicas");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/a technical concept used in this role/).first()).toBeVisible({
+    timeout: 30_000,
+  });
 
   await page.getByRole("button", { name: "End practice" }).first().click();
   await expect(page.getByText("The review appears when assessment is available.")).toBeVisible({

@@ -173,6 +173,20 @@ test("in person: audio check, consent, live transcript, End", async () => {
   await expect(page.getByText("Recording", { exact: true })).toBeVisible();
   await shot("live");
 
+  // Keyboard only (Req 20.1): A marks the open suggestion asked, F flags the moment.
+  await expect(page.getByText("How have you run PostgreSQL in production?")).toBeVisible();
+  await page.keyboard.press("a");
+  await page.keyboard.press("f");
+  await expect
+    .poll(() => api.seen.actions.map((a) => `${a.type}:${a.action ?? a.kind}`), { timeout: 10_000 })
+    .toEqual(["suggestion.action:asked", "note.add:flag"]);
+  await expect(page.getByRole("button", { name: "Flag moment · 1" })).toBeVisible();
+  // Term explanation by keyboard (Req 22.1).
+  await page.getByRole("button", { name: "Explain a term" }).click();
+  await page.getByRole("textbox", { name: "Term to explain" }).fill("WAL");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("a short plain explanation.")).toBeVisible();
+
   // Content protection: on in the live window, as everywhere in the app (D32).
   expect(await protectedNow(app)).toBe(true);
 

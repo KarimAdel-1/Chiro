@@ -15,6 +15,7 @@ export const INTERVIEW = randomUUID();
 const REQ = randomUUID();
 
 export const SESSION = randomUUID();
+export const SUGGESTION = randomUUID();
 
 export type StubApi = {
   url: string;
@@ -23,6 +24,8 @@ export type StubApi = {
     userAgent: string[];
     posts: string[];
     segments: { seq: number; text: string; speaker: string }[];
+    /** Copilot messages from the live view (suggestion actions, flags, term requests). */
+    actions: Record<string, unknown>[];
     stored: Map<string, Buffer>;
     records: unknown[];
     events: string[];
@@ -83,6 +86,7 @@ export async function startStubApi(): Promise<StubApi> {
     userAgent: [],
     posts: [],
     segments: [],
+    actions: [],
     stored: new Map(),
     records: [],
     events: [],
@@ -239,7 +243,19 @@ export async function startStubApi(): Promise<StubApi> {
         seq?: number;
         text?: string;
         speaker?: string;
+        requestId?: string;
+        term?: string;
       };
+      if (["suggestion.action", "note.add", "term.explain", "coverage.set"].includes(m.type))
+        seen.actions.push(m);
+      if (m.type === "term.explain")
+        ws.send(
+          JSON.stringify({
+            type: "term.explanation",
+            requestId: m.requestId,
+            text: `${m.term}: a short plain explanation.`,
+          }),
+        );
       if (m.type === "session.join")
         ws.send(
           JSON.stringify({
@@ -254,6 +270,31 @@ export async function startStubApi(): Promise<StubApi> {
       if (m.type === "segment.final") {
         seen.segments.push({ seq: m.seq!, text: m.text!, speaker: m.speaker! });
         ws.send(JSON.stringify({ type: "segment.ack", seq: m.seq, segmentId: randomUUID() }));
+        // One suggestion after the first piece, for the keyboard shortcuts (Req 20.1).
+        if (seen.segments.length === 1)
+          ws.send(
+            JSON.stringify({
+              type: "suggestions.update",
+              serverSeq: 1,
+              turnSeq: 1,
+              origin: "model",
+              items: [
+                {
+                  id: SUGGESTION,
+                  type: "cover_gap",
+                  question: "How have you run PostgreSQL in production?",
+                  why: "A must-have that hasn't come up yet.",
+                  targets: [REQ],
+                  sources: [{ kind: "requirement", requirementId: REQ }],
+                  keyPoints: [],
+                  priority: 1,
+                  status: "shown",
+                  origin: "model",
+                  shownAt: new Date().toISOString(),
+                },
+              ],
+            }),
+          );
       }
     });
   });

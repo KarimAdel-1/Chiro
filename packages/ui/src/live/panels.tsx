@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CoverageItem, LiveSourceRef, SuggestionOut } from "@ii/validation";
 import { Avatar, cx, LiveIcon, Panel, PanelHeader, Pill, Voice, type Tone } from "./primitives";
+import { TermField, type ExplainTerm } from "./term";
 
 /**
  * The live panels (spec 06 task 12, D30): the same components in the browser practice page and
@@ -246,6 +247,21 @@ export function sourceLabel(s: LiveSourceRef, labels: SourceLabels): string {
 
 export type SuggestionAction = "asked" | "dismissed" | "pinned";
 
+/** Keyboard shortcuts (Req 20.1): on the focused suggestion, else the open one. */
+export const SUGGESTION_KEYS: Record<string, SuggestionAction> = {
+  a: "asked",
+  p: "pinned",
+  d: "dismissed",
+};
+
+/** True while the person types in a field: shortcuts stay out of the way. */
+export function isTyping(target: EventTarget | null): boolean {
+  const t = target as HTMLElement | null;
+  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+}
+
+const FOCUS = "focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none";
+
 function SuggestionCard({
   s,
   open,
@@ -268,8 +284,11 @@ function SuggestionCard({
       className={cx(
         "rounded-[18px] border bg-white p-4",
         s.type === "consistency" ? "border-[#f6c9c4]" : "border-line/70",
+        FOCUS,
       )}
       aria-label={`${kind.label}: ${s.question}`}
+      data-suggestion-id={s.id}
+      tabIndex={onAction && !done ? 0 : undefined}
     >
       <div className="flex items-center justify-between gap-2">
         <Pill tone={kind.tone}>{kind.label}</Pill>
@@ -324,6 +343,7 @@ function SuggestionCard({
           <button
             type="button"
             onClick={() => onAction(s.id, "asked")}
+            aria-keyshortcuts="A"
             className="flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-white hover:bg-[#26262c] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           >
             <LiveIcon name="check" className="h-3.5 w-3.5" />
@@ -333,6 +353,7 @@ function SuggestionCard({
             <button
               type="button"
               onClick={() => onAction(s.id, "pinned")}
+              aria-keyshortcuts="P"
               className="flex h-8 items-center rounded-full border border-line/70 px-3 text-[12.5px] text-ink hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
               Pin
@@ -341,6 +362,7 @@ function SuggestionCard({
           <button
             type="button"
             onClick={() => onAction(s.id, "dismissed")}
+            aria-keyshortcuts="D"
             className="flex h-8 items-center rounded-full px-3 text-[12.5px] text-subtle hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           >
             Dismiss
@@ -355,6 +377,8 @@ export function SuggestionsPanel({
   items,
   labels = {},
   onAction,
+  onExplain,
+  shortcuts = true,
   status,
   compact = false,
   className,
@@ -362,12 +386,43 @@ export function SuggestionsPanel({
   items: SuggestionOut[];
   labels?: SourceLabels;
   onAction?: (id: string, action: SuggestionAction) => void;
+  /** Term explanations (Req 22); adds the "Explain a term" field. */
+  onExplain?: ExplainTerm;
+  /** A, P and D on the focused (else the open) suggestion. */
+  shortcuts?: boolean;
   /** The copilot's state line ("No suggestions this turn", budget spent, AI off). */
   status?: string;
   compact?: boolean;
   className?: string;
 }) {
   const visible = items.filter((s) => s.status !== "dismissed").slice(-8);
+  const openIndex = visible.findIndex((x) => x.status === "shown" || x.status === "pinned");
+  const list = useRef<HTMLDivElement>(null);
+  const keyed = useRef({ visible, openIndex, onAction });
+  keyed.current = { visible, openIndex, onAction };
+
+  useEffect(() => {
+    if (!shortcuts) return;
+    const onKey = (e: KeyboardEvent) => {
+      const { visible, openIndex, onAction } = keyed.current;
+      const action = SUGGESTION_KEYS[e.key.toLowerCase()];
+      if (!onAction || !action || e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+      const focused = (document.activeElement as HTMLElement | null)?.closest?.(
+        "[data-suggestion-id]",
+      );
+      const id =
+        focused && list.current?.contains(focused)
+          ? focused.getAttribute("data-suggestion-id")
+          : visible[openIndex]?.id;
+      const s = visible.find((x) => x.id === id);
+      if (!s || s.status === "asked" || s.status === "dismissed") return;
+      if (action === "pinned" && s.status === "pinned") return;
+      e.preventDefault();
+      onAction(s.id, action);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [shortcuts]);
   return (
     <Panel className={cx("flex min-h-0 flex-col p-5", className)} label="Suggested next questions">
       <PanelHeader
@@ -387,7 +442,10 @@ export function SuggestionsPanel({
           {status}
         </p>
       ) : null}
-      <div className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 [scrollbar-width:thin]">
+      <div
+        ref={list}
+        className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 [scrollbar-width:thin]"
+      >
         {visible.length === 0 ? (
           <p className="text-[13px] text-subtle">Suggestions appear after the candidate answers.</p>
         ) : (
@@ -397,14 +455,20 @@ export function SuggestionsPanel({
               s={s}
               labels={labels}
               onAction={onAction}
-              open={
-                !compact &&
-                i === visible.findIndex((x) => x.status === "shown" || x.status === "pinned")
-              }
+              open={!compact && i === openIndex}
             />
           ))
         )}
       </div>
+      {onAction && shortcuts && visible.length > 0 && !compact ? (
+        <p className="mt-3 hidden text-[11.5px] text-subtle md:block">
+          Keys: <kbd className="font-sans font-medium text-muted">A</kbd> asked ·{" "}
+          <kbd className="font-sans font-medium text-muted">P</kbd> pin ·{" "}
+          <kbd className="font-sans font-medium text-muted">D</kbd> dismiss, on the open or focused
+          question
+        </p>
+      ) : null}
+      {onExplain && !compact ? <TermField onExplain={onExplain} className="mt-3" /> : null}
     </Panel>
   );
 }

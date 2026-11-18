@@ -7,6 +7,7 @@ import {
   Pill,
   StatusDot,
   SuggestionsPanel,
+  TermLayer,
   TranscriptPanel,
   Voice,
   type CoverageRowView,
@@ -92,6 +93,8 @@ export function PracticeLive({
 
   const send = useRef<(m: Parameters<typeof socket.send>[0]) => void>(() => {});
 
+  /** Term explanations waiting for their `term.explanation` (Req 22). */
+  const terms = useRef(new Map<string, (text: string | null) => void>());
   const onMessage = useCallback(
     (m: ServerMessage) => {
       switch (m.type) {
@@ -169,6 +172,10 @@ export function PracticeLive({
           return;
         case "coverage.update":
           setCoverage(m.items);
+          return;
+        case "term.explanation":
+          terms.current.get(m.requestId)?.(m.text);
+          terms.current.delete(m.requestId);
           return;
         case "copilot.status":
           setStatus(m.message || undefined);
@@ -267,6 +274,31 @@ export function PracticeLive({
     setText("");
     setAnswering(true);
   };
+
+  const explain = useCallback(
+    (term: string) =>
+      new Promise<string | null>((resolve) => {
+        const requestId = crypto.randomUUID();
+        const timer = setTimeout(() => {
+          terms.current.delete(requestId);
+          resolve(null);
+        }, 15_000);
+        terms.current.set(requestId, (text) => {
+          clearTimeout(timer);
+          resolve(text);
+        });
+        send.current({ type: "term.explain", requestId, term });
+      }),
+    [],
+  );
+
+  const setCoverageBy = (row: CoverageRowView, state: "covered" | "not_covered" | "auto") =>
+    socket.send({
+      type: "coverage.set",
+      targetType: row.targetType,
+      targetId: row.targetId,
+      state,
+    });
 
   const onAction = (id: string, action: SuggestionAction) =>
     socket.send({
@@ -451,7 +483,10 @@ export function PracticeLive({
         </Panel>
       ) : null}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[300px_minmax(0,1fr)_380px] xl:grid-cols-[320px_minmax(0,1fr)_400px]">
+      <TermLayer
+        onExplain={ended ? undefined : explain}
+        className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[300px_minmax(0,1fr)_380px] xl:grid-cols-[320px_minmax(0,1fr)_400px]"
+      >
         <div className="order-3 flex min-w-0 flex-col gap-4 lg:order-none">
           <PersonaCard
             name={initial.persona.name}
@@ -460,7 +495,7 @@ export function PracticeLive({
             background={initial.persona.background}
             weakSpots={initial.weakSpots.map((w) => SPOT_LABELS[w.kind] ?? w.kind)}
           />
-          <CoveragePanel rows={rows} />
+          <CoveragePanel rows={rows} onSet={ended ? undefined : setCoverageBy} />
         </div>
         <TranscriptPanel
           title="Conversation"
@@ -476,10 +511,11 @@ export function PracticeLive({
           items={suggestions}
           labels={labels}
           onAction={ended ? undefined : onAction}
+          onExplain={ended ? undefined : explain}
           status={status}
           className="order-2 lg:order-none"
         />
-      </div>
+      </TermLayer>
 
       {!ended ? (
         <div className="fixed inset-x-3 bottom-[calc(max(12px,env(safe-area-inset-bottom))+78px)] z-30 md:hidden">

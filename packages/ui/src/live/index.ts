@@ -4,3 +4,4 @@
  */
 export * from "./primitives";
 export * from "./panels";
+export * from "./term";

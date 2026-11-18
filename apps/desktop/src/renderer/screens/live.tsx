@@ -1,15 +1,17 @@
 import {
   CoveragePanel,
   cx,
+  isTyping,
   StatusDot,
   SuggestionsPanel,
+  TermLayer,
   TranscriptPanel,
   type CoverageRowView,
   type TranscriptLine,
 } from "@ii/ui/live";
 import type { BriefingView } from "@ii/validation/api/sessions";
 import type { ServerMessage } from "@ii/validation/realtime";
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { call, subscribe } from "../bridge";
 import { Button, Notice } from "../kit";
 import type { EndSummary } from "./end-sync";
@@ -61,10 +63,19 @@ export function Live({
   );
   const [cap, setCap] = useState<CaptureEvent | null>(null);
   const [ending, setEnding] = useState(false);
+  /** Term explanations waiting for their `term.explanation` (Req 22). */
+  const terms = useRef(new Map<string, (text: string | null) => void>());
 
   useEffect(() => {
     const offs = [
-      subscribe<ServerMessage>("event:live", (m) => dispatch({ t: "server", m })),
+      subscribe<ServerMessage>("event:live", (m) => {
+        if (m.type === "term.explanation") {
+          terms.current.get(m.requestId)?.(m.text);
+          terms.current.delete(m.requestId);
+          return;
+        }
+        dispatch({ t: "server", m });
+      }),
       subscribe<TranscriptEvent>("event:transcript", (e) => dispatch({ t: "transcript", e })),
       subscribe<CaptureEvent>("event:capture", setCap),
     ];
@@ -77,6 +88,25 @@ export function Live({
       planItem: (id: string) => briefing.plan?.items.find((p) => p.id === id)?.question,
     }),
     [briefing],
+  );
+  const explain = useCallback(
+    (term: string) =>
+      new Promise<string | null>((resolve) => {
+        const requestId = crypto.randomUUID();
+        const done = (text: string | null) => {
+          clearTimeout(timer);
+          resolve(text);
+        };
+        const timer = setTimeout(() => {
+          terms.current.delete(requestId);
+          resolve(null);
+        }, 15_000);
+        terms.current.set(requestId, done);
+        void call("copilot:send", {
+          message: { type: "term.explain", requestId, term },
+        }).catch(() => done(null));
+      }),
+    [],
   );
   const rows: CoverageRowView[] = briefing.role.mustHaves.map((m) => {
     const c = state.coverage.find((x) => x.targetId === m.id);
@@ -131,15 +161,18 @@ export function Live({
     void call("capture:speaker", { speaker: who });
   }
 
-  // In person: I = you are speaking, C = the candidate is (not while typing in a field).
+  // F flags the moment (Req 20.1); in person, I = you are speaking, C = the candidate is. Never
+  // while typing in a field. A, P and D are the suggestions panel's.
+  const flagRef = useRef(flag);
+  flagRef.current = flag;
   useEffect(() => {
-    if (mode !== "in_person") return;
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "i" || e.key === "I") markSpeaker("interviewer");
-      if (e.key === "c" || e.key === "C") markSpeaker("candidate");
+      if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "f") flagRef.current();
+      if (mode !== "in_person") return;
+      if (k === "i") markSpeaker("interviewer");
+      if (k === "c") markSpeaker("candidate");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -150,7 +183,10 @@ export function Live({
   const editLine = (id: string, text: string) =>
     void call("copilot:send", { message: { type: "transcript.edit", segmentId: id, text } });
 
+  const [flags, setFlags] = useState(0);
   function flag() {
+    if (ending) return;
+    setFlags((n) => n + 1);
     void call("copilot:send", {
       message: {
         type: "note.add",
@@ -178,8 +214,15 @@ export function Live({
         <span className="flex items-center gap-1.5 rounded-full bg-[#e7f6ee] px-2.5 py-1 text-[12px] font-medium text-[#11743d]">
           {compact ? "Hidden" : "Hidden from screen share"}
         </span>
-        <Button variant="secondary" className="ml-auto" disabled={ending} onClick={flag}>
-          Flag moment
+        <Button
+          variant="secondary"
+          className="ml-auto"
+          disabled={ending}
+          onClick={flag}
+          aria-keyshortcuts="F"
+          title="Flag this moment (F)"
+        >
+          Flag moment{flags ? ` · ${flags}` : ""}
         </Button>
         <Button variant="secondary" onClick={() => void toggleCompact()}>
           {compact ? "Expand" : "Compact"}
@@ -264,7 +307,8 @@ export function Live({
         <Notice>Your access ended. Recording stops in 5 minutes.</Notice>
       ) : null}
       {state.status ? <Notice tone="info">{state.status}</Notice> : null}
-      <div
+      <TermLayer
+        onExplain={explain}
         className={
           compact
             ? "grid gap-3"
@@ -294,6 +338,7 @@ export function Live({
           compact={compact}
           items={state.suggestions}
           labels={labels}
+          onExplain={explain}
           onAction={(id, action) =>
             void call("copilot:send", {
               message: {
@@ -305,8 +350,21 @@ export function Live({
             })
           }
         />
-        <CoveragePanel rows={rows} className="self-start" />
-      </div>
+        <CoveragePanel
+          rows={rows}
+          className="self-start"
+          onSet={(row, set) =>
+            void call("copilot:send", {
+              message: {
+                type: "coverage.set",
+                targetType: row.targetType,
+                targetId: row.targetId,
+                state: set,
+              },
+            })
+          }
+        />
+      </TermLayer>
     </div>
   );
 }
