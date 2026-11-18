@@ -660,3 +660,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **What came out:** a test that runs a practice interview while things break: with speech down, the simulated candidate's answers still arrive as text; with the candidate's model down, the persona's scripted answer is used and marked "Scripted"; the next question works normally again. It also checks that nothing but text is stored for a practice session: no audio, no recording.
 - **What went wrong and how it was fixed:** the first version of the failing provider only failed the plain completion call, and the candidate answer goes through the streaming call, so nothing failed. The test provider now fails both, and only when the latest question asks it to, since the whole conversation is sent on every turn.
 - **Verification:** realtime integration 21 pass (4 files); realtime typecheck and lint clean.
+
+### 2026-11-18 · README brought up to date
+
+- **What came out:** the README now matches the build: the features and roadmap tables show the AI engine, roles and candidates, interview preparation, the practice interview and the desktop app as built (ratings, reports and comparison not yet); new sections on fake mode (`AI_FAKE=1`, no key, no paid call) and on running the desktop app; the fake-mode commands, the desktop tests, the `apps/desktop` and `packages/ai` folders, and the hooks folder. `.env.example` documents `AI_FAKE`.
+- **Verification:** each status checked against the specs' task lists; the property-test list checked against the files that import fast-check.
