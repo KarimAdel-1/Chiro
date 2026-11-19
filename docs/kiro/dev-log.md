@@ -812,3 +812,9 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **What came out:** one live run per interview-prep agent, with time and cost. The coverage analyst (5 cases, 41 s, $0.013) and the answer guide (4 cases, 25 s, $0.001) pass every threshold. The question writer missed one: asked for two questions on a role with no must-have gap, it asked again about requirements the CV already covers well instead of the nice-to-have the CV says nothing about.
 - **Fix:** the question writer's prompt version 2 asks about any requirement with no evidence before partial coverage. Live rerun: every threshold passes, target recall 0.67 → 1.0 (6 cases, 49 s, $0.027).
 - **Verification:** ai unit 265 and the interview-prep integration suite (19) pass; fixtures baseline updated.
+
+### 2026-11-19 · Screen-share check on Windows 11 (spec 06 task 31.5)
+
+- **What came out:** the check the owner was going to do by hand is now a test that runs on request on a real Windows desktop. A plain "call" page in Microsoft Edge shares the entire screen, the way browser meeting apps do, with the Kivra window in front of it. In the window's area, the shared picture shows only the call page behind it (99.9 % of the pixels). With protection switched off for a moment, the same capture shows Kivra, so the test can see windows at all.
+- **Privacy:** only the window's area is saved, never the rest of the screen.
+- **Evidence:** `docs/kiro/media/spec-06-share-window.png` (what the interviewer sees), `spec-06-share-seen-protected.png` (what the call sees), `spec-06-share-seen-unprotected.png` (the control).
