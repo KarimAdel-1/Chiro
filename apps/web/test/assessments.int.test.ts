@@ -378,7 +378,10 @@ describe("reviewing (FR-604, FR-611, Req 7.4, D11)", () => {
       const res = await pdf(who);
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe("application/pdf");
-      expect(res.headers.get("content-disposition")).toMatch(/_Interview_Report\.pdf"$/);
+      // An ASCII name plus the real one (RFC 5987), so non-Latin names never break the header.
+      expect(res.headers.get("content-disposition")).toMatch(
+        /^attachment; filename="[A-Za-z0-9_.-]+_Interview_Report\.pdf"; filename\*=UTF-8''\S+_Interview_Report\.pdf$/,
+      );
       expect(String(res.body).startsWith("%PDF-")).toBe(true);
     }
     expect((await pdf(otherInterviewer)).status).toBe(404);

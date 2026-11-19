@@ -213,19 +213,26 @@ export function resolveSource(
   }
 }
 
-/** Token set for duplicate checks (D16): lowercase words of 3+ letters. */
+/** Lowercase, NFKC, marks (Arabic short vowels, accents' combining forms) removed. */
+const normText = (text: string) =>
+  text.normalize("NFKC").toLowerCase().replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim();
+
+/**
+ * Token set for duplicate checks (D16): words of 3+ letters in any script (ADR-029: Arabic and
+ * accented words count; an ASCII-only filter emptied Arabic questions, and two empty sets looked
+ * identical).
+ */
 export function tokenSet(text: string): Set<string> {
   return new Set(
-    text
-      .toLowerCase()
-      .replace(/[^a-z0-9' ]/g, " ")
+    normText(text)
+      .replace(/[^\p{L}\p{N}' ]/gu, " ")
       .split(/\s+/)
       .filter((w) => w.length >= 3),
   );
 }
 
 export function jaccard(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 && b.size === 0) return 1;
+  if (a.size === 0 || b.size === 0) return 0;
   let inter = 0;
   for (const w of a) if (b.has(w)) inter++;
   return inter / (a.size + b.size - inter);
@@ -235,6 +242,8 @@ export const DUPLICATE_SIMILARITY = 0.8;
 
 export function isDuplicate(question: string, shown: readonly string[]): boolean {
   const t = tokenSet(question);
+  // No word of 3+ letters: only the same text counts as a repeat.
+  if (t.size === 0) return shown.some((q) => normText(q) === normText(question));
   return shown.some((q) => jaccard(t, tokenSet(q)) >= DUPLICATE_SIMILARITY);
 }
 
@@ -337,7 +346,8 @@ export type FallbackSuggestion = Suggestion & {
 export const fallbackRequirementQuestion = (requirement: string, language = "en") =>
   FALLBACK_REQUIREMENT_QUESTION[isInterviewLanguage(language) ? language : "en"].replace(
     "{r}",
-    requirement.replace(/[.?!؟]+$/, ""),
+    // A function, so "$&", "$$" or "$`" in the requirement's text are kept as typed.
+    () => requirement.replace(/[.?!؟]+$/, ""),
   );
 
 /**

@@ -15,11 +15,15 @@ export const GET = withApi({
   handler: async ({ scope, workspace, params }) => {
     const model = await loadReportPdf(scope, workspace.role, params.interviewId);
     const pdf = await renderInterviewReportPdf(model);
+    // Header values must be Latin-1: an ASCII fallback name, and the real name (Arabic, accents)
+    // as RFC 5987 `filename*`, which browsers prefer.
     const file = `${model.candidateName.replace(/[^\p{L}\p{N}]+/gu, "_")}_Interview_Report.pdf`;
+    const ascii =
+      file.replace(/[^A-Za-z0-9_.-]+/g, "_").replace(/^_+/, "") || "Interview_Report.pdf";
     return new Response(new Uint8Array(pdf), {
       headers: {
         "content-type": "application/pdf",
-        "content-disposition": `attachment; filename="${file}"`,
+        "content-disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file)}`,
         "cache-control": "private, no-store",
       },
     });

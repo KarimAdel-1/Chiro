@@ -277,6 +277,90 @@ describe("fallbackPick (D10)", () => {
   });
 });
 
+describe("other languages (ADR-029)", () => {
+  it("tells different Arabic and Spanish questions apart, and catches the same one twice", () => {
+    const a = "كيف تعاملت مع عطل في نظام الإنتاج؟";
+    const b = "ما الأدوات التي استخدمتها لاختبار واجهة المستخدم؟";
+    expect(isDuplicate(b, [a])).toBe(false);
+    expect(isDuplicate(a, [a])).toBe(true);
+    expect(isDuplicate("كيف تعاملت مع عطل في نظام الإنتاج", [a])).toBe(true);
+    const es = "¿Cómo diseñó la migración de la base de datos?";
+    expect(isDuplicate("¿Qué herramientas usó para las pruebas automáticas?", [es])).toBe(false);
+    expect(isDuplicate(es, [es])).toBe(true);
+  });
+
+  it("offers every open Arabic plan question, not just the first", () => {
+    const plan = [
+      "كيف تعاملت مع عطل في نظام الإنتاج؟",
+      "ما الأدوات التي استخدمتها لاختبار الواجهة؟",
+      "كيف تراجع شيفرة زميلك؟",
+    ].map((question, i) => ({
+      id: `00000000-0000-4000-8000-00000000090${i}`,
+      question,
+      status: "open" as const,
+      pinned: false,
+      keyPoints: [],
+      sources: [{ kind: "requirement" as const, requirementId: R2 }],
+    }));
+    expect(fallbackPick(pack({ plan, language: "ar" }))).toHaveLength(3);
+  });
+
+  it("finds a contradiction between two Arabic answers", () => {
+    const p = pack({
+      segments: [
+        { id: S(1), speaker: "interviewer", startMs: 0, endMs: 2000, text: "حدثني عن دورك." },
+        {
+          id: S(2),
+          speaker: "candidate",
+          startMs: 3000,
+          endMs: 9000,
+          text: "كنت عضوا في الفريق فقط.",
+        },
+      ],
+      turnSegmentIds: [S(2)],
+    });
+    const out = matchClaims(
+      p,
+      buildIdMap(p),
+      {
+        claims: [
+          {
+            kind: "role_title",
+            subject: "دوره في الفريق",
+            value: "عضو في الفريق",
+            quote: "كنت عضوا في الفريق فقط",
+            segmentIds: ["s2"],
+          },
+        ],
+        clashes: [{ claimIndex: 0, otherClaimId: "c-earlier", factId: null }],
+      },
+      [
+        {
+          id: "c-earlier",
+          kind: "role_title",
+          subject: "دوره في الفريق",
+          value: "قائد الفريق",
+          quote: "كنت أقود الفريق",
+          atMs: 1000,
+        },
+      ],
+    );
+    expect(out.clashes).toHaveLength(1);
+  });
+
+  it("keeps a requirement's text as typed, $ signs included", () => {
+    const q = (r: string) =>
+      fallbackPick(pack({ plan: [], requirements: [{ id: R1, text: r, must: true }] }))[0]!
+        .question;
+    expect(q("pricing in US$$")).toBe(
+      "Can you walk me through your experience with pricing in US$$?",
+    );
+    expect(q("budgets of $&50k")).toBe(
+      "Can you walk me through your experience with budgets of $&50k?",
+    );
+  });
+});
+
 describe("coverage (Req 16)", () => {
   it("needs two cited candidate segments for covered, never goes down, and drops unknown targets", () => {
     const p = pack();

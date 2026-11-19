@@ -6,6 +6,7 @@ import { z } from "zod";
 import { withApi } from "@/server/api/with-api";
 import { getEnv } from "@/server/env";
 import { rateLimit } from "@/server/rate-limit";
+import { sessionLanguage } from "@/server/services/live-sessions";
 import { requireOwnPractice } from "@/server/services/practice";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,8 @@ export const POST = withApi({
     const minter = loadSttTokenMinter(getEnv());
     if (!minter) throw errors.aiNotConfigured();
     rateLimit(`stt:${session.id}`, 6, 60_000);
-    const token = await minter.mint({ channel: "browser" }).catch(() => {
+    const language = await sessionLanguage(scope, session);
+    const token = await minter.mint({ channel: "browser", language }).catch(() => {
       throw errors.sttUnavailable();
     });
     await recordAudit(scope, {

@@ -10,6 +10,8 @@ export async function mintTranscriptionSecret(opts: {
   apiKey: string;
   model: string;
   seconds: number;
+  /** ADR-029: the interview's language (ISO 639-1), a hint that improves accuracy. */
+  language?: string;
 }): Promise<{ token: string; expiresAt: Date }> {
   const client = new OpenAI({ apiKey: opts.apiKey, maxRetries: 1, timeout: 10_000 });
   try {
@@ -20,7 +22,7 @@ export async function mintTranscriptionSecret(opts: {
         audio: {
           input: {
             format: { type: "audio/pcm", rate: 24_000 },
-            transcription: { model: opts.model, languages: ["en"] },
+            transcription: { model: opts.model, languages: [opts.language ?? "en"] },
             // gpt-live-transcribe has no server VAD: the client commits after 500 ms of silence (D26).
             turn_detection: null,
             noise_reduction: { type: "near_field" },

@@ -448,10 +448,13 @@ export type MatchedClash = {
   sources: LiveSourceRef[];
 };
 
+// Any script (ADR-029): an ASCII-only filter turned every Arabic subject and value into "".
 const normSubject = (s: string) =>
   s
+    .normalize("NFKC")
     .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^\p{L}\p{N} ]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 const similarSubject = (a: string, b: string) => {
