@@ -174,6 +174,14 @@ export async function getCandidateDetail(
       originalName: d.originalName,
       status: d.status,
       errorCode: d.status === "extraction_failed" ? d.errorCode : null,
+      textSource:
+        d.status === "extracted" && (d.textSource === "ocr" || d.textSource === "extracted")
+          ? d.textSource
+          : null,
+      textWarning:
+        d.status === "extracted" &&
+        d.textSource !== "ocr" &&
+        (d.textQuality as { ok?: boolean } | null)?.ok === false,
       createdAt: d.createdAt.toISOString(),
       analysis: d.status === "extracted" ? await analysisOf(scope, d.id, d.errorCode) : null,
     });

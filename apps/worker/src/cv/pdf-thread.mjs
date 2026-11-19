@@ -5,8 +5,10 @@ import { parentPort, workerData } from "node:worker_threads";
 import { extractText } from "unpdf";
 
 try {
-  const { text } = await extractText(new Uint8Array(workerData.bytes), { mergePages: true });
-  parentPort.postMessage({ ok: true, text });
+  const { text, totalPages } = await extractText(new Uint8Array(workerData.bytes), {
+    mergePages: true,
+  });
+  parentPort.postMessage({ ok: true, text, pages: totalPages });
 } catch (err) {
   const name = err && typeof err === "object" && "name" in err ? String(err.name) : "";
   parentPort.postMessage({

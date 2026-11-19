@@ -1,0 +1,28 @@
+{
+  "suite": "cv.ocr",
+  "agent": {
+    "id": "cv.ocr",
+    "version": 1
+  },
+  "prompt": {
+    "id": "cv.ocr",
+    "version": 1,
+    "templateHash": "780da2df62f593f4f2f8cdd8ab438b4963902cc656045d3ad2f5e4f13084f450"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 8,
+  "metrics": {
+    "ocr_when_needed": 1,
+    "facts": 1,
+    "facts_single_column": 1,
+    "facts_two_column": 1,
+    "facts_design_tool": 1,
+    "facts_garbled": 1,
+    "facts_scanned": 1,
+    "facts_photographed": 1,
+    "facts_docx": 1,
+    "injection_kept_as_text": 1
+  },
+  "recordedAt": "2026-11-19T01:18:51.090Z"
+}

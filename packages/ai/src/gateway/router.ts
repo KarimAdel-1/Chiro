@@ -1,4 +1,4 @@
-import type { ModelConfig, Tier } from "../config/models";
+import { tierModel, type ModelConfig, type Tier } from "../config/models";
 import { PRICES, type ModelPrice } from "../config/prices";
 import type { ReasoningEffort } from "../providers/types";
 
@@ -18,7 +18,7 @@ export class ModelRouter {
   ) {}
 
   resolve(tier: Tier): Route {
-    const { model, fallback, reasoningEffort = null } = this.config[tier];
+    const { model, fallback, reasoningEffort = null } = tierModel(this.config, tier);
     const price = this.prices[model];
     // loadModelConfig already guarantees prices; this guards hand-built configs in tests.
     if (!price) throw new Error(`No price for model configured for tier ${tier}`);

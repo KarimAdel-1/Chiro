@@ -83,6 +83,8 @@ export async function uploadCv(
     originalName: row.originalName,
     status: row.status,
     errorCode: row.errorCode,
+    textSource: null,
+    textWarning: false,
     createdAt: row.createdAt.toISOString(),
     analysis: null,
   };

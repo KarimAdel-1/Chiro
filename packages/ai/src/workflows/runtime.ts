@@ -12,6 +12,7 @@ import { WorkflowRunner, type EnqueueWorkflowJob } from "../runtime/runner";
 import { SafetyFilter } from "../safety/classifier";
 import { cvParseWorkflow, cvParserAgent } from "./cv-parse";
 import { COPILOT_AGENTS, LIVE_CLASSIFIER_AGENT_ID } from "./copilot-agents";
+import { cvOcrAgent, cvOcrWorkflow } from "./cv-ocr";
 import { CopilotEngine, copilotLiveWorkflow, practiceLiveWorkflow } from "./copilot-live";
 import { practicePersonaWorkflow } from "./practice-persona";
 import {
@@ -61,7 +62,14 @@ export function createAiRuntime(opts: {
   const prompts = loadPromptRegistry(opts.promptsDir);
   const tools = new ToolRegistry();
   const agents = new AgentRegistry(
-    [rubricDrafterAgent, cvParserAgent, ...PREP_AGENTS, ...COPILOT_AGENTS, ...ASSESSMENT_AGENTS],
+    [
+      rubricDrafterAgent,
+      cvParserAgent,
+      cvOcrAgent,
+      ...PREP_AGENTS,
+      ...COPILOT_AGENTS,
+      ...ASSESSMENT_AGENTS,
+    ],
     {
       prompts,
       tools,
@@ -75,11 +83,11 @@ export function createAiRuntime(opts: {
   });
   const executor = new AgentExecutor({ gateway, agents, prompts, tools });
   const safety = new SafetyFilter({ gateway, prompts });
-  // The live classifier (D27): fast tier, no reasoning, one attempt, 1,500 ms, fail closed.
+  // The live classifier (D27, D35): fast tier, no reasoning, one attempt, 2,000 ms, fail closed.
   const liveSafety = new SafetyFilter({
     gateway,
     prompts,
-    timeoutMs: 1_500,
+    timeoutMs: 2_000,
     live: {
       tier: "fast",
       serviceTier: opts.liveServiceTier ?? "priority",
@@ -92,6 +100,8 @@ export function createAiRuntime(opts: {
     workflows: [
       rubricDraftWorkflow({ executor, safety }),
       cvParseWorkflow({ executor }),
+      // Spec 04 Req 15: the OCR fallback, a short live run per document (ADR-024).
+      cvOcrWorkflow({ gateway, prompts }),
       // Spec 05: the plan and the coverage-only analysis. No policy loader until spec 03 builds
       // `hiring_policies` (must-haves come from the requirements, Req 16.3).
       interviewPrepWorkflow({ executor, safety, loadPolicy: opts.loadPolicy }),

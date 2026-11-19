@@ -7,8 +7,14 @@ import { PRICES, type ModelPrice } from "./prices";
  * is configuration (env), so models can change after the latency and quality evaluation without
  * code changes (spec.md §14 open decision 1).
  */
-export const TIERS = ["fast", "balanced", "advanced", "small", "embedding"] as const;
+export const TIERS = ["fast", "balanced", "advanced", "small", "embedding", "vision"] as const;
 export type Tier = (typeof TIERS)[number];
+/**
+ * Tiers that must be configured. `vision` (page images for the CV OCR fallback, ADR-024) is
+ * optional: unset, it uses the `balanced` model, which reads images.
+ */
+const REQUIRED_TIERS = ["fast", "balanced", "advanced", "small", "embedding"] as const;
+type RequiredTier = (typeof REQUIRED_TIERS)[number];
 
 /**
  * `reasoningEffort` (env `LLM_REASONING_<TIER>`) is sent only when set: reasoning models bill
@@ -22,7 +28,12 @@ export type TierModel = {
   /** Primary model only; the fallback may not be a reasoning model. */
   reasoningEffort?: ReasoningEffort | null;
 };
-export type ModelConfig = Readonly<Record<Tier, TierModel>>;
+export type ModelConfig = Readonly<Record<RequiredTier, TierModel> & { vision?: TierModel }>;
+
+/** The model for a tier, with `vision` falling back to `balanced` when it isn't set. */
+export function tierModel(config: ModelConfig, tier: Tier): TierModel {
+  return tier === "vision" ? (config.vision ?? config.balanced) : config[tier];
+}
 
 const ENV_NAME: Record<Tier, string> = {
   fast: "LLM_MODEL_FAST",
@@ -30,6 +41,7 @@ const ENV_NAME: Record<Tier, string> = {
   advanced: "LLM_MODEL_ADVANCED",
   small: "LLM_MODEL_SMALL",
   embedding: "LLM_MODEL_EMBEDDING",
+  vision: "LLM_MODEL_VISION",
 };
 
 export class ModelConfigError extends Error {
@@ -51,14 +63,14 @@ export function loadModelConfig(
   prices: Readonly<Record<string, ModelPrice>> = PRICES,
 ): ModelConfig {
   const problems: string[] = [];
-  const out = {} as Record<Tier, TierModel>;
+  const out = {} as Record<RequiredTier, TierModel> & { vision?: TierModel };
   for (const tier of TIERS) {
     const key = ENV_NAME[tier];
     const model = name.safeParse(env[key]);
     const fallbackRaw = env[`${key}_FALLBACK`];
     const fallback = fallbackRaw?.trim() ? fallbackRaw.trim() : null;
     if (!model.success) {
-      problems.push(`${key}: missing`);
+      if ((REQUIRED_TIERS as readonly string[]).includes(tier)) problems.push(`${key}: missing`);
       continue;
     }
     for (const m of [model.data, fallback]) {

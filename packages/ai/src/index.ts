@@ -46,6 +46,7 @@ export { OpenAiSpeechProvider } from "./providers/openai-speech";
 export { FakeSpeechProvider } from "./providers/fake-speech";
 export * from "./workflows/copilot-core";
 export * from "./workflows/copilot-agents";
+export * from "./workflows/cv-ocr";
 export * from "./workflows/copilot-live";
 export { createFakeLiveProvider } from "./providers/fake-live";
 export * from "./workflows/practice-persona";

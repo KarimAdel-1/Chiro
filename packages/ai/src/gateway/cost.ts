@@ -21,6 +21,12 @@ export function costMicros(usage: Usage, price: ModelPrice): number {
 }
 
 /**
+ * A conservative per-image estimate: a page rendered at most 1,600 px on its long side, at high
+ * detail, is billed as a few hundred to about 1,800 tokens depending on the model.
+ */
+export const IMAGE_TOKENS = 2_000;
+
+/**
  * Conservative input-token estimate before a call (design.md "Gateway call sequence" 2): about
  * one token per 3 characters (English averages ~4, so this overestimates), plus a small overhead
  * per message and the tool schemas.
@@ -40,7 +46,7 @@ export function estimateInputTokens(req: {
         ? chars(m.name) + chars(m.arguments)
         : m.role === "tool_result"
           ? chars(m.content)
-          : chars(m.content);
+          : chars(m.content) + (m.role === "user" ? (m.images?.length ?? 0) * IMAGE_TOKENS : 0);
   }
   for (const t of req.tools ?? [])
     tokens += chars(t.name + t.description + JSON.stringify(t.parameters));

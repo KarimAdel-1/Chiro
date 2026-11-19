@@ -1,11 +1,12 @@
 import {
   createAiRuntime,
+  ocrDocument,
   PROMPTS_DIR,
   type LlmProvider,
   type ModelConfig,
   type ModelPrice,
 } from "@ii/ai";
-import { createDatabase } from "@ii/database";
+import { createDatabase, type WorkspaceContext } from "@ii/database";
 import { startHealthServer, type HealthServer } from "@ii/shared/health-server";
 import { createStorage, type StorageConfig } from "@ii/storage";
 import { JOB_NAMES, JOB_QUEUE_OPTIONS, JOBS } from "@ii/validation";
@@ -78,10 +79,32 @@ export async function startWorker(options: {
 
   await boss.work(SYSTEM_PING, async () => handlePing());
   const deps = { db: database.db, storage, boss, logger };
+  const ai = options.ai
+    ? createAiRuntime({
+        db: database.db,
+        provider: options.ai.provider,
+        models: options.ai.models,
+        prices: options.ai.prices,
+        promptsDir: PROMPTS_DIR,
+        cancelPollMs: options.ai.cancelPollMs,
+        // Same transaction as the run row: the job exists only if the run does.
+        enqueue: async (scope, payload) => {
+          await boss.send(JOBS.aiWorkflowRun, payload, { db: fromDrizzle(scope.tx, sql) });
+        },
+      })
+    : null;
+  // The OCR fallback runs only when AI is configured (spec 04 Req 15.4).
+  const cvDeps = {
+    ...deps,
+    ocr: ai
+      ? (workspace: WorkspaceContext, documentId: string, pages: readonly string[]) =>
+          ocrDocument(ai.runner, workspace, documentId, pages)
+      : null,
+  };
   // includeMetadata: the handler needs the job's real retryLimit to know its last attempt.
   await boss.work(JOBS.cvExtract, { includeMetadata: true }, async (jobs) => {
     const results = [];
-    for (const job of jobs) results.push(await processCvExtract(deps, job));
+    for (const job of jobs) results.push(await processCvExtract(cvDeps, job));
     return results;
   });
   await boss.work(JOBS.cvExtractFailed, async (jobs) => {
@@ -147,19 +170,7 @@ export async function startWorker(options: {
     for (const job of jobs) results.push(await processCandidateFilesDelete(deps, job));
     return results;
   });
-  if (options.ai) {
-    const ai = createAiRuntime({
-      db: database.db,
-      provider: options.ai.provider,
-      models: options.ai.models,
-      prices: options.ai.prices,
-      promptsDir: PROMPTS_DIR,
-      cancelPollMs: options.ai.cancelPollMs,
-      // Same transaction as the run row: the job exists only if the run does.
-      enqueue: async (scope, payload) => {
-        await boss.send(JOBS.aiWorkflowRun, payload, { db: fromDrizzle(scope.tx, sql) });
-      },
-    });
+  if (ai) {
     const aiDeps = { db: database.db, ai, logger };
     await boss.work(JOBS.aiWorkflowRun, async (jobs) => {
       const results = [];

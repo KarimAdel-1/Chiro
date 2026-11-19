@@ -395,6 +395,10 @@ export const candidateDocuments = pgTable(
     status: documentStatus("status").notNull().default("uploaded"),
     /** Normalised plain text; profile spans point into exactly this string (Req 8.5). */
     extractedText: text("extracted_text"),
+    /** Where `extracted_text` came from (spec 04 Req 15): the file's text layer or OCR. */
+    textSource: text("text_source"),
+    /** The quality check of the extracted text (Req 15.1): `{ ok, reasons, pages, … }`. */
+    textQuality: jsonb("text_quality"),
     errorCode: text("error_code"),
     uploadedBy: uuid("uploaded_by")
       .notNull()
@@ -410,6 +414,10 @@ export const candidateDocuments = pgTable(
     }).onDelete("cascade"),
     index("candidate_documents_candidate_idx").on(t.workspaceId, t.candidateId, t.createdAt),
     index("candidate_documents_sha_idx").on(t.workspaceId, t.sha256),
+    check(
+      "candidate_documents_text_source_check",
+      sql`${t.textSource} IS NULL OR ${t.textSource} IN ('extracted', 'ocr')`,
+    ),
   ],
 );
 

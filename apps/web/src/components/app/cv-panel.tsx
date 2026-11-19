@@ -20,10 +20,20 @@ const STATUS: Record<
 };
 
 const FAILURE: Record<string, string> = {
-  no_text: "The file has no text layer (for example a scanned CV). Upload a text PDF or Word file.",
+  no_text:
+    "The file has no text layer (for example a scanned CV), and reading images needs AI, which isn't set up. Upload a text PDF or Word file.",
   pdf_encrypted: "The PDF is password-protected.",
   content_mismatch: "The file's content doesn't match its type.",
   text_too_long: "The file has more text than a CV usually has.",
+  // The OCR fallback (spec 04 Req 15.5).
+  ocr_unreadable:
+    "The pages couldn't be read, even as images. Upload a sharper scan or a text PDF.",
+  ocr_over_budget:
+    "The file needs reading as images, and this workspace reached its AI spend limit. Upload a text PDF or Word file, or try again tomorrow.",
+  ocr_busy: "The file needs reading as images and the AI was busy. Upload it again in a minute.",
+  ocr_failed: "Reading the pages as images failed. Upload the file again, or a text PDF.",
+  render_failed: "The PDF's pages couldn't be opened. Upload it again, or a Word file.",
+  render_timeout: "The PDF took too long to open. Upload a smaller or simpler file.",
 };
 
 /** AI parsing of an extracted CV (spec 04 Req 8.4). */
@@ -180,6 +190,18 @@ export function CvPanel({
                 (d.analysis.state === "failed" || d.analysis.state === "refused") ? (
                   <p className="mt-1 text-[12px] text-danger">{analysisFailure(d.analysis.code)}</p>
                 ) : null}
+                {d.textSource === "ocr" ? (
+                  <p className="mt-1 text-[12px] text-subtle">
+                    Text read with OCR: the file had no usable text. Check names and dates against
+                    the original.
+                  </p>
+                ) : null}
+                {d.textWarning ? (
+                  <p className="mt-1 text-[12px] text-warning">
+                    The file&apos;s text may be out of order or incomplete. Check the profile
+                    against the original.
+                  </p>
+                ) : null}
                 {d.status === "extraction_failed" && d.errorCode ? (
                   <p className="mt-1 text-[12px] text-danger">
                     {FAILURE[d.errorCode] ?? "Try uploading the file again."}
@@ -198,7 +220,7 @@ export function CvPanel({
                 </Pill>
               ) : (
                 <Pill tone={STATUS[d.status].tone} dot={d.status !== "extracted"}>
-                  {STATUS[d.status].label}
+                  {d.textSource === "ocr" ? "Text read with OCR" : STATUS[d.status].label}
                 </Pill>
               )}
               <SecondaryButton onClick={() => view(d.id)} disabled={pending === d.id}>

@@ -164,6 +164,19 @@ function toInput(messages: Message[]): ResponseInputItem[] {
     if (m.role === "tool_result") {
       return { type: "function_call_output", call_id: m.callId, output: m.content };
     }
+    if (m.role === "user" && m.images?.length) {
+      return {
+        role: "user",
+        content: [
+          { type: "input_text", text: m.content },
+          ...m.images.map((i) => ({
+            type: "input_image" as const,
+            image_url: i.dataUrl,
+            detail: i.detail,
+          })),
+        ],
+      };
+    }
     return { role: m.role === "system" ? "developer" : m.role, content: m.content };
   });
 }

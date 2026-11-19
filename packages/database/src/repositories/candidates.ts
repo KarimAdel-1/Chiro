@@ -552,6 +552,8 @@ export async function listDocuments(scope: Scope, candidateId: string) {
       originalName: candidateDocuments.originalName,
       status: candidateDocuments.status,
       errorCode: candidateDocuments.errorCode,
+      textSource: candidateDocuments.textSource,
+      textQuality: candidateDocuments.textQuality,
       uploadedBy: candidateDocuments.uploadedBy,
       createdAt: candidateDocuments.createdAt,
     })
@@ -579,6 +581,9 @@ export async function updateDocument(
     status?: CandidateDocument["status"];
     extractedText?: string | null;
     errorCode?: string | null;
+    /** Spec 04 Req 15: where the text came from and the quality check's result. */
+    textSource?: "extracted" | "ocr" | null;
+    textQuality?: unknown;
   },
 ): Promise<CandidateDocument | null> {
   const [row] = await scope.tx

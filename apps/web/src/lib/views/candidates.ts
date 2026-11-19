@@ -58,6 +58,10 @@ export type DocumentView = {
   originalName: string;
   status: "uploaded" | "extracting" | "extracted" | "extraction_failed";
   errorCode: string | null;
+  /** Where the text came from (spec 04 Req 15.3): the file's text layer or OCR. */
+  textSource: "extracted" | "ocr" | null;
+  /** The text was kept although the quality check failed (no OCR, or OCR failed). */
+  textWarning: boolean;
   createdAt: string;
   /**
    * AI parsing of an extracted CV (spec 04 Req 8.4): null before extraction. "waiting": the job

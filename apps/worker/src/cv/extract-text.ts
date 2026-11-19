@@ -22,7 +22,8 @@ export type ExtractionErrorCode =
   | "text_too_long";
 
 export type ExtractionResult =
-  { ok: true; text: string } | { ok: false; code: ExtractionErrorCode };
+  | { ok: true; text: string; /** PDF pages; 1 for DOCX. */ pages: number }
+  | { ok: false; code: ExtractionErrorCode };
 
 /**
  * Normalise so spans and quotes always refer to the stored text (design.md): Unicode NFC,
@@ -115,7 +116,7 @@ function docxText(bytes: Uint8Array): ExtractionResult {
     return { ok: false, code: "docx_unreadable" };
   }
   if (!xml) return { ok: false, code: "docx_unreadable" };
-  return { ok: true, text: docxXmlToText(strFromU8(xml)) };
+  return { ok: true, text: docxXmlToText(strFromU8(xml)), pages: 1 };
 }
 
 export async function extractCvText(bytes: Uint8Array, mime: string): Promise<ExtractionResult> {
@@ -127,5 +128,5 @@ export async function extractCvText(bytes: Uint8Array, mime: string): Promise<Ex
   const text = normalizeText(raw.text);
   if (text.length === 0) return { ok: false, code: "no_text" };
   if (text.length > MAX_TEXT_CHARS) return { ok: false, code: "text_too_long" };
-  return { ok: true, text };
+  return { ok: true, text, pages: Math.max(1, raw.pages || 1) };
 }

@@ -13,7 +13,7 @@ describe("CV text extraction", () => {
 
   it("extracts the paragraphs of a DOCX, decoding entities", async () => {
     const res = await extractCvText(makeDocx(SAMPLE_CV_LINES), CV_MIME.docx);
-    expect(res).toEqual({ ok: true, text: SAMPLE_CV_LINES.join("\n") });
+    expect(res).toEqual({ ok: true, text: SAMPLE_CV_LINES.join("\n"), pages: 1 });
   });
 
   it("reports a PDF without text as no_text", async () => {

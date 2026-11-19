@@ -11,11 +11,14 @@ import { interviewCoverageSuite } from "./interview-coverage";
 import { interviewGuideSuite } from "./interview-guide";
 import { interviewQuestionsSuite } from "./interview-questions";
 import { rubricSuite } from "./rubric";
-import { safetySuite } from "./safety";
+import { cvOcrSuite } from "./cv-ocr";
+import { liveSafetySuite, safetySuite } from "./safety";
 
 /** Every evaluation suite. Add one per agent as the agents arrive (planner, copilot, assessors…). */
 export const SUITES: AnyEvalSuite[] = [
   safetySuite,
+  liveSafetySuite,
+  cvOcrSuite,
   rubricSuite,
   cvSuite,
   interviewCoverageSuite,

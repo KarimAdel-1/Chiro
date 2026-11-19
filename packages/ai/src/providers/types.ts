@@ -5,8 +5,13 @@ import type { ZodType } from "zod";
  * never leak past the adapters in this folder.
  */
 
+/** A page image for a vision-capable model (ADR-024): a base64 data URL, never a remote URL. */
+export type ImageInput = { dataUrl: string; detail: "low" | "high" | "auto" };
+
 export type Message =
-  | { role: "system" | "user" | "assistant"; content: string }
+  | { role: "system" | "assistant"; content: string }
+  /** `images` follow the text, in order (CV OCR pages). */
+  | { role: "user"; content: string; images?: readonly ImageInput[] }
   /** A tool call the model made earlier (sent back so the model sees its own call). */
   | { role: "tool_call"; callId: string; name: string; arguments: string }
   | { role: "tool_result"; callId: string; content: string };
