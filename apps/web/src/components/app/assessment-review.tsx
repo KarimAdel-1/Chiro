@@ -921,6 +921,13 @@ function PolicyPanel({
             {p.evidence[0] ? (
               <p className="mt-1 text-[11.5px] text-subtle">&ldquo;{p.evidence[0].quote}&rdquo;</p>
             ) : null}
+            {p.result === "unknown" &&
+            p.evidence.length > 0 &&
+            p.evidence.every((e) => e.kind === "cv") ? (
+              <p className="mt-1 text-[11.5px] text-warning">
+                In the CV only; not shown in the interview.
+              </p>
+            ) : null}
             {editable ? (
               <div className="mt-1.5 flex gap-1">
                 {(["met", "not_met", "unknown"] as const).map((v) => (

@@ -263,7 +263,7 @@ export const policyAgent: AgentDefinition<PolicyInput, PolicyOutput> = {
   version: 1,
   description: "Must-haves and knock-out criteria: met, not met or unknown, with evidence.",
   tier: "balanced",
-  prompt: { id: "assessment.policy", version: 1 },
+  prompt: { id: "assessment.policy", version: 2 },
   input: PolicyInput,
   output: PolicyOutput,
   tools: [],

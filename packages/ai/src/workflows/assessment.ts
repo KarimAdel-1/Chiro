@@ -61,6 +61,7 @@ import {
   locateInFact,
   locateInSegments,
   pairQuestions,
+  policyResult,
   profileFactList,
   ratingTargets,
   renderTranscript,
@@ -536,8 +537,7 @@ async function analyse(
           if (!loc) bump("QUOTE_NOT_FOUND");
           return loc ? [loc] : [];
         });
-        let result = got?.result ?? "unknown";
-        if (result !== "unknown" && evidence.length === 0) result = "unknown";
+        const result = policyResult(got?.result ?? "unknown", evidence);
         return {
           criterion: c.kind,
           criterionId: c.id,

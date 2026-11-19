@@ -13,6 +13,7 @@ import {
   locateInFact,
   locateInSegments,
   pairQuestions,
+  policyResult,
   ratingTargets,
   renderTranscript,
   roleOf,
@@ -307,5 +308,21 @@ describe("assessment agents (task 4.2, 4.4)", () => {
         );
     for (const k of keys(ComparisonOutput))
       expect(k).not.toMatch(/prefer|rank|recommend|best|winner|score|hire/i);
+  });
+});
+
+describe("policyResult (D18)", () => {
+  const t = { kind: "transcript" as const };
+  const cv = { kind: "cv" as const };
+  it("met needs the candidate's words in the interview; a CV line alone stays unknown", () => {
+    expect(policyResult("met", [t])).toBe("met");
+    expect(policyResult("met", [cv, t])).toBe("met");
+    expect(policyResult("met", [cv])).toBe("unknown");
+  });
+  it("no located evidence is unknown; not met can come from the CV", () => {
+    expect(policyResult("met", [])).toBe("unknown");
+    expect(policyResult("not_met", [])).toBe("unknown");
+    expect(policyResult("not_met", [cv])).toBe("not_met");
+    expect(policyResult("unknown", [t])).toBe("unknown");
   });
 });

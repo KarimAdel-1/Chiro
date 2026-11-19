@@ -380,3 +380,17 @@ export function comparisonHash(
     .join("|");
   return createHash("sha256").update(key).digest("hex");
 }
+
+/**
+ * A policy check's result from the agent's answer and its located evidence (spec 03 D18): any
+ * result without located evidence is `unknown`, and `met` also needs the candidate's own words in
+ * the interview. A CV line alone keeps its quote but stays `unknown` ("in the CV only").
+ */
+export function policyResult(
+  result: "met" | "not_met" | "unknown",
+  evidence: readonly { kind: "transcript" | "cv" }[],
+): "met" | "not_met" | "unknown" {
+  if (result === "unknown" || evidence.length === 0) return "unknown";
+  if (result === "met" && !evidence.some((e) => e.kind === "transcript")) return "unknown";
+  return result;
+}

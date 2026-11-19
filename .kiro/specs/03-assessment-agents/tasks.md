@@ -78,6 +78,14 @@ Revision 2 (18 Nov 2026). Each task ends with its verification step; report exac
   - Status D17 (18 Nov 2026): done. Live: critic suite 6 cases pass (a supported level verdict passes, a "hire her" verdict is flagged); the seeded interview re-analysed on OpenAI wrote its overview and an "evidence insufficient for the junior Data Analyst level" verdict, which the critic passed. Web unit 95, web component 17, assessments and isolation integration 335, ai assessment integration 8, all fixture evals pass. Screenshots `docs/kiro/media/spec-03-report-*.png` (`node tests/e2e/capture-report.mjs`).
   - _Requirements: D16, D17_
 
+- [x] 10. CV-only must-haves (D18)
+  - [x] 10.1 `policyResult` in `assessment-core.ts`: `met` needs transcript evidence; no located evidence is `unknown`; used by the policy task
+  - [x] 10.2 Prompt `assessment.policy` v2 (agent unchanged, prompt version 2) states the rule
+  - [x] 10.3 Review panel: "In the CV only; not shown in the interview" under an `unknown` check whose evidence is all CV
+  - Status (19 Nov 2026): done. Unit tests for `policyResult` (`assessment-core.test.ts`, 2 cases); the assessment integration suite passes (10). No live run: the rule is in code, so the model's answer can't override it.
+  - Verify: `pnpm --filter @ii/ai test`, `vitest -c vitest.integration.config.ts src/workflows/assessment`
+  - _Requirements: D18_
+
 - [x] 8. End to end and exit gate
   - [x] 8.1 `@fake` E2E: a practice interview → End → the practice review appears with verdicts, ratings, a draft score and a report; the seeded finished interview → Run analysis → review → confirm every rating with one change and a reason → confirmed score updates → approve → the board shows Completed and the hiring manager sees the approved report and confirmed score only
   - [x] 8.2 Exit gate (requirements.md): every criterion covered by a ticked task; the mock interview end to end on the fake provider; the same on OpenAI (**⚠ paid call: ask first**); report results, gaps and the next task
