@@ -177,7 +177,12 @@ describe("practice fallbacks (Req 31.6, 31.7)", () => {
 
     // Stored: text segments only (interviewer typed, candidate synthetic), and no audio at all.
     const ctx = { workspaceId: A.workspaceId, userId: A.ownerId };
-    const segments = await withWorkspace(db, ctx, (s) => listSegments(s, practice.id));
+    // Segment rows are written alongside the socket messages; wait for the last one.
+    let segments = await withWorkspace(db, ctx, (s) => listSegments(s, practice.id));
+    for (let i = 0; i < 50 && segments.length < 6; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      segments = await withWorkspace(db, ctx, (s) => listSegments(s, practice.id));
+    }
     expect(segments.map((s) => s.channel).sort()).toEqual([
       "mic",
       "mic",
