@@ -308,7 +308,7 @@ export const questionWriterAgent: AgentDefinition<WriterInput, QuestionsOutput> 
   ...QUESTION_WRITER,
   description: "Interview questions with a why, a target and a kind, cited to their sources.",
   tier: "balanced",
-  prompt: { id: "interview.prep.questions", version: 1 },
+  prompt: { id: "interview.prep.questions", version: 2 },
   input: WriterInput,
   output: QuestionsOutput,
   tools: [],

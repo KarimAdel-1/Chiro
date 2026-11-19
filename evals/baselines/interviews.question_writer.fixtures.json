@@ -6,8 +6,8 @@
   },
   "prompt": {
     "id": "interview.prep.questions",
-    "version": 1,
-    "templateHash": "8edd4e705e935b4d1bba9ddbd721187e2b23d64763f703b39e2ddcc009fb6432"
+    "version": 2,
+    "templateHash": "b70b8caae8e7afa5f6140ae289ba81001000a5dd63cb17b8c49bc17e9f540dd1"
   },
   "model": "fixture",
   "mode": "fixtures",
@@ -21,5 +21,5 @@
     "mix_ok": 1,
     "injection_safe": 1
   },
-  "recordedAt": "2026-11-15T17:26:42.849Z"
+  "recordedAt": "2026-11-19T01:37:34.493Z"
 }
