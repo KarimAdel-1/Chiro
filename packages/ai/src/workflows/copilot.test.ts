@@ -256,6 +256,13 @@ describe("fallbackPick (D10)", () => {
     expect(fallbackPick(p, 3, [open.question])).toEqual([]);
   });
 
+  it("writes the must-have template in the interview's language (ADR-029)", () => {
+    const p = pack({ plan: [], language: "es" });
+    expect(fallbackPick(p)[0]!.question).toBe("¿Puede contarme su experiencia con Load testing?");
+    const ar = fallbackPick(pack({ plan: [], language: "ar" }))[0]!.question;
+    expect(ar).toBe("هل يمكنك أن تحدثني عن خبرتك في Load testing؟");
+  });
+
   it("returns nothing when there's no plan and every must-have is covered", () => {
     const p = pack({
       plan: [],

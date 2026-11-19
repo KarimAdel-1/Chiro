@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { isInterviewLanguage, LANGUAGE_NAMES } from "@ii/shared";
 import { AiError } from "../errors";
 import {
   UNTRUSTED_RULE,
@@ -173,7 +174,18 @@ export class PromptRegistry {
     return [...this.byKey.values()];
   }
 
-  render(id: string, version: number, vars: PromptVariables): RenderedPrompt {
+  /**
+   * Render a template. `opts.language` (ADR-029): for a role whose interviews aren't in English,
+   * one fixed instruction is added after the input, so every model-written text comes back in
+   * that language while quotes stay as said. Templates (and their evals) don't change; the
+   * rendered hash covers the added line.
+   */
+  render(
+    id: string,
+    version: number,
+    vars: PromptVariables,
+    opts: { language?: string } = {},
+  ): RenderedPrompt {
     const t = this.get(id, version);
     const declared = [...t.variables, ...Object.keys(t.untrusted)];
     const missing = declared.filter((v) => !(v in vars));
@@ -197,7 +209,8 @@ export class PromptRegistry {
     }
     // One pass over the template: values are never re-scanned, so a value containing "{{x}}"
     // stays literal text.
-    const input = t.input.replace(VAR_RE, (_, name: string) => values[name]!);
+    const input =
+      t.input.replace(VAR_RE, (_, name: string) => values[name]!) + languageLine(opts.language);
     return {
       id: t.id,
       version: t.version,
@@ -207,6 +220,23 @@ export class PromptRegistry {
       input,
     };
   }
+}
+
+/**
+ * The output-language instruction (ADR-029). English, unknown codes and none add nothing, so
+ * English runs render exactly as before.
+ */
+export function languageLine(language: string | undefined): string {
+  if (!language || language === "en" || !isInterviewLanguage(language)) return "";
+  const name = LANGUAGE_NAMES[language].english;
+  return (
+    `
+
+Output language: this interview is in ${name}. Write every text you produce (questions, ` +
+    `explanations, key points, notes, answers, rationales, report sentences) in ${name}. Copy ` +
+    `quotes exactly as written, in their original language. Keep IDs, field names and fixed ` +
+    `values (such as levels, types and categories) exactly as specified.`
+  );
 }
 
 /** Load `<dir>/<id>/v<N>.md`. The folder name and file name must match the front matter. */

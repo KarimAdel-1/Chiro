@@ -157,6 +157,8 @@ const State = Annotation.Root({
   roleId: Annotation<string>(),
   role: Annotation<DrafterInput>(),
   requirementIds: Annotation<string[]>(),
+  /** ADR-029: anchors and descriptions in the role's interview language. */
+  language: Annotation<string>(),
   draft: Annotation<RubricDraftOutput>(),
   competencies: Annotation<CompetencyFields[]>(),
   counts: Annotation<ScreenCounts>(),
@@ -190,15 +192,15 @@ export function rubricDraftWorkflow(deps: {
                 jobDescription: role.description,
               },
               requirementIds: requirements.map((r) => r.id),
+              language: role.interviewLanguage,
             };
           });
         })
         .addNode("propose", async (s: S): Promise<Partial<S>> => {
-          const res = await deps.executor.run<RubricDraftOutput>(
-            RUBRIC_DRAFTER.id,
-            s.role,
-            runtime.agentContext,
-          );
+          const res = await deps.executor.run<RubricDraftOutput>(RUBRIC_DRAFTER.id, s.role, {
+            ...runtime.agentContext,
+            language: s.language,
+          });
           return { draft: res.output };
         })
         .addNode("screen", async (s: S): Promise<Partial<S>> => {

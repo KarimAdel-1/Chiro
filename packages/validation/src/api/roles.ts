@@ -1,4 +1,10 @@
-import { ANCHOR_LEVELS, JOB_ROLE_STATUSES, REQUIREMENT_PRIORITIES, STAGE_KINDS } from "@ii/shared";
+import {
+  ANCHOR_LEVELS,
+  INTERVIEW_LANGUAGES,
+  JOB_ROLE_STATUSES,
+  REQUIREMENT_PRIORITIES,
+  STAGE_KINDS,
+} from "@ii/shared";
 import { z } from "zod";
 
 /** API contracts for job roles, requirements, rubrics and pipeline stages (spec 04, Req 2–4, 10). */
@@ -24,6 +30,8 @@ const roleFields = {
   salaryRange: optionalText(80),
   description: text(20_000).default(""),
   status: JobRoleStatus.default("draft"),
+  /** ADR-029: the language interviews are held and the AI writes in. */
+  interviewLanguage: z.enum(INTERVIEW_LANGUAGES).default("en"),
   hiringManagerIds: z.array(z.uuid()).max(20).default([]),
 };
 
@@ -40,6 +48,7 @@ export const UpdateRoleInput = z
     salaryRange: roleFields.salaryRange,
     description: text(20_000),
     status: JobRoleStatus,
+    interviewLanguage: z.enum(INTERVIEW_LANGUAGES),
     hiringManagerIds: z.array(z.uuid()).max(20),
   })
   .partial()

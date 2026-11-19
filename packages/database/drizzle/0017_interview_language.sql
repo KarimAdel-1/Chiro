@@ -1,0 +1,2 @@
+ALTER TABLE "job_roles" ADD COLUMN "interview_language" text DEFAULT 'en' NOT NULL;--> statement-breakpoint
+ALTER TABLE "job_roles" ADD CONSTRAINT "job_roles_interview_language_check" CHECK ("job_roles"."interview_language" IN ('en', 'ar', 'es', 'fr', 'de', 'pt', 'it', 'nl'));

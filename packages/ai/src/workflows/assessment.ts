@@ -108,6 +108,8 @@ type Loaded = {
   interviewId: string | null;
   applicationId: string | null;
   roleTitle: string;
+  /** ADR-029: the role's interview language (what the agents write in). */
+  language: string;
   rubricVersionId: string;
   segments: CoreSegment[];
   pairs: PairPlan[];
@@ -281,6 +283,7 @@ async function load(
     applicationId,
     // With its level when set (D17): the report's verdict is judged against the role's level.
     roleTitle: role.seniority ? `${role.title} (${role.seniority} level)` : role.title,
+    language: role.interviewLanguage,
     rubricVersionId: roleFacts.rubricVersion.id,
     segments,
     pairs,
@@ -324,7 +327,13 @@ async function analyse(
   const transcript = transcriptFor(l);
   const run = <O>(agentId: string, input: unknown) =>
     runtime.limit(
-      async () => (await deps.executor.run<O>(agentId, input, runtime.agentContext)).output,
+      async () =>
+        (
+          await deps.executor.run<O>(agentId, input, {
+            ...runtime.agentContext,
+            language: l.language,
+          })
+        ).output,
     );
 
   // 1. Answer evaluator, batches of 6 (D4).
@@ -705,7 +714,7 @@ async function report(
         await deps.executor.run<WriterOutput>(
           reportWriterAgent.id,
           { roleTitle: l.roleTitle, rules, transcript, repair, ...findings },
-          runtime.agentContext,
+          { ...runtime.agentContext, language: l.language },
         )
       ).output,
       candidate,
@@ -716,7 +725,7 @@ async function report(
       await deps.executor.run<CriticOutput>(
         criticAgent.id,
         { rules, draft: draftText(sections), findings: findingsText(findings, l.roleTitle) },
-        runtime.agentContext,
+        { ...runtime.agentContext, language: l.language },
       )
     ).output;
 

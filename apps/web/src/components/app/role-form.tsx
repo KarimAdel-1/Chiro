@@ -1,6 +1,6 @@
 "use client";
 
-import { JOB_ROLE_STATUSES } from "@ii/shared";
+import { INTERVIEW_LANGUAGES, JOB_ROLE_STATUSES, LANGUAGE_NAMES } from "@ii/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { api } from "@/lib/api-client";
@@ -26,6 +26,7 @@ type RoleFormValues = Pick<
   | "locationType"
   | "salaryRange"
   | "status"
+  | "interviewLanguage"
   | "description"
 > & { hiringManagerIds: string[] };
 
@@ -37,6 +38,7 @@ const EMPTY: RoleFormValues = {
   locationType: null,
   salaryRange: null,
   status: "draft",
+  interviewLanguage: "en",
   description: "",
   hiringManagerIds: [],
 };
@@ -83,6 +85,7 @@ export function RoleFormDialog({
       locationType: text("locationType"),
       salaryRange: text("salaryRange"),
       status: text("status"),
+      interviewLanguage: text("interviewLanguage"),
       description: text("description"),
       hiringManagerIds: managers,
     };
@@ -175,6 +178,20 @@ export function RoleFormDialog({
           {JOB_ROLE_STATUSES.map((s) => (
             <option key={s} value={s}>
               {STATUS_LABEL[s]}
+            </option>
+          ))}
+        </SelectInput>
+        <SelectInput
+          name="interviewLanguage"
+          label="Interview language"
+          hint="Kivra writes plans, live suggestions and reports in this language."
+          defaultValue={initial.interviewLanguage}
+          error={fields.interviewLanguage}
+        >
+          {INTERVIEW_LANGUAGES.map((l) => (
+            <option key={l} value={l}>
+              {LANGUAGE_NAMES[l].english}
+              {l === "en" ? "" : ` · ${LANGUAGE_NAMES[l].native}`}
             </option>
           ))}
         </SelectInput>

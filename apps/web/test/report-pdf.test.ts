@@ -161,6 +161,22 @@ describe("report PDF content", () => {
     expect(m.overall).toBe("6.4 / 10");
   });
 
+  it("renders an Arabic report with the Arabic fallback font (ADR-029)", async () => {
+    const v = view();
+    const report = v.report!;
+    report.sections = {
+      ...report.sections,
+      summary: "خبرة عملية جيدة في أتمتة الاختبارات باستخدام Playwright.",
+      verdict: "مناسب لدور اختبار آلي على المستوى المتوسط.",
+    };
+    const pdf = await renderInterviewReportPdf(reportPdfModel(v, ctx));
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    // The Arabic text is set in the embedded IBM Plex Sans Arabic subset, not left as blanks.
+    expect(pdf.toString("latin1")).toMatch(/IBMPlexSansArabic/);
+    if (process.env.PDF_OUT)
+      await import("node:fs").then((fs) => fs.writeFileSync(process.env.PDF_OUT!, pdf));
+  }, 30_000);
+
   it("renders a PDF", async () => {
     const pdf = await renderInterviewReportPdf(reportPdfModel(view(), ctx));
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");

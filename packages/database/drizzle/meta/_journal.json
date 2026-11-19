@@ -120,6 +120,13 @@
       "when": 1795049915883,
       "tag": "0016_cv_text_quality",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795053459150,
+      "tag": "0017_interview_language",
+      "breakpoints": true
     }
   ]
 }

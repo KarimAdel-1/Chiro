@@ -27,7 +27,9 @@ function Section({ n, title, children }: { n: number; title: string; children: R
         </span>
         {title}
       </h3>
-      <div className="mt-2.5 text-[13.5px] leading-relaxed text-muted">{children}</div>
+      <div dir="auto" className="mt-2.5 text-[13.5px] leading-relaxed text-muted">
+        {children}
+      </div>
     </motion.section>
   );
 }
@@ -37,7 +39,7 @@ function Bullets({ items, tone, empty }: { items: string[]; tone: string; empty:
   return (
     <ul className="space-y-1.5">
       {items.map((t, i) => (
-        <li key={i} className="flex gap-2.5">
+        <li key={i} dir="auto" className="flex gap-2.5">
           <span className={cx("mt-[8px] h-1.5 w-1.5 shrink-0 rounded-full", tone)} />
           {t}
         </li>
@@ -151,7 +153,7 @@ export function ReportDocument({
                   {r.score}
                 </span>
               </span>
-              <span>{r.comment}</span>
+              <span dir="auto">{r.comment}</span>
             </div>
           ))}
         </div>
@@ -172,7 +174,7 @@ export function ReportDocument({
           <p className="mt-4 text-[10.5px] tracking-[0.06em] text-subtle uppercase">
             Recommendation
           </p>
-          <p className="mt-1 text-[13.5px] leading-relaxed text-ink">
+          <p dir="auto" className="mt-1 text-[13.5px] leading-relaxed text-ink">
             {m.verdict ?? "The evidence was too thin for a recommendation."}
           </p>
           {m.flags.map((f) => (

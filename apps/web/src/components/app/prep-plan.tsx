@@ -409,7 +409,9 @@ export function PrepPlan({
                 id={`carry-${c.planItemId}`}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line/70 bg-white/80 p-3 text-[13px]"
               >
-                <span className="min-w-0 flex-1">{c.question}</span>
+                <span dir="auto" className="min-w-0 flex-1">
+                  {c.question}
+                </span>
                 <Pill dot={false}>Not marked asked</Pill>
               </li>
             ))}
@@ -742,7 +744,9 @@ function QuestionRow({
         <>
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] leading-snug">{item.question}</p>
+              <p dir="auto" className="text-[15px] leading-snug">
+                {item.question}
+              </p>
               {item.why ? <p className="mt-1 text-[12.5px] text-muted">{item.why}</p> : null}
             </div>
             {canEdit ? (

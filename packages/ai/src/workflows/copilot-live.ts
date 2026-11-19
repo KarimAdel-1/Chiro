@@ -99,17 +99,22 @@ export class CopilotEngine {
   ): AsyncGenerator<{ ok: ValidSuggestion; atMs: number } | { drop: DropReason | "UNPARSEABLE" }> {
     const ids = buildIdMap(pack);
     const v = renderPack(pack);
-    const rendered = this.deps.prompts.render(COPILOT_SUGGEST.id, COPILOT_SUGGEST.version, {
-      company_rules: v.rules,
-      request:
-        (opts.request ?? "The candidate just finished answering. Suggest the next questions.") +
-        `\n\nCoverage so far:\n${v.coverage}\n\nAlready asked or shown:\n${v.shown}` +
-        (v.summary ? `\n\nEarlier in the interview:\n${v.summary}` : ""),
-      targets: data("targets", v.targets),
-      cv_facts: data("cv-facts", v.facts),
-      plan: data("plan", v.plan),
-      transcript: data("transcript", v.transcript),
-    });
+    const rendered = this.deps.prompts.render(
+      COPILOT_SUGGEST.id,
+      COPILOT_SUGGEST.version,
+      {
+        company_rules: v.rules,
+        request:
+          (opts.request ?? "The candidate just finished answering. Suggest the next questions.") +
+          `\n\nCoverage so far:\n${v.coverage}\n\nAlready asked or shown:\n${v.shown}` +
+          (v.summary ? `\n\nEarlier in the interview:\n${v.summary}` : ""),
+        targets: data("targets", v.targets),
+        cv_facts: data("cv-facts", v.facts),
+        plan: data("plan", v.plan),
+        transcript: data("transcript", v.transcript),
+      },
+      { language: pack.language },
+    );
     const started = performance.now();
     const max = opts.max ?? 5;
     let kept = 0;
@@ -196,11 +201,16 @@ export class CopilotEngine {
   async coverage(ctx: LiveCallContext, pack: ContextPack): Promise<CoverageChange[]> {
     const ids = buildIdMap(pack);
     const v = renderPack(pack);
-    const rendered = this.deps.prompts.render(COPILOT_COVERAGE.id, COPILOT_COVERAGE.version, {
-      request: "The candidate just finished an answer. What did it address?",
-      targets: data("targets", v.targets),
-      transcript: data("transcript", v.transcript),
-    });
+    const rendered = this.deps.prompts.render(
+      COPILOT_COVERAGE.id,
+      COPILOT_COVERAGE.version,
+      {
+        request: "The candidate just finished an answer. What did it address?",
+        targets: data("targets", v.targets),
+        transcript: data("transcript", v.transcript),
+      },
+      { language: pack.language },
+    );
     try {
       const out = await this.deps.gateway.structured(
         this.callCtx(ctx, COPILOT_COVERAGE, rendered, 2_000),
@@ -230,15 +240,21 @@ export class CopilotEngine {
   ): Promise<{ claims: MatchedClaim[]; clashes: MatchedClash[] }> {
     const ids = buildIdMap(pack);
     const v = renderPack(pack);
-    const rendered = this.deps.prompts.render(COPILOT_CLAIMS.id, COPILOT_CLAIMS.version, {
-      request: "Extract the factual claims from the candidate's last answer.",
-      earlier_claims: data(
-        "earlier-claims",
-        earlier.map((c) => `- ${c.id} [${c.kind}] ${c.subject}: ${c.value}`).join("\n") || "(none)",
-      ),
-      cv_facts: data("cv-facts", v.facts),
-      transcript: data("transcript", v.transcript),
-    });
+    const rendered = this.deps.prompts.render(
+      COPILOT_CLAIMS.id,
+      COPILOT_CLAIMS.version,
+      {
+        request: "Extract the factual claims from the candidate's last answer.",
+        earlier_claims: data(
+          "earlier-claims",
+          earlier.map((c) => `- ${c.id} [${c.kind}] ${c.subject}: ${c.value}`).join("\n") ||
+            "(none)",
+        ),
+        cv_facts: data("cv-facts", v.facts),
+        transcript: data("transcript", v.transcript),
+      },
+      { language: pack.language },
+    );
     let out: ClaimsOutput;
     try {
       out = await this.deps.gateway.structured(this.callCtx(ctx, COPILOT_CLAIMS, rendered, 4_000), {
@@ -287,12 +303,17 @@ export class CopilotEngine {
   /** Term explanations (Req 22): the term and the role only, never candidate data. */
   async explainTerm(
     ctx: LiveCallContext,
-    input: { term: string; roleTitle: string; roleSummary: string },
+    input: { term: string; roleTitle: string; roleSummary: string; language?: string },
   ): Promise<TermOutput> {
-    const rendered = this.deps.prompts.render(COPILOT_TERM.id, COPILOT_TERM.version, {
-      request: `Role: ${input.roleTitle.slice(0, 120)}. ${input.roleSummary.slice(0, 300)}`,
-      term: data("term", input.term),
-    });
+    const rendered = this.deps.prompts.render(
+      COPILOT_TERM.id,
+      COPILOT_TERM.version,
+      {
+        request: `Role: ${input.roleTitle.slice(0, 120)}. ${input.roleSummary.slice(0, 300)}`,
+        term: data("term", input.term),
+      },
+      { language: input.language },
+    );
     return this.deps.gateway.structured(this.callCtx(ctx, COPILOT_TERM, rendered, 3_000), {
       tier: "fast",
       instructions: rendered.instructions,
@@ -321,24 +342,31 @@ export class CopilotEngine {
       requirementText: (id: string) => string | undefined;
       conversation: { speaker: "interviewer" | "candidate"; text: string }[];
       turn: number;
+      /** ADR-029: the simulated candidate answers in the role's interview language. */
+      language?: string;
     },
   ): Promise<string> {
-    const rendered = this.deps.prompts.render(PRACTICE_CANDIDATE.id, PRACTICE_CANDIDATE.version, {
-      request: `This is your answer number ${input.turn}.`,
-      weak_spots: weakSpotInstructions(input.weakSpots, input.requirementText, input.turn),
-      persona: data(
-        "persona",
-        `Name: ${input.persona.name}\nSeniority: ${input.persona.seniority}\nBackground: ${input.persona.background}\nStrengths: ${input.persona.strengths.join("; ")}\nGaps: ${input.persona.gaps.join("; ")}`,
-      ),
-      cv: data("cv", input.cv),
-      conversation: data(
-        "conversation",
-        input.conversation
-          .slice(-24)
-          .map((t) => `${t.speaker === "interviewer" ? "Interviewer" : "You"}: ${t.text}`)
-          .join("\n"),
-      ),
-    });
+    const rendered = this.deps.prompts.render(
+      PRACTICE_CANDIDATE.id,
+      PRACTICE_CANDIDATE.version,
+      {
+        request: `This is your answer number ${input.turn}.`,
+        weak_spots: weakSpotInstructions(input.weakSpots, input.requirementText, input.turn),
+        persona: data(
+          "persona",
+          `Name: ${input.persona.name}\nSeniority: ${input.persona.seniority}\nBackground: ${input.persona.background}\nStrengths: ${input.persona.strengths.join("; ")}\nGaps: ${input.persona.gaps.join("; ")}`,
+        ),
+        cv: data("cv", input.cv),
+        conversation: data(
+          "conversation",
+          input.conversation
+            .slice(-24)
+            .map((t) => `${t.speaker === "interviewer" ? "Interviewer" : "You"}: ${t.text}`)
+            .join("\n"),
+        ),
+      },
+      { language: input.language },
+    );
     let text = "";
     for await (const delta of this.deps.gateway.stream(
       this.callCtx(ctx, PRACTICE_CANDIDATE, rendered, 4_000),

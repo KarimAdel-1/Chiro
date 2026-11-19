@@ -62,6 +62,7 @@ export function practicePersonaWorkflow(deps: {
             return {
               title: r.title,
               description: r.description,
+              language: r.interviewLanguage,
               requirements: await listRequirements(scope, r.id),
             };
           });
@@ -80,7 +81,8 @@ export function practicePersonaWorkflow(deps: {
                 .filter(Boolean)
                 .join("\n"),
             },
-            runtime.agentContext,
+            // ADR-029: the persona's CV and profile in the role's interview language.
+            { ...runtime.agentContext, language: role.language },
           );
           const out = res.output;
           const texts = [

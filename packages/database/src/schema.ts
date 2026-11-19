@@ -235,6 +235,8 @@ export const jobRoles = pgTable(
     locationType: text("location_type"),
     salaryRange: text("salary_range"),
     description: text("description").notNull().default(""),
+    /** The language interviews are held and the AI writes in (ADR-029); screens stay English. */
+    interviewLanguage: text("interview_language").notNull().default("en"),
     status: jobRoleStatus("status").notNull().default("draft"),
     createdBy: uuid("created_by")
       .notNull()
@@ -244,6 +246,10 @@ export const jobRoles = pgTable(
   (t) => [
     unique("job_roles_workspace_id_id").on(t.workspaceId, t.id),
     index("job_roles_workspace_status_idx").on(t.workspaceId, t.status),
+    check(
+      "job_roles_interview_language_check",
+      sql`${t.interviewLanguage} IN ('en', 'ar', 'es', 'fr', 'de', 'pt', 'it', 'nl')`,
+    ),
   ],
 );
 

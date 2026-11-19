@@ -33,6 +33,7 @@ export type RoleFields = {
   salaryRange?: string | null;
   description?: string;
   status?: JobRoleStatus;
+  interviewLanguage?: string;
 };
 
 export async function insertRole(scope: Scope, input: RoleFields & { createdBy: string }) {

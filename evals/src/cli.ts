@@ -7,7 +7,8 @@ import { SUITES } from "./suites";
 import type { Baseline } from "./types";
 
 /**
- * `pnpm eval [--fixtures] [--suite <id>] [--update-baseline]`
+ * `pnpm eval [--fixtures] [--suite <id>] [--update-baseline]` (`--language <code>`: as for a role
+ *   interviewed in that language, ADR-029; never with --update-baseline)
  * `pnpm eval --live --budget <usd> [--suite <id>]`  (paid: on demand only, never in CI)
  *
  * Writes `evals/reports/latest.md` and exits 1 if any suite misses a threshold or falls below its
@@ -42,6 +43,8 @@ for (const suite of suites) {
   const { ctx, model } = live
     ? liveContext(process.env, Number(value("--budget")))
     : fixturesContext();
+  const language = value("--language");
+  if (language) ctx.language = language;
   const cases = await loadDataset(suite, join(ROOT, "datasets"));
   const result = await runSuite(suite, cases, ctx, model);
   const baselinePath = join(ROOT, "baselines", `${suite.id}.${ctx.mode}.json`);
@@ -50,7 +53,7 @@ for (const suite of suites) {
     () => null,
   );
   const comparison = compare(result, suite.thresholds, baseline);
-  if (flag("--update-baseline")) {
+  if (flag("--update-baseline") && !language) {
     if (!comparison.rows.every((r) => r.threshold === null || r.value >= r.threshold)) {
       console.error(`${suite.id}: not updating the baseline, a threshold is missed.`);
     } else {

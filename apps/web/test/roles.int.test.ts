@@ -82,6 +82,17 @@ describe("roles", () => {
     expect(JSON.stringify(event?.metadata)).not.toContain("Secret");
   });
 
+  it("stores the interview language; English by default; unknown codes refused (ADR-029)", async () => {
+    const en = await createRoleAs("owner", { title: "Analyst" });
+    expect(en.body.role.interviewLanguage).toBe("en");
+    const es = await createRoleAs("owner", { title: "Analista de datos", interviewLanguage: "es" });
+    expect(es.status).toBe(201);
+    expect(es.body.role.interviewLanguage).toBe("es");
+    const bad = await createRoleAs("owner", { title: "Analyst", interviewLanguage: "xx" });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.details.issues[0].path).toBe("interviewLanguage");
+  });
+
   it("refuses hiring managers who don't have the hiring-manager role", async () => {
     const res = await createRoleAs("owner", {
       title: "Designer",

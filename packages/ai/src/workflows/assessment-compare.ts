@@ -1,6 +1,7 @@
 import {
   confirmedScoresForApplications,
   getAssessmentDetail,
+  getRole,
   saveComparison,
   type Scope,
 } from "@ii/database";
@@ -43,6 +44,8 @@ const State = Annotation.Root({
   roleId: Annotation<string>(),
   applicationIds: Annotation<string[]>(),
   loaded: Annotation<Loaded>(),
+  /** ADR-029. */
+  language: Annotation<string>(),
   summary: Annotation<ComparisonSummaryView>(),
 });
 type S = typeof State.State;
@@ -107,15 +110,17 @@ export function comparisonWorkflow(deps: {
       return new StateGraph(State)
         .addNode("load", async (s: S): Promise<Partial<S>> => ({
           loaded: await runtime.withScope((scope) => loadComparisonInput(scope, s.applicationIds)),
+          language: await runtime.withScope(
+            async (scope) => (await getRole(scope, s.roleId))?.interviewLanguage ?? "en",
+          ),
         }))
         .addNode("compare", async (s: S): Promise<Partial<S>> => {
           const l = s.loaded;
           const out = (
-            await deps.executor.run<ComparisonOutput>(
-              comparisonAgent.id,
-              l.input,
-              runtime.agentContext,
-            )
+            await deps.executor.run<ComparisonOutput>(comparisonAgent.id, l.input, {
+              ...runtime.agentContext,
+              language: s.language,
+            })
           ).output;
           const known = new Set(Object.keys(l.labels));
           const keys = new Set(l.keys.map((k) => k.key));

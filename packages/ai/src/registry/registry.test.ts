@@ -7,7 +7,7 @@ import { z } from "zod";
 import { isAiError } from "../errors";
 import { stripDataTags, UNTRUSTED_RULE, wrapUntrusted } from "../safety/untrusted";
 import { AgentRegistry, type AgentDefinition } from "./agents";
-import { loadPromptRegistry, parsePromptFile, PromptRegistry } from "./prompts";
+import { languageLine, loadPromptRegistry, parsePromptFile, PromptRegistry } from "./prompts";
 import { ToolRegistry, toolName, type ToolCallContext, type ToolDefinition } from "./tools";
 
 const PROMPT = `---
@@ -49,6 +49,25 @@ describe("prompt registry (Req 5)", () => {
     // The candidate's text can't close its own data block.
     expect(r.input.match(/<\/data>/g)).toHaveLength(1);
     expect(r.input.trim().endsWith("</data>")).toBe(true);
+  });
+
+  it("adds the output-language line after the input for a non-English role (ADR-029)", () => {
+    const vars = {
+      competency: "Database design",
+      anchors: "Meets: explains indexing",
+      transcript: { id: "seg-1", text: "Usé índices." },
+    };
+    const en = registry.render("test.assess", 1, vars);
+    // English, no language and unknown codes render exactly as before.
+    expect(registry.render("test.assess", 1, vars, { language: "en" })).toEqual(en);
+    expect(registry.render("test.assess", 1, vars, { language: "xx" })).toEqual(en);
+    const es = registry.render("test.assess", 1, vars, { language: "es" });
+    expect(es.instructions).toBe(en.instructions); // the cached prefix stays the same
+    expect(es.input.startsWith(en.input)).toBe(true);
+    expect(es.input).toMatch(/Output language: this interview is in Spanish\./);
+    expect(es.input).toMatch(/Copy quotes exactly as written, in their original language\./);
+    expect(es.hash).not.toBe(en.hash);
+    expect(languageLine("ar")).toContain("Arabic");
   });
 
   it("fails on a missing or an undeclared variable", () => {

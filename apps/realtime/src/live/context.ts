@@ -31,6 +31,8 @@ import type { SpeakerRole } from "@ii/validation";
 export type StaticContext = {
   roleId: string;
   roleTitle: string;
+  /** ADR-029: the role's interview language. */
+  language: string;
   roleSummary: string;
   requirements: ContextPack["requirements"];
   competencies: ContextPack["competencies"];
@@ -94,6 +96,7 @@ export async function loadStaticContext(
     return {
       roleId: role.id,
       roleTitle: role.title,
+      language: role.interviewLanguage,
       roleSummary: role.description,
       requirements: reqs.map((r) => ({ id: r.id, text: r.text, must: r.priority === "must" })),
       competencies: comps.map((c) => ({
@@ -132,6 +135,7 @@ export async function loadStaticContext(
   return {
     roleId: role.id,
     roleTitle: role.title,
+    language: role.interviewLanguage,
     roleSummary: role.description,
     requirements: reqs.map((r) => ({ id: r.id, text: r.text, must: r.priority === "must" })),
     competencies: comps.map((c) => ({
@@ -207,6 +211,7 @@ export async function loadPack(
   ];
   return {
     roleTitle: stat.roleTitle,
+    language: stat.language,
     requirements: stat.requirements,
     competencies: stat.competencies,
     facts: stat.facts,

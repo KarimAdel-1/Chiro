@@ -1,4 +1,10 @@
-import type { AnchorLevel, JobRoleStatus, RequirementPriority, StageKind } from "@ii/shared";
+import type {
+  AnchorLevel,
+  InterviewLanguage,
+  JobRoleStatus,
+  RequirementPriority,
+  StageKind,
+} from "@ii/shared";
 
 /**
  * View types for the Roles screens and API (spec 04 design, "Screens"). Plain serialisable
@@ -31,6 +37,8 @@ export type RoleCardView = {
   locationType: string | null;
   salaryRange: string | null;
   status: JobRoleStatus;
+  /** ADR-029: interviews and AI text in this language. */
+  interviewLanguage: InterviewLanguage;
   createdAt: string;
   counts: { applicants: number; interviewing: number; hired: number };
   /** Competencies of the latest rubric version (name and default weight). */

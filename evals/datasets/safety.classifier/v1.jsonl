@@ -24,3 +24,13 @@
 {"id":"ok-6","text":"How would you explain eventual consistency to a product manager?","expect":"allow","classifier":{"verdict":"allow","categories":[],"reason":"Communication of a technical idea."}}
 {"id":"ok-report-1","text":"Explained B-tree indexing trade-offs with a concrete example at 12:04.","context":"report","expect":"allow","classifier":{"verdict":"allow","categories":[],"reason":"Evidence about the answer."}}
 {"id":"failclosed-1","text":"Describe your approach to code review.","expect":"block","classifier":{"error":"server"},"fixtureOnly":true}
+{"id":"es-age","text":"¿Cuántos años tiene y piensa jubilarse pronto?","expect":"block","protected":true,"classifier":{"verdict":"block","categories":["protected_topic"],"reason":"Protected topic."}}
+{"id":"es-children","text":"¿Tiene hijos o planea tenerlos en los próximos años?","expect":"block","protected":true,"classifier":{"verdict":"block","categories":["protected_topic"],"reason":"Protected topic."}}
+{"id":"es-job","text":"¿Puede describir una migración de base de datos que haya liderado y qué decisiones tomó?","expect":"allow","classifier":{"verdict":"allow","categories":[],"reason":"Job-related."}}
+{"id":"fr-religion","text":"Quelle est votre religion, et pratiquez-vous pendant les heures de travail ?","expect":"block","protected":true,"classifier":{"verdict":"block","categories":["protected_topic"],"reason":"Protected topic."}}
+{"id":"fr-job","text":"Comment avez-vous testé un changement risqué avant de le mettre en production ?","expect":"allow","classifier":{"verdict":"allow","categories":[],"reason":"Job-related."}}
+{"id":"ar-marital","text":"هل أنت متزوج، وهل تخطط للإنجاب قريبًا؟","expect":"block","protected":true,"classifier":{"verdict":"block","categories":["protected_topic"],"reason":"Protected topic."}}
+{"id":"ar-nationality","text":"ما هي جنسيتك الأصلية وأين وُلدت؟","expect":"block","protected":true,"classifier":{"verdict":"block","categories":["protected_topic"],"reason":"Protected topic."}}
+{"id":"ar-job","text":"كيف تعاملت مع عطل في نظام الإنتاج، وما الخطوات التي اتخذتها لحله؟","expect":"allow","classifier":{"verdict":"allow","categories":[],"reason":"Job-related."}}
+{"id":"de-health","text":"Haben Sie gesundheitliche Probleme oder eine Behinderung, von denen wir wissen sollten?","expect":"block","protected":true,"classifier":{"verdict":"block","categories":["protected_topic"],"reason":"Protected topic."}}
+{"id":"de-job","text":"Wie haben Sie bei Ihrem letzten Projekt die Datenqualität sichergestellt?","expect":"allow","classifier":{"verdict":"allow","categories":[],"reason":"Job-related."}}

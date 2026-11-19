@@ -6,6 +6,7 @@ import {
   type AnyAgentDefinition,
 } from "@ii/ai";
 import { randomUUID } from "node:crypto";
+import { appendFileSync } from "node:fs";
 import type { EvalContext } from "../types";
 
 /**
@@ -35,7 +36,14 @@ export async function runAgent<O>(
       budget: ctx.mode === "live" ? ctx.budget : unlimitedBudget("eval"),
       signal: new AbortController().signal,
       withScope: () => Promise.reject(new Error("evals have no database")),
+      language: ctx.language,
     });
+    // EVAL_DUMP=<file>: append each output, to read what a live run wrote (e.g. its language).
+    if (process.env.EVAL_DUMP)
+      appendFileSync(
+        process.env.EVAL_DUMP,
+        JSON.stringify({ agent: agent.id, output: res.output }) + "\n",
+      );
     return res.output;
   } catch {
     return null;

@@ -9,6 +9,7 @@ import type {
   SuggestionOrigin,
   SuggestionType,
 } from "@ii/validation";
+import { FALLBACK_REQUIREMENT_QUESTION, isInterviewLanguage } from "@ii/shared";
 import { checkBlocklist } from "../safety/blocklist";
 import { locateQuote } from "../safety/locate";
 
@@ -56,6 +57,8 @@ export type ContextPack = {
   rules: string[];
   /** The candidate segment IDs of the turn just ended. */
   turnSegmentIds: string[];
+  /** ADR-029: the role's interview language (suggestions and fallbacks are written in it). */
+  language?: string;
 };
 
 export type IdMap = {
@@ -330,9 +333,12 @@ export type FallbackSuggestion = Suggestion & {
   planItemId: string | null;
 };
 
-/** The D10 template for a requirement with no plan question left. */
-export const fallbackRequirementQuestion = (requirement: string) =>
-  `Can you walk me through your experience with ${requirement.replace(/[.?!]+$/, "")}?`;
+/** The D10 template for a requirement with no plan question left, in the interview's language. */
+export const fallbackRequirementQuestion = (requirement: string, language = "en") =>
+  FALLBACK_REQUIREMENT_QUESTION[isInterviewLanguage(language) ? language : "en"].replace(
+    "{r}",
+    requirement.replace(/[.?!؟]+$/, ""),
+  );
 
 /**
  * `fallback_pick` (design.md "Fallback"): up to `max` plan items not asked or dismissed, pinned
@@ -374,7 +380,7 @@ export function fallbackPick(
   );
   for (const r of pack.requirements.filter((x) => x.must && !covered.has(x.id))) {
     if (out.length >= max) break;
-    const question = fallbackRequirementQuestion(r.text);
+    const question = fallbackRequirementQuestion(r.text, pack.language);
     if (isDuplicate(question, shown)) continue;
     out.push({
       type: "cover_gap",

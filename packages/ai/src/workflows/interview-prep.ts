@@ -4,6 +4,7 @@ import {
   carryOverItems,
   getAnalysisPlan,
   getApplication,
+  getRole,
   getDocument,
   getEffectivePolicy,
   getInterview,
@@ -395,9 +396,11 @@ async function callAgent<O>(
   agentId: string,
   input: unknown,
   runtime: WorkflowRuntime,
+  /** ADR-029: the role's interview language, for the plan's questions, key points and notes. */
+  language?: string,
 ): Promise<{ output: O; used: AgentUse }> {
   try {
-    const res = await executor.run<O>(agentId, input, runtime.agentContext);
+    const res = await executor.run<O>(agentId, input, { ...runtime.agentContext, language });
     return {
       output: res.output,
       used: {
@@ -474,6 +477,8 @@ function withPolicy(
 /** Everything node 1 loads, in a checkpoint-friendly shape (no Maps, no Dates). */
 type Loaded = {
   roleId: string;
+  /** ADR-029. */
+  language: string;
   planId: string;
   requirements: PlannerRequirement[];
   competencies: Competency[];
@@ -624,6 +629,7 @@ export function interviewPrepWorkflow(deps: {
             return {
               loaded: {
                 roleId: application.jobRoleId,
+                language: (await getRole(scope, application.jobRoleId))?.interviewLanguage ?? "en",
                 planId: plan.id,
                 requirements,
                 competencies,
@@ -659,6 +665,7 @@ export function interviewPrepWorkflow(deps: {
             COVERAGE_ANALYST.id,
             coverageInput(s.loaded),
             runtime,
+            s.loaded.language,
           );
           return {
             coverageRaw: toRawCoverage(res.output),
@@ -682,6 +689,7 @@ export function interviewPrepWorkflow(deps: {
             QUESTION_WRITER.id,
             writerInput(s, { needed, technical, repair: null }),
             runtime,
+            s.loaded.language,
           );
           return {
             questionsRaw: res.output.questions.map((q) => ({
@@ -724,6 +732,7 @@ export function interviewPrepWorkflow(deps: {
               ANSWER_GUIDE.id,
               input,
               runtime,
+              s.loaded.language,
             );
             output = res.output;
             agents = addUse(agents, res.used);
@@ -788,6 +797,7 @@ export function interviewPrepWorkflow(deps: {
               avoidAlso: have.map((q) => q.question),
             }),
             runtime,
+            s.loaded.language,
           );
           return {
             repaired: true,

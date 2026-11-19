@@ -757,6 +757,7 @@ export class LiveSession {
         term,
         roleTitle: role?.title ?? "",
         roleSummary: role?.description ?? "",
+        language: role?.interviewLanguage,
       });
       if (out.kind !== "term") return reply(null);
       const ok = await ai.copilot.screen(this.liveCtx(0.005), {
@@ -871,6 +872,7 @@ export class LiveSession {
           requirementText: (id) => this.stat!.requirements.find((r) => r.id === id)?.text,
           conversation,
           turn: turnNo,
+          language: this.stat.language,
         });
         if (!text.trim()) text = null;
       } catch (e) {

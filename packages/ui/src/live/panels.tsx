@@ -85,7 +85,10 @@ function LineText({
       </form>
     );
   return (
-    <p className={cx("mt-1 text-[14px] leading-[1.55] text-ink", line.live && "text-muted")}>
+    <p
+      dir="auto"
+      className={cx("mt-1 text-[14px] leading-[1.55] text-ink", line.live && "text-muted")}
+    >
       {line.text}
       {editable ? (
         <button
@@ -304,10 +307,16 @@ function SuggestionCard({
                   : ""}
         </span>
       </div>
-      <p className="mt-3 text-[15px] leading-[1.45] font-medium tracking-[-0.01em] text-ink">
+      {/* dir="auto": AI text follows its own direction (Arabic interviews, ADR-029). */}
+      <p
+        dir="auto"
+        className="mt-3 text-[15px] leading-[1.45] font-medium tracking-[-0.01em] text-ink"
+      >
         {s.question}
       </p>
-      <p className="mt-1.5 text-[12.5px] leading-[1.5] text-muted">{s.why}</p>
+      <p dir="auto" className="mt-1.5 text-[12.5px] leading-[1.5] text-muted">
+        {s.why}
+      </p>
       <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Sources">
         {s.sources.map((src, i) => (
           <li
@@ -326,7 +335,7 @@ function SuggestionCard({
               {s.keyPoints.map((k) => (
                 <li key={k.text} className="flex gap-2 text-[12.5px] leading-[1.45] text-muted">
                   <LiveIcon name="check" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink" />
-                  {k.text}
+                  <span dir="auto">{k.text}</span>
                 </li>
               ))}
             </ul>

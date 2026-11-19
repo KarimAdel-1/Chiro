@@ -1,4 +1,5 @@
 import "server-only";
+import { isInterviewLanguage } from "@ii/shared";
 import {
   getRole,
   insertRole,
@@ -56,6 +57,7 @@ async function toCards(scope: Scope, roles: JobRole[]): Promise<RoleCardView[]> 
       locationType: r.locationType,
       salaryRange: r.salaryRange,
       status: r.status,
+      interviewLanguage: isInterviewLanguage(r.interviewLanguage) ? r.interviewLanguage : "en",
       createdAt: r.createdAt.toISOString(),
       counts: {
         applicants: c?.applicants ?? 0,

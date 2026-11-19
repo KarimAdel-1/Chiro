@@ -1,4 +1,4 @@
-import { can, isDomainError } from "@ii/shared";
+import { can, isDomainError, LANGUAGE_NAMES } from "@ii/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -93,7 +93,16 @@ export default async function RolePage({
               </Pill>
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {[role.team, role.employmentType, role.seniority, role.locationType, role.salaryRange]
+              {[
+                role.team,
+                role.employmentType,
+                role.seniority,
+                role.locationType,
+                role.salaryRange,
+                role.interviewLanguage === "en"
+                  ? null
+                  : `Interviews in ${LANGUAGE_NAMES[role.interviewLanguage].english}`,
+              ]
                 .filter((t): t is string => Boolean(t))
                 .map((t) => (
                   <Tag key={t}>{t}</Tag>

@@ -28,6 +28,8 @@ export type AgentRunContext = {
   signal: AbortSignal;
   /** Opens a short withWorkspace() transaction for each tool call. */
   withScope: ScopeRunner;
+  /** ADR-029: the role's interview language; model-written text comes back in it. */
+  language?: string;
 };
 
 export type ToolCallRecord = { tool: string; status: "ok" | ToolErrorStatus };
@@ -97,7 +99,9 @@ export class AgentExecutor {
     const vars = agent.promptVariables
       ? agent.promptVariables(parsed.data)
       : (parsed.data as PromptVariables);
-    const rendered = this.deps.prompts.render(agent.prompt.id, agent.prompt.version, vars);
+    const rendered = this.deps.prompts.render(agent.prompt.id, agent.prompt.version, vars, {
+      language: ctx.language,
+    });
     const prompt = { id: rendered.id, version: rendered.version, hash: rendered.hash };
 
     const budget = ctx.budget.child(

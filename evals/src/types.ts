@@ -18,6 +18,8 @@ export type EvalContext = {
   budget: BudgetHandle;
   /** Fixtures mode only: the provider to script with each case's recorded response. */
   fixtures: FakeLlmProvider | null;
+  /** ADR-029: run the agents as for a role in this interview language (`--language`). */
+  language?: string;
 };
 
 /** Each metric is a fraction in [0, 1]; higher is better. */

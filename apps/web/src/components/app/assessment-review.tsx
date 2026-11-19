@@ -498,7 +498,9 @@ function AnswersPanel({
         {a.answers.map((x) => (
           <li key={x.id} className="rounded-[20px] bg-white/85 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <p className="max-w-xl text-[14px] font-medium">{x.question}</p>
+              <p dir="auto" className="max-w-xl text-[14px] font-medium">
+                {x.question}
+              </p>
               <Pill tone={VERDICT[x.verdict].tone}>
                 {x.failed && !x.human ? "Not evaluated" : VERDICT[x.verdict].label}
                 {x.human && x.ai && x.human.verdict !== x.ai.verdict ? " · changed" : ""}

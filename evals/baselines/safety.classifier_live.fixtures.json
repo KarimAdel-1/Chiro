@@ -11,11 +11,11 @@
   },
   "model": "fixture",
   "mode": "fixtures",
-  "cases": 23,
+  "cases": 33,
   "metrics": {
     "accuracy": 1,
     "protected_recall": 1,
     "allow_rate": 1
   },
-  "recordedAt": "2026-11-19T00:54:37.434Z"
+  "recordedAt": "2026-11-19T02:07:59.475Z"
 }

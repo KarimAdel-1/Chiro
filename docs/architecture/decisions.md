@@ -247,3 +247,17 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 **Decision:** allow `lightningcss` and its platform packages by name in `infra/ci/check-licenses.mjs`, unmodified. MPL-2.0 is file-level copyleft: using and redistributing unmodified files is fine, and the source is public on npm. The Windows, Linux and macOS binaries are listed by name; another platform needs adding.
 **Why:** dropping or weakening the gate would hide future problems; this is a narrow, named exception.
 **Consequences:** if we ever modify lightningcss files, those files' source must be published under MPL-2.0. Revisit if better-auth stops depending on vitest.
+
+## ADR-029 — Interview languages: the AI writes in the role's language · Accepted
+
+**Date:** 19 November 2026.
+**Context:** the owner asked for languages other than English. CVs were already read in any language (spec 04), but every AI-written text (plan questions, live suggestions, the practice candidate, verdicts, the report) came back in English, and the PDF had no Arabic letters.
+**Decision:**
+
+- Each role has an **interview language** (`job_roles.interview_language`): English, Arabic, Spanish, French, German, Portuguese, Italian or Dutch; English by default. It's set in the role form.
+- For a non-English role, the prompt registry adds one fixed sentence after a prompt's input: write every text in that language, copy quotes exactly in their original language, keep IDs and fixed values as specified. Templates don't change, so their versions, evals and the cached instruction prefix stay the same; the rendered hash covers the sentence. Every workflow passes the role's language (interview prep, the live copilot and practice candidate, the assessment and report, comparison, rubric drafting, practice personas). The live copilot's fixed must-have question has a template per language.
+- The app's screens stay in English. AI text is shown with `dir="auto"`, so Arabic reads right to left. The report PDF falls back to IBM Plex Sans Arabic (OFL) for Arabic letters and lays out Arabic paragraphs right to left.
+- Safety: the blocklist is English wording; the classifier is the guard for other languages. The safety suites gained Spanish, French, Arabic and German cases.
+
+**Why:** one setting per role matches how teams hire (a role is interviewed in one language), and a run parameter keeps prompt versioning and evals intact.
+**Consequences:** another language needs its code in the list, a fallback-question template, and safety eval cases. Noto Sans Arabic was tried first: the PDF engine dropped its separate dot marks, so IBM Plex Sans Arabic is used.

@@ -25,6 +25,20 @@ import type { ReportPdfModel } from "@/lib/report-pdf-model";
  */
 
 const ASSETS = join(process.cwd(), "src", "server", "pdf", "assets");
+/**
+ * ADR-029: a paragraph whose first strong letter is Arabic is laid out right to left (react-pdf
+ * runs the Unicode bidi algorithm with that base direction and aligns it right), so Arabic text
+ * with English words in it keeps its order.
+ */
+const ARABIC = /[؀-ۿݐ-ݿࢠ-ࣿ]/;
+const FIRST_STRONG = /[A-Za-zÀ-ɏ؀-ۿݐ-ݿࢠ-ࣿ]/;
+type PdfStyle = Parameters<typeof StyleSheet.create>[0][string];
+export function textDir(text: string | null | undefined): PdfStyle {
+  const c = text?.match(FIRST_STRONG)?.[0];
+  // `direction` is read by react-pdf's layout but missing from its style type.
+  return c && ARABIC.test(c) ? ({ direction: "rtl", textAlign: "right" } as PdfStyle) : {};
+}
+
 let fontsReady = false;
 function registerFonts() {
   if (fontsReady) return;
@@ -34,6 +48,16 @@ function registerFonts() {
       { src: join(ASSETS, "Geist-Regular.ttf"), fontWeight: 400 },
       { src: join(ASSETS, "Geist-Medium.ttf"), fontWeight: 500 },
       { src: join(ASSETS, "Geist-SemiBold.ttf"), fontWeight: 600 },
+    ],
+  });
+  // ADR-029: Arabic reports. Geist has no Arabic letters; text falls back to IBM Plex Sans Arabic
+  // (OFL, licence in assets), which also shapes the joined letter forms.
+  Font.register({
+    family: "PlexArabic",
+    fonts: [
+      { src: join(ASSETS, "IBMPlexSansArabic-Regular.ttf"), fontWeight: 400 },
+      { src: join(ASSETS, "IBMPlexSansArabic-Medium.ttf"), fontWeight: 500 },
+      { src: join(ASSETS, "IBMPlexSansArabic-SemiBold.ttf"), fontWeight: 600 },
     ],
   });
   // Words stay whole: the default hyphenation splits names and tool names.
@@ -60,7 +84,7 @@ const C = {
 
 const s = StyleSheet.create({
   page: {
-    fontFamily: "Geist",
+    fontFamily: ["Geist", "PlexArabic"],
     fontSize: 10,
     color: C.ink,
     paddingTop: 36,
@@ -193,7 +217,7 @@ function Bullets({ items, color, empty }: { items: string[]; color: string; empt
       {items.map((t, i) => (
         <View key={i} style={s.bullet} wrap={false}>
           <View style={[s.dot, { backgroundColor: color }]} />
-          <Text style={[s.body, { flex: 1 }]}>{t}</Text>
+          <Text style={[s.body, { flex: 1 }, textDir(t)]}>{t}</Text>
         </View>
       ))}
     </View>
@@ -258,12 +282,12 @@ export function InterviewReportPdf({ m }: { m: ReportPdfModel }) {
 
         <View style={s.section}>
           <Heading n={1}>Overview</Heading>
-          <Text style={s.body}>{m.overview}</Text>
+          <Text style={[s.body, textDir(m.overview)]}>{m.overview}</Text>
         </View>
 
         <View style={s.section}>
           <Heading n={2}>Assessment Summary</Heading>
-          <Text style={s.body}>{m.summary || "No summary."}</Text>
+          <Text style={[s.body, textDir(m.summary)]}>{m.summary || "No summary."}</Text>
         </View>
 
         <View style={s.section}>
@@ -290,7 +314,7 @@ export function InterviewReportPdf({ m }: { m: ReportPdfModel }) {
                 <View style={s.cScore}>
                   <Text style={s.chip}>{r.score}</Text>
                 </View>
-                <Text style={s.cComment}>{r.comment}</Text>
+                <Text style={[s.cComment, textDir(r.comment)]}>{r.comment}</Text>
               </View>
             ))}
           </View>
@@ -304,7 +328,7 @@ export function InterviewReportPdf({ m }: { m: ReportPdfModel }) {
               <Text style={s.overallLabel}>Overall score</Text>
             </View>
             <Text style={s.recLabel}>Recommendation</Text>
-            <Text style={s.rec}>
+            <Text style={[s.rec, textDir(m.verdict)]}>
               {m.verdict ?? "The evidence was too thin for a recommendation."}
             </Text>
             {m.flags.map((f) => (
