@@ -2,7 +2,8 @@
  * Turn detection (spec 06 D8 revised, Req 15). A pure function of segments and a clock: a turn
  * ends on a speaker switch, or when the speaker's channel has been silent for `gapMs` as
  * measured by the client (`segment.final.silenceMs`). A new segment from the same speaker before
- * that joins the turn (the person kept talking). Turns under `minWords` words are ignored.
+ * that joins the turn (the person kept talking); a piece sent while the speaker was talking again
+ * (`silenceMs` 0) holds the turn open for the next piece. Turns under `minWords` words are ignored.
  * Timing and speaker roles only: no audio feature is ever used, and silence is never stored as a
  * signal about anyone.
  */
@@ -35,6 +36,8 @@ export const realTimers: Timers = {
 };
 
 export const MIN_TURN_WORDS = 4;
+/** A piece sent mid-speech holds the turn open this long at most (D35). */
+export const TURN_HOLD_MS = 6_000;
 
 const countWords = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
@@ -48,8 +51,14 @@ export class TurnController {
       onTurn: (turn: Turn) => void;
       timers?: Timers;
       minWords?: number;
+      /** How long a turn stays open after a piece sent while the speaker was talking. */
+      holdMs?: number;
     },
   ) {}
+
+  private get holdMs() {
+    return this.opts.holdMs ?? TURN_HOLD_MS;
+  }
 
   private get timers() {
     return this.opts.timers ?? realTimers;
@@ -61,7 +70,10 @@ export class TurnController {
     if (!this.pending) this.pending = { role: seg.role, segmentIds: [], words: 0 };
     this.pending.segmentIds.push(seg.segmentId);
     this.pending.words += countWords(seg.text);
-    const wait = this.opts.gapMs - seg.silenceMs;
+    // `silenceMs` 0: the speaker was talking again when this piece's final was sent, so the rest
+    // of the answer is still coming (D35). Wait for that piece, up to `holdMs`, instead of ending
+    // the turn in the middle of the answer.
+    const wait = seg.silenceMs === 0 ? this.holdMs : this.opts.gapMs - seg.silenceMs;
     if (wait <= 0) this.end("gap");
     else this.timer = this.timers.set(() => this.end("gap"), wait);
   }

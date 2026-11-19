@@ -65,6 +65,26 @@ describe("TurnController", () => {
     ]);
   });
 
+  it("holds the turn open when the speaker was talking again as the final was sent (D35)", () => {
+    const { c, turns, advance } = controller();
+    c.push(seg("a", "candidate", "We split the order service last spring", 0));
+    advance(3_000); // the next piece is still being spoken and transcribed
+    expect(turns).toEqual([]);
+    c.push(seg("b", "candidate", "because deploys kept colliding", 1_100));
+    expect(turns).toEqual([
+      { role: "candidate", segmentIds: ["a", "b"], words: 11, reason: "gap" },
+    ]);
+  });
+
+  it("ends a held turn after the hold if no other piece comes", () => {
+    const { c, turns, advance } = controller();
+    c.push(seg("a", "candidate", "We split the order service last spring", 0));
+    advance(5_900);
+    expect(turns).toEqual([]);
+    advance(100);
+    expect(turns).toMatchObject([{ segmentIds: ["a"], reason: "gap" }]);
+  });
+
   it("ends the candidate's turn on a speaker switch", () => {
     const { c, turns } = controller();
     c.push(seg("a", "candidate", "We used read replicas for reporting", 100));

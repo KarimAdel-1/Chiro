@@ -237,6 +237,25 @@ describe("fallbackPick (D10)", () => {
     });
   });
 
+  it("re-offers an open plan question shown on an earlier turn when nothing else is left (D35)", () => {
+    const base = pack();
+    const open = fallbackPick(base)[0]!;
+    const p = pack({
+      shown: [open.question],
+      coverage: [R1, R2].map((id) => ({
+        targetType: "requirement" as const,
+        targetId: id,
+        level: "covered" as const,
+        source: "ai" as const,
+      })),
+    });
+    const out = fallbackPick(p);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ planItemId: P1, why: "Still open in your interview plan." });
+    // Never this turn's own list.
+    expect(fallbackPick(p, 3, [open.question])).toEqual([]);
+  });
+
   it("returns nothing when there's no plan and every must-have is covered", () => {
     const p = pack({
       plan: [],

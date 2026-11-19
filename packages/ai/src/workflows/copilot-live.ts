@@ -53,7 +53,7 @@ export type LiveCallContext = {
 export type CopilotEngineDeps = {
   gateway: AiGateway;
   prompts: PromptRegistry;
-  /** The live classifier (fast tier, no reasoning, 1,500 ms, fail closed). */
+  /** The live classifier (fast tier, no reasoning, 2,000 ms, fail closed; D35). */
   safety: SafetyFilter;
 };
 
@@ -241,7 +241,7 @@ export class CopilotEngine {
     });
     let out: ClaimsOutput;
     try {
-      out = await this.deps.gateway.structured(this.callCtx(ctx, COPILOT_CLAIMS, rendered, 2_000), {
+      out = await this.deps.gateway.structured(this.callCtx(ctx, COPILOT_CLAIMS, rendered, 4_000), {
         tier: "fast",
         instructions: rendered.instructions,
         messages: [{ role: "user", content: rendered.input }],

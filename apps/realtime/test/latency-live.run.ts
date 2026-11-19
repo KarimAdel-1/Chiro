@@ -8,13 +8,15 @@ import {
 } from "@ii/ai";
 import { loadSttTokenMinter } from "@ii/ai/stt";
 import {
+  addPlanItems,
   createDatabase,
   insertPersona,
+  insertPlan,
   schema,
   startPracticeSession,
   withWorkspace,
 } from "@ii/database";
-import { makeInterviewWorkspace } from "@ii/database/testing/interviews";
+import { makeInterviewWorkspace, planItem } from "@ii/database/testing/interviews";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -53,6 +55,7 @@ const TURN_GAP_MS = 900;
 const FALLBACK_MS = 2_500;
 /** 20 by default (task 30); fewer for a cheap dry run. */
 const TURNS = Number(env.LATENCY_TURNS ?? 20);
+const turnLogs: Record<string, unknown>[] = [];
 
 /** Fictional interview: the interviewer's question, then the candidate's spoken answer. */
 const SCRIPT: [string, string][] = [
@@ -218,7 +221,11 @@ beforeAll(async () => {
     appUrl: "http://localhost:3000",
     databaseUrl: urls.appUrl,
     verifier,
-    logger: pino({ level: "silent" }),
+    // Turn logs (IDs, counts and codes only) feed the report's per-turn reasons.
+    logger: pino(
+      { level: "info" },
+      { write: (line: string) => void turnLogs.push(JSON.parse(line)) },
+    ),
     database,
     live: {
       ai,
@@ -272,6 +279,24 @@ describe.skipIf(!LIVE)("latency against the real providers (task 30)", () => {
 
     const W = await makeInterviewWorkspace(db, `latlive${Date.now()}`);
     const session = await startSession(db, W);
+    // Like a real interview, the session has a plan (spec 05 writes one when it's scheduled):
+    // the fallback at COPILOT_FALLBACK_MS shows its open questions when the model is slow.
+    await withWorkspace(db, { workspaceId: W.workspaceId, userId: W.ownerId }, async (s) => {
+      const plan = await insertPlan(s, {
+        interviewId: session.interviewId!,
+        applicationId: W.applicationId,
+      });
+      await addPlanItems(s, plan.id, [
+        planItem(W, "Walk me through the most complex system you've owned end to end."),
+        planItem(W, "How do you decide when a service should be split?"),
+        planItem(W, "Tell me about a production incident you led the response to."),
+        planItem(W, "How do you test a change to a payment flow before release?"),
+        planItem(W, "How do you review a teammate's pull request?"),
+        planItem(W, "Describe a technical disagreement and how it was settled."),
+        planItem(W, "How do you keep a slow query from reaching production?"),
+        planItem(W, "What would you change first in your current team's deploy process?"),
+      ]);
+    });
     const c = new Client(server.port, W.interviewerId);
     await c.open();
     c.send({
@@ -434,6 +459,13 @@ describe.skipIf(!LIVE)("latency against the real providers (task 30)", () => {
       turnsEndedEarly: turns.filter((t) => t.midAnswer > 0).length,
       perTurn: turns,
       sttErrors,
+      copilotTurns: turnLogs
+        .filter((l) => l.event === "copilot_turn" || l.event === "live_error")
+        .map((l) =>
+          l.event === "copilot_turn"
+            ? { turnSeq: l.turnSeq, published: l.published, dropped: l.dropped, ms: l.ms }
+            : { error: l.where, code: l.code },
+        ),
       spend: await spend(W.workspaceId, W.interviewerId),
     };
     expect(ok.length).toBeGreaterThan(0);

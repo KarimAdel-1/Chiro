@@ -389,6 +389,27 @@ export function fallbackPick(
     });
     shown.push(question);
   }
+  if (out.length > 0) return out;
+  // Last resort (D35): plan questions still open (never asked), even if shown on an earlier
+  // turn, so a slow turn is always covered at the fallback time. Not this turn's own list.
+  for (const p of open) {
+    if (out.length >= max) break;
+    if (isDuplicate(p.question, alsoShown)) continue;
+    out.push({
+      type: "planned",
+      question: p.question,
+      why: "Still open in your interview plan.",
+      targets: [],
+      sources: [
+        { kind: "plan_item", planItemId: p.id },
+        ...p.sources.slice(0, 2),
+      ] as LiveSourceRef[],
+      keyPoints: p.keyPoints as LiveKeyPoint[],
+      priority: p.pinned ? 1 : 2,
+      origin: "fallback_plan",
+      planItemId: p.id,
+    });
+  }
   return out;
 }
 

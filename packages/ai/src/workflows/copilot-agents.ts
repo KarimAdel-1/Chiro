@@ -120,7 +120,7 @@ export const PersonaOutput = z.object({
 });
 export type PersonaOutput = z.infer<typeof PersonaOutput>;
 
-export const COPILOT_SUGGEST = { id: "copilot.suggest", version: 1 } as const;
+export const COPILOT_SUGGEST = { id: "copilot.suggest", version: 2 } as const;
 export const COPILOT_COVERAGE = { id: "copilot.coverage", version: 1 } as const;
 export const COPILOT_CLAIMS = { id: "copilot.claims", version: 1 } as const;
 export const COPILOT_SUMMARISE = { id: "copilot.summarise", version: 1 } as const;
@@ -135,7 +135,7 @@ export const copilotSuggestAgent: AgentDefinition = {
   ...COPILOT_SUGGEST,
   description: "Live follow-up questions after each candidate answer, cited to their sources.",
   tier: "fast",
-  prompt: { id: "copilot.suggest", version: 1 },
+  prompt: { id: "copilot.suggest", version: 2 },
   input: PassThrough,
   output: SuggestOutput,
   budget: { maxInputTokens: 8_000, maxOutputTokens: 1_400, maxCostUsd: 0.02 },
@@ -163,7 +163,7 @@ export const copilotClaimsAgent: AgentDefinition = {
   input: PassThrough,
   output: ClaimsOutput,
   budget: { maxInputTokens: 5_000, maxOutputTokens: 700, maxCostUsd: 0.01 },
-  timeoutMs: 2_000,
+  timeoutMs: 4_000,
 };
 
 export const copilotSummariseAgent: AgentDefinition = {

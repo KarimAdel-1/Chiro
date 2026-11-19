@@ -262,10 +262,14 @@ export async function insertSuggestions(
   items: NewSuggestion[],
 ): Promise<SuggestedQuestion[]> {
   if (items.length === 0) return [];
+  // One millisecond apart, so a list keeps its order when it's read back (listSuggestions sorts
+  // by shownAt; rows inserted together would otherwise tie and fall back to their random IDs).
+  const now = Date.now();
   return scope.tx
     .insert(suggestedQuestions)
     .values(
-      items.map((i) => ({
+      items.map((i, k) => ({
+        shownAt: new Date(now + k),
         ...i,
         planItemId: i.planItemId ?? null,
         workspaceId: ws(scope),

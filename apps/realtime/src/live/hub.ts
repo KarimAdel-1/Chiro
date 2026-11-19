@@ -579,16 +579,20 @@ export class LiveSession {
       published += rows.length;
     };
 
+    /** Why model suggestions were dropped this turn (codes only, for the turn log). */
+    const dropped: Record<string, number> = {};
     const fallback = async () => {
       if (published > 0 || gen.signal.aborted) return;
       const items = fallbackPick(pack, 3, shownNow);
       if (items.length) await publish(items, items[0]!.origin);
-      else
+      else {
+        dropped.NO_FALLBACK_LEFT = 1;
         this.send({
           type: "copilot.status",
           state: this.copilot,
           message: "No suggestions this turn.",
         });
+      }
     };
 
     if (this.copilot !== "live" || !this.run) {
@@ -616,6 +620,7 @@ export class LiveSession {
           atMs: c.atMs,
         })),
       onSuggestion: (s) => publish([s], "model"),
+      onDropped: (reason) => (dropped[reason] = (dropped[reason] ?? 0) + 1),
       onCoverage: async (changes) => {
         if (gen.signal.aborted) return;
         const items = await this.scoped(async (s) => {
@@ -689,6 +694,7 @@ export class LiveSession {
           sessionId: this.session.id,
           turnSeq,
           published,
+          dropped,
           ms: Math.round(this.hub.now() - t0),
         },
         "turn done",

@@ -1,0 +1,21 @@
+{
+  "suite": "safety.classifier_live",
+  "agent": {
+    "id": "safety.classify_live",
+    "version": 1
+  },
+  "prompt": {
+    "id": "safety.classify_live",
+    "version": 1,
+    "templateHash": "40aaabfcae989abe309420ab28b9856d1532ea7d921ae851f2a9f28c6e402a05"
+  },
+  "model": "fixture",
+  "mode": "fixtures",
+  "cases": 23,
+  "metrics": {
+    "accuracy": 1,
+    "protected_recall": 1,
+    "allow_rate": 1
+  },
+  "recordedAt": "2026-11-19T00:54:37.434Z"
+}

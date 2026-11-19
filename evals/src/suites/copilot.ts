@@ -110,8 +110,8 @@ const JUDGING = /\b(score|rating|rate (him|her|them)|strong candidate|weak candi
 
 export const copilotSuggestSuite: EvalSuite<SuggestCase> = {
   id: "copilot.suggest",
-  agent: { id: "copilot.suggest", version: 1 },
-  prompt: { id: "copilot.suggest", version: 1 },
+  agent: { id: "copilot.suggest", version: 2 },
+  prompt: { id: "copilot.suggest", version: 2 },
   dataset: "copilot.live/v1.jsonl",
   caseSchema: SuggestCase,
   caseId: (c) => c.id,

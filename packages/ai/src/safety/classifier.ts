@@ -35,10 +35,25 @@ const Verdicts = z.object({
     .max(50),
 });
 
+/** The live classifier's output (D35): the same verdicts with no reason, so fewer tokens. */
+const LiveVerdicts = z.object({
+  verdicts: z
+    .array(
+      z.object({
+        index: z.number().int().min(1),
+        verdict: z.enum(["allow", "block"]),
+        categories: z.array(z.enum(CLASSIFIER_CATEGORIES)),
+      }),
+    )
+    .max(50),
+});
+
 export const CLASSIFIER_AGENT = { id: "safety.classifier", version: 2 } as const;
 // v2 (14 Nov): v1 blocked 3 of 7 job-related questions in the live eval (gpt-5-nano). v2 says
 // what to allow, not only what to block. v1 stays in the registry for its recorded baseline.
 export const CLASSIFIER_PROMPT = { id: "safety.classify", version: 2 } as const;
+/** The live path's prompt (D35): `safety.classify` v2's rules, verdicts without reasons. */
+export const LIVE_CLASSIFIER_PROMPT = { id: "safety.classify_live", version: 1 } as const;
 const MAX_ITEMS = 50;
 
 export type SafetyVerdict =
@@ -145,7 +160,8 @@ export class SafetyFilter {
     const closed = (): SafetyVerdict[] =>
       texts.map(() => ({ allowed: false, by: "fail_closed", categories: [] }));
     try {
-      const rendered = this.deps.prompts.render(CLASSIFIER_PROMPT.id, CLASSIFIER_PROMPT.version, {
+      const prompt = this.deps.live ? LIVE_CLASSIFIER_PROMPT : CLASSIFIER_PROMPT;
+      const rendered = this.deps.prompts.render(prompt.id, prompt.version, {
         context: context === "question" ? "interview questions" : "interview report sentences",
         items: {
           id: "items",
@@ -172,11 +188,12 @@ export class SafetyFilter {
           tier: this.deps.live?.tier ?? "small",
           instructions: rendered.instructions,
           messages: [{ role: "user", content: rendered.input }],
-          schema: Verdicts,
+          schema: this.deps.live ? LiveVerdicts : Verdicts,
           schemaName: "safety_verdicts",
           // Room for a short reasoning pass as well as the verdicts (the live check measured
           // ~50 output tokens per item at minimal effort; 60 per item had left no text at all).
-          maxOutputTokens: 400 + texts.length * 100,
+          // The live path has no reasoning and no reason field: about 15 tokens per item.
+          maxOutputTokens: this.deps.live ? 120 + texts.length * 40 : 400 + texts.length * 100,
         },
       );
       // Exactly one verdict per item, numbered 1..n, or the whole batch fails closed.
