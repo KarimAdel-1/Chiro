@@ -818,3 +818,9 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **What came out:** the check the owner was going to do by hand is now a test that runs on request on a real Windows desktop. A plain "call" page in Microsoft Edge shares the entire screen, the way browser meeting apps do, with the Kivra window in front of it. In the window's area, the shared picture shows only the call page behind it (99.9 % of the pixels). With protection switched off for a moment, the same capture shows Kivra, so the test can see windows at all.
 - **Privacy:** only the window's area is saved, never the rest of the screen.
 - **Evidence:** `docs/kiro/media/spec-06-share-window.png` (what the interviewer sees), `spec-06-share-seen-protected.png` (what the call sees), `spec-06-share-seen-unprotected.png` (the control).
+
+### 2026-11-19 · In-person speaker labels: the provider says no, the interviewer's switch stays (spec 06 D36)
+
+- **What came out:** the paid probe for automatic in-person speaker labels ran (a realtime transcription session on the diarizing model, through the desktop's short-lived secret, with the synthetic two-person room). The provider refused it: this organisation has no access to that model in realtime sessions. The earlier probe had shown the short-lived secret can't call file transcription either. Every other route sends audio through our servers or puts the API key in the app, which the spec forbids, so automatic labels are out for now.
+- **What the app does instead (already built):** in person, the interviewer marks who's speaking with two buttons or the I and C keys, new lines get that label, and any line can be fixed with one click. The per-line fix now also works in video calls, for a second remote person such as a co-interviewer.
+- **Spend:** under a cent (the session was refused before any audio was billed).

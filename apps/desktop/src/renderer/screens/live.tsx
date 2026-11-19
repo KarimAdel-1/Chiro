@@ -331,7 +331,7 @@ export function Live({
           <TranscriptPanel
             lines={[...state.lines, ...partials]}
             onEdit={editLine}
-            onSpeaker={mode === "in_person" ? correctSpeaker : undefined}
+            onSpeaker={correctSpeaker}
           />
         )}
         <SuggestionsPanel
