@@ -1,4 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "test", "vitest.config.ts", "vitest.integration.config.ts", "vitest.latency.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "vitest.config.ts",
+    "vitest.integration.config.ts",
+    "vitest.latency.config.ts"
+  ]
 }

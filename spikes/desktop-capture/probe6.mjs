@@ -36,7 +36,10 @@ try {
   });
   out.mint = { ok: true, prefix: secret.value.slice(0, 3) };
 
-  const rt = new OpenAIRealtimeWS({ intent: "transcription" }, new OpenAI({ apiKey: secret.value }));
+  const rt = new OpenAIRealtimeWS(
+    { intent: "transcription" },
+    new OpenAI({ apiKey: secret.value }),
+  );
   rt.socket.on("message", (raw) => {
     const e = JSON.parse(String(raw));
     out.events[e.type] = (out.events[e.type] ?? 0) + 1;
@@ -78,8 +81,16 @@ try {
   await new Promise((r) => setTimeout(r, 8_000));
   rt.close();
 } catch (e) {
-  out.errors.push(`${e.status ?? ""} ${e.code ?? e.error?.code ?? ""} ${String(e.message).slice(0, 300)}`);
+  out.errors.push(
+    `${e.status ?? ""} ${e.code ?? e.error?.code ?? ""} ${String(e.message).slice(0, 300)}`,
+  );
 }
 fs.mkdirSync(path.join(here, "out"), { recursive: true });
 fs.writeFileSync(path.join(here, "out/probe6.json"), JSON.stringify(out, null, 2));
-console.log(JSON.stringify({ mint: out.mint, events: out.events, errors: out.errors, first: out.completed.slice(0, 3) }, null, 1));
+console.log(
+  JSON.stringify(
+    { mint: out.mint, events: out.events, errors: out.errors, first: out.completed.slice(0, 3) },
+    null,
+    1,
+  ),
+);

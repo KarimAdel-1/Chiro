@@ -33,10 +33,18 @@ console.log("client secret prefix:", secret.value.slice(0, 3));
 const pcm = fs.readFileSync(path.join(here, "fixtures", "room.wav")).subarray(44);
 function wav(p) {
   const h = Buffer.alloc(44);
-  h.write("RIFF", 0); h.writeUInt32LE(36 + p.length, 4); h.write("WAVEfmt ", 8);
-  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
-  h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32);
-  h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(p.length, 40);
+  h.write("RIFF", 0);
+  h.writeUInt32LE(36 + p.length, 4);
+  h.write("WAVEfmt ", 8);
+  h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20);
+  h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(24000, 24);
+  h.writeUInt32LE(48000, 28);
+  h.writeUInt16LE(2, 32);
+  h.writeUInt16LE(16, 34);
+  h.write("data", 36);
+  h.writeUInt32LE(p.length, 40);
   return Buffer.concat([h, p]);
 }
 const cut = (a, b) => pcm.subarray(Math.round(a * 24000) * 2, Math.round(b * 24000) * 2);
@@ -45,7 +53,10 @@ const refs = [
   `data:audio/wav;base64,${wav(cut(8.8, 16.2)).toString("base64")}`,
 ];
 const results = {};
-for (const [who, key] of [["client secret", secret.value], ["api key", env.OPENAI_API_KEY]]) {
+for (const [who, key] of [
+  ["client secret", secret.value],
+  ["api key", env.OPENAI_API_KEY],
+]) {
   const client = new OpenAI({ apiKey: key, maxRetries: 0 });
   const t = performance.now();
   try {
@@ -57,9 +68,18 @@ for (const [who, key] of [["client secret", secret.value], ["api key", env.OPENA
       known_speaker_names: ["interviewer", "candidate"],
       known_speaker_references: refs,
     });
-    results[who] = { ok: true, labels: [...new Set(r.segments.map((s) => s.speaker))], ms: Math.round(performance.now() - t) };
+    results[who] = {
+      ok: true,
+      labels: [...new Set(r.segments.map((s) => s.speaker))],
+      ms: Math.round(performance.now() - t),
+    };
   } catch (e) {
-    results[who] = { ok: false, status: e.status ?? null, code: e.code ?? e.error?.code ?? null, message: String(e.message).slice(0, 200) };
+    results[who] = {
+      ok: false,
+      status: e.status ?? null,
+      code: e.code ?? e.error?.code ?? null,
+      message: String(e.message).slice(0, 200),
+    };
   }
   console.log(who, JSON.stringify(results[who]));
 }
