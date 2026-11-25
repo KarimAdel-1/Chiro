@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { authClient } from "@/lib/auth-client";
 import { Alert, Button } from "../ui";
 
 export function AcceptInvitation({ token, email }: { token: string; email: string }) {
   const router = useRouter();
+  const t = useTranslations("invite");
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [resent, setResent] = useState(false);
@@ -36,7 +38,10 @@ export function AcceptInvitation({ token, email }: { token: string; email: strin
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        Signed in as <span className="font-medium text-ink">{email}</span>.
+        {t.rich("signedInAs", {
+          email,
+          b: (c) => <span className="font-medium text-ink">{c}</span>,
+        })}
       </p>
       {error ? (
         <Alert>
@@ -45,7 +50,7 @@ export function AcceptInvitation({ token, email }: { token: string; email: strin
             <>
               {" "}
               {resent ? (
-                "New link sent."
+                t("resent")
               ) : (
                 <button
                   type="button"
@@ -58,7 +63,7 @@ export function AcceptInvitation({ token, email }: { token: string; email: strin
                     setResent(true);
                   }}
                 >
-                  Resend the link
+                  {t("resend")}
                 </button>
               )}
             </>
@@ -66,14 +71,14 @@ export function AcceptInvitation({ token, email }: { token: string; email: strin
         </Alert>
       ) : null}
       <Button className="w-full" onClick={accept} disabled={pending}>
-        {pending ? "Joining…" : "Accept invitation"}
+        {pending ? t("joining") : t("acceptButton")}
       </Button>
       <button
         type="button"
         onClick={signOut}
         className="w-full text-center text-sm text-muted hover:text-ink"
       >
-        Not you? Sign out
+        {t("notYou")}
       </button>
     </div>
   );

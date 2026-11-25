@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { Alert, Button, Field } from "../ui";
 
 export function CreateWorkspaceForm() {
   const router = useRouter();
+  const t = useTranslations("workspacePicker");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -14,7 +16,7 @@ export function CreateWorkspaceForm() {
     e.preventDefault();
     const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
     if (name.length < 2) {
-      setError("Use at least 2 characters.");
+      setError(t("atLeast2"));
       return;
     }
     setPending(true);
@@ -37,9 +39,9 @@ export function CreateWorkspaceForm() {
       <Field
         id="workspace-name"
         name="name"
-        label="Workspace name"
-        placeholder="e.g. Northwind Recruiting"
-        hint="Usually your company or team name. You can change it later."
+        label={t("name")}
+        placeholder={t("namePlaceholder")}
+        hint={t("nameHint")}
         required
         minLength={2}
         maxLength={80}
@@ -47,7 +49,7 @@ export function CreateWorkspaceForm() {
       />
       {error ? <Alert>{error}</Alert> : null}
       <Button type="submit" className="w-full" disabled={pending}>
-        {pending ? "Creating…" : "Create workspace"}
+        {pending ? t("creating") : t("createButton")}
       </Button>
     </form>
   );

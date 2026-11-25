@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { authClient } from "@/lib/auth-client";
 
 /** Shown until the user confirms their email. Some actions (accepting invitations) require it. */
 export function VerifyEmailBanner({ email }: { email: string }) {
+  const t = useTranslations("verifyBanner");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
 
   async function resend() {
@@ -18,11 +20,11 @@ export function VerifyEmailBanner({ email }: { email: string }) {
       role="status"
       className="border-b border-line bg-warning-soft px-4 py-2.5 text-sm text-warning sm:px-8"
     >
-      <span className="font-medium">Confirm your email address.</span> We sent a link to {email}.{" "}
+      {t.rich("body", { email, b: (c) => <span className="font-medium">{c}</span> })}{" "}
       {state === "sent" ? (
-        <span>New link sent.</span>
+        <span>{t("sent")}</span>
       ) : state === "error" ? (
-        <span>Couldn&apos;t send right now. Try again in a minute.</span>
+        <span>{t("error")}</span>
       ) : (
         <button
           type="button"
@@ -30,7 +32,7 @@ export function VerifyEmailBanner({ email }: { email: string }) {
           disabled={state === "sending"}
           className="font-medium underline underline-offset-2 hover:no-underline disabled:opacity-60"
         >
-          {state === "sending" ? "Sending…" : "Resend link"}
+          {state === "sending" ? t("sending") : t("resend")}
         </button>
       )}
     </div>

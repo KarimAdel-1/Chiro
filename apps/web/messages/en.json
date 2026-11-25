@@ -1392,5 +1392,112 @@
     "missingAsk": "Nothing happened? The app may not be installed yet. Ask your workspace owner for the download link.",
     "waiting": "Waiting for your browser…",
     "back": "Back to the interview"
+  },
+  "auth": {
+    "error": {
+      "wrong": "That email and password don't match. Check them and try again.",
+      "exists": "An account with this email already exists. Sign in instead.",
+      "short": "Use at least {n} characters for your password.",
+      "long": "That password is too long. Use at most 128 characters.",
+      "email": "Enter a valid email address.",
+      "signIn": "We couldn't sign you in. Try again in a moment.",
+      "signUp": "We couldn't create your account. Try again in a moment.",
+      "tooMany": "Too many attempts. Wait a minute and try again."
+    },
+    "signIn": "Sign in",
+    "createTitle": "Create your account",
+    "welcome": "Welcome back. Sign in to your workspace.",
+    "free": "Free during early access. No card needed.",
+    "fullName": "Full name",
+    "email": "Work email",
+    "password": "Password",
+    "atLeast": "At least {n} characters.",
+    "forgot": "Forgot password?",
+    "wait": "Please wait…",
+    "create": "Create account",
+    "newHere": "New here?",
+    "createLink": "Create an account",
+    "haveAccount": "Already have an account?",
+    "passwordChanged": "Your password was changed. Sign in with the new one."
+  },
+  "authLayout": {
+    "privacy": "Privacy",
+    "terms": "Terms"
+  },
+  "verified": {
+    "expired": "This link has expired",
+    "confirmed": "Email confirmed",
+    "expiredBody": "Confirmation links work once and expire after 1 hour. Sign in and we'll offer to send a new one.",
+    "confirmedBody": "Thanks. Your email address is confirmed.",
+    "signIn": "Sign in",
+    "continue": "Continue"
+  },
+  "invite": {
+    "invited": "You've been invited",
+    "invalid": "This invitation link isn't valid",
+    "invalidBody": "Check that you copied the whole link, or ask the person who invited you for a new one.",
+    "accept": "Accept to join the workspace. The invitation must match the email you're signed in with.",
+    "signInBody": "Sign in, or create an account with the email address the invitation was sent to.",
+    "create": "Create an account",
+    "signIn": "Sign in",
+    "signedInAs": "Signed in as <b>{email}</b>.",
+    "resent": "New link sent.",
+    "resend": "Resend the link",
+    "joining": "Joining…",
+    "acceptButton": "Accept invitation",
+    "notYou": "Not you? Sign out"
+  },
+  "reset": {
+    "tooMany": "Too many requests. Wait a minute and try again.",
+    "checkEmail": "Check your email",
+    "checkEmailLead": "If an account exists for that address, we've sent a link to reset the password.",
+    "expiresHour": "The link expires in 1 hour.",
+    "back": "Back to sign in",
+    "title": "Reset your password",
+    "lead": "Enter your email and we'll send you a link to choose a new password.",
+    "email": "Email",
+    "sending": "Sending…",
+    "send": "Send reset link",
+    "expired": "This link has expired",
+    "expiredLead": "Password reset links work once and expire after 1 hour.",
+    "requestNew": "Request a new link",
+    "atLeast": "At least {n} characters.",
+    "mismatch": "The passwords don't match.",
+    "noLonger": "This link is no longer valid. Request a new one.",
+    "choose": "Choose a new password",
+    "chooseLead": "You'll be signed out on all devices and can sign in with the new password.",
+    "newPassword": "New password",
+    "confirm": "Confirm new password",
+    "save": "Save new password"
+  },
+  "workspacePicker": {
+    "welcome": "Welcome",
+    "welcomeName": "Welcome, {name}",
+    "createBody": "Create a workspace for your team or agency. You can invite colleagues next.",
+    "joining": "Joining an existing team? Open the invitation link you were sent.",
+    "choose": "Choose a workspace",
+    "newTitle": "New workspace",
+    "create": "Create a workspace",
+    "eachHas": "Each workspace has its own members, candidates and data.",
+    "back": "Back",
+    "atLeast2": "Use at least 2 characters.",
+    "name": "Workspace name",
+    "namePlaceholder": "e.g. Northwind Recruiting",
+    "nameHint": "Usually your company or team name. You can change it later.",
+    "creating": "Creating…",
+    "createButton": "Create workspace"
+  },
+  "verifyBanner": {
+    "body": "<b>Confirm your email address.</b> We sent a link to {email}.",
+    "sent": "New link sent.",
+    "error": "Couldn't send right now. Try again in a minute.",
+    "sending": "Sending…",
+    "resend": "Resend link"
+  },
+  "error": {
+    "title": "This page couldn't load",
+    "body": "Try again. If it keeps happening, contact support",
+    "reference": "with reference <code>{ref}</code>",
+    "retry": "Try again"
   }
 }

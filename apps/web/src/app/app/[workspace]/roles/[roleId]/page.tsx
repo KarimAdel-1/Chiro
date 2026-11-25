@@ -12,7 +12,6 @@ import { RolePolicyForm } from "@/components/app/policy-editor";
 import { RubricEditor } from "@/components/app/rubric-editor";
 import { Icon } from "@/components/icons";
 import { cx } from "@/components/ui";
-import { STATUS_LABEL } from "@/lib/views/roles";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getRoleDetail, listHiringManagerOptions } from "@/server/services/roles";
 import { aiEnabled } from "@/server/ai";

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Panel } from "@/components/app/kit";
 import { Button } from "@/components/ui";
 
@@ -14,23 +15,27 @@ export default function WorkspaceError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const t = useTranslations("error");
   return (
     <Panel className="max-w-xl p-8">
       <div role="alert">
-        <h2 className="font-semibold">This page couldn&apos;t load</h2>
+        <h2 className="font-semibold">{t("title")}</h2>
         <p className="mt-2 text-sm text-muted">
-          Try again. If it keeps happening, contact support
+          {t("body")}
           {error.digest ? (
             <>
               {" "}
-              with reference <code className="font-mono text-ink">{error.digest}</code>
+              {t.rich("reference", {
+                ref: error.digest,
+                code: (c) => <code className="font-mono text-ink">{c}</code>,
+              })}
             </>
           ) : null}
           .
         </p>
       </div>
       <Button className="mt-6" onClick={reset}>
-        Try again
+        {t("retry")}
       </Button>
     </Panel>
   );

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { ButtonLink } from "@/components/ui";
 import { safeNextPath } from "@/lib/site";
 
@@ -13,6 +14,7 @@ export default async function VerifiedPage({
   const { next, error } = await searchParams;
   const target = safeNextPath(typeof next === "string" ? next : null);
   const failed = Boolean(error);
+  const t = await getTranslations("verified");
   return (
     <div className="rounded-[22px] border border-white/80 bg-surface-raised/90 p-6 text-center backdrop-blur-xl sm:p-8">
       <div
@@ -26,15 +28,11 @@ export default async function VerifiedPage({
         {failed ? "!" : "✓"}
       </div>
       <h1 className="mt-4 text-xl font-semibold tracking-tight">
-        {failed ? "This link has expired" : "Email confirmed"}
+        {failed ? t("expired") : t("confirmed")}
       </h1>
-      <p className="mt-2 text-sm text-muted">
-        {failed
-          ? "Confirmation links work once and expire after 1 hour. Sign in and we'll offer to send a new one."
-          : "Thanks. Your email address is confirmed."}
-      </p>
+      <p className="mt-2 text-sm text-muted">{failed ? t("expiredBody") : t("confirmedBody")}</p>
       <ButtonLink href={failed ? "/sign-in" : target} className="mt-6 w-full">
-        {failed ? "Sign in" : "Continue"}
+        {failed ? t("signIn") : t("continue")}
       </ButtonLink>
     </div>
   );

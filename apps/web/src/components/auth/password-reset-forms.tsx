@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { authClient } from "@/lib/auth-client";
 import { Alert, Button, Field } from "../ui";
 
@@ -27,6 +28,7 @@ function Card({
 }
 
 export function ForgotPasswordForm() {
+  const t = useTranslations("reset");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -39,7 +41,7 @@ export function ForgotPasswordForm() {
     const res = await authClient.requestPasswordReset({ email, redirectTo: "/reset-password" });
     setPending(false);
     if (res.error?.status === 429) {
-      setError("Too many requests. Wait a minute and try again.");
+      setError(t("tooMany"));
       return;
     }
     // Same message whether or not the account exists (no account enumeration).
@@ -48,31 +50,32 @@ export function ForgotPasswordForm() {
 
   if (sent) {
     return (
-      <Card
-        title="Check your email"
-        lead="If an account exists for that address, we've sent a link to reset the password."
-      >
-        <p className="text-sm text-muted">The link expires in 1 hour.</p>
+      <Card title={t("checkEmail")} lead={t("checkEmailLead")}>
+        <p className="text-sm text-muted">{t("expiresHour")}</p>
         <Link
           href="/sign-in"
           className="mt-6 inline-block text-sm font-medium text-accent hover:underline"
         >
-          Back to sign in
+          {t("back")}
         </Link>
       </Card>
     );
   }
 
   return (
-    <Card
-      title="Reset your password"
-      lead="Enter your email and we'll send you a link to choose a new password."
-    >
+    <Card title={t("title")} lead={t("lead")}>
       <form onSubmit={onSubmit} className="space-y-4">
-        <Field id="email" name="email" type="email" label="Email" autoComplete="email" required />
+        <Field
+          id="email"
+          name="email"
+          type="email"
+          label={t("email")}
+          autoComplete="email"
+          required
+        />
         {error ? <Alert>{error}</Alert> : null}
         <Button type="submit" className="w-full" disabled={pending}>
-          {pending ? "Sending…" : "Send reset link"}
+          {pending ? t("sending") : t("send")}
         </Button>
       </form>
       <Link href="/sign-in" className="mt-6 inline-block text-sm text-muted hover:text-ink">
@@ -83,18 +86,17 @@ export function ForgotPasswordForm() {
 }
 
 export function ResetPasswordForm({ token, invalid }: { token: string | null; invalid: boolean }) {
+  const t = useTranslations("reset");
+  const c = useTranslations("common");
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   if (!token || invalid) {
     return (
-      <Card
-        title="This link has expired"
-        lead="Password reset links work once and expire after 1 hour."
-      >
+      <Card title={t("expired")} lead={t("expiredLead")}>
         <Link href="/forgot-password" className="text-sm font-medium text-accent hover:underline">
-          Request a new link
+          {t("requestNew")}
         </Link>
       </Card>
     );
@@ -105,11 +107,11 @@ export function ResetPasswordForm({ token, invalid }: { token: string | null; in
     const form = new FormData(e.currentTarget);
     const newPassword = String(form.get("password") ?? "");
     if (newPassword.length < MIN_PASSWORD) {
-      setError(`Use at least ${MIN_PASSWORD} characters.`);
+      setError(t("atLeast", { n: MIN_PASSWORD }));
       return;
     }
     if (newPassword !== String(form.get("confirm") ?? "")) {
-      setError("The passwords don't match.");
+      setError(t("mismatch"));
       return;
     }
     setPending(true);
@@ -117,40 +119,37 @@ export function ResetPasswordForm({ token, invalid }: { token: string | null; in
     const res = await authClient.resetPassword({ newPassword, token: token! });
     setPending(false);
     if (res.error) {
-      setError("This link is no longer valid. Request a new one.");
+      setError(t("noLonger"));
       return;
     }
     router.replace("/sign-in?reset=1");
   }
 
   return (
-    <Card
-      title="Choose a new password"
-      lead="You'll be signed out on all devices and can sign in with the new password."
-    >
+    <Card title={t("choose")} lead={t("chooseLead")}>
       <form onSubmit={onSubmit} className="space-y-4">
         <Field
           id="password"
           name="password"
           type="password"
-          label="New password"
+          label={t("newPassword")}
           autoComplete="new-password"
           minLength={MIN_PASSWORD}
           maxLength={128}
-          hint={`At least ${MIN_PASSWORD} characters.`}
+          hint={t("atLeast", { n: MIN_PASSWORD })}
           required
         />
         <Field
           id="confirm"
           name="confirm"
           type="password"
-          label="Confirm new password"
+          label={t("confirm")}
           autoComplete="new-password"
           required
         />
         {error ? <Alert>{error}</Alert> : null}
         <Button type="submit" className="w-full" disabled={pending}>
-          {pending ? "Saving…" : "Save new password"}
+          {pending ? c("saving") : t("save")}
         </Button>
       </form>
     </Card>

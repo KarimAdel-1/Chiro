@@ -1,10 +1,12 @@
+import { useTranslations } from "next-intl";
 import { Panel } from "@/components/app/kit";
 
 /** Shown inside the app shell while a workspace page loads. Calm placeholders, no spinner. */
 export default function WorkspaceLoading() {
+  const t = useTranslations("common");
   return (
     <div role="status" aria-live="polite" aria-busy="true" className="space-y-4">
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{t("loading")}</span>
       <div aria-hidden="true" className="h-8 w-56 animate-pulse rounded-full bg-white/70" />
       <div
         aria-hidden="true"

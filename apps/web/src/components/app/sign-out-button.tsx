@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "../ui";
 
 export function SignOutButton({ className }: { className?: string }) {
   const router = useRouter();
+  const t = useTranslations("shell.menu");
   const [pending, setPending] = useState(false);
   return (
     <Button
@@ -21,7 +23,7 @@ export function SignOutButton({ className }: { className?: string }) {
         router.refresh();
       }}
     >
-      {pending ? "Signing out…" : "Sign out"}
+      {pending ? t("signingOut") : t("signOut")}
     </Button>
   );
 }

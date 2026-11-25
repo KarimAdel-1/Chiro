@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { authClient } from "@/lib/auth-client";
 import { Alert, Button, Field } from "../ui";
 
@@ -11,27 +12,30 @@ type Mode = "sign-in" | "sign-up";
 const MIN_PASSWORD = 12;
 
 /** Map Better Auth error codes to plain-language messages. Never echo server internals. */
-function messageFor(code: string | undefined, mode: Mode): string {
+function messageFor(
+  code: string | undefined,
+  mode: Mode,
+  t: ReturnType<typeof useTranslations>,
+): string {
   switch (code) {
     case "INVALID_EMAIL_OR_PASSWORD":
-      return "That email and password don't match. Check them and try again.";
+      return t("error.wrong");
     case "USER_ALREADY_EXISTS":
     case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
-      return "An account with this email already exists. Sign in instead.";
+      return t("error.exists");
     case "PASSWORD_TOO_SHORT":
-      return `Use at least ${MIN_PASSWORD} characters for your password.`;
+      return t("error.short", { n: MIN_PASSWORD });
     case "PASSWORD_TOO_LONG":
-      return "That password is too long. Use at most 128 characters.";
+      return t("error.long");
     case "INVALID_EMAIL":
-      return "Enter a valid email address.";
+      return t("error.email");
     default:
-      return mode === "sign-in"
-        ? "We couldn't sign you in. Try again in a moment."
-        : "We couldn't create your account. Try again in a moment.";
+      return mode === "sign-in" ? t("error.signIn") : t("error.signUp");
   }
 }
 
 export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
+  const t = useTranslations("auth");
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -44,7 +48,7 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
     const name = String(form.get("name") ?? "").trim();
 
     if (mode === "sign-up" && password.length < MIN_PASSWORD) {
-      setError(`Use at least ${MIN_PASSWORD} characters for your password.`);
+      setError(t("error.short", { n: MIN_PASSWORD }));
       return;
     }
 
@@ -63,9 +67,7 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
     if (result.error) {
       setPending(false);
       setError(
-        result.error.status === 429
-          ? "Too many attempts. Wait a minute and try again."
-          : messageFor(result.error.code, mode),
+        result.error.status === 429 ? t("error.tooMany") : messageFor(result.error.code, mode, t),
       );
       return;
     }
@@ -78,20 +80,16 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
   return (
     <div className="rounded-[22px] border border-white/80 bg-surface-raised/90 p-6 backdrop-blur-xl sm:p-8">
       <h1 className="text-xl font-semibold tracking-tight">
-        {mode === "sign-in" ? "Sign in" : "Create your account"}
+        {mode === "sign-in" ? t("signIn") : t("createTitle")}
       </h1>
-      <p className="mt-1 text-sm text-muted">
-        {mode === "sign-in"
-          ? "Welcome back. Sign in to your workspace."
-          : "Free during early access. No card needed."}
-      </p>
+      <p className="mt-1 text-sm text-muted">{mode === "sign-in" ? t("welcome") : t("free")}</p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate={false}>
         {mode === "sign-up" ? (
           <Field
             id="name"
             name="name"
-            label="Full name"
+            label={t("fullName")}
             autoComplete="name"
             required
             maxLength={100}
@@ -101,7 +99,7 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
           id="email"
           name="email"
           type="email"
-          label="Work email"
+          label={t("email")}
           autoComplete="email"
           required
         />
@@ -109,39 +107,39 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
           id="password"
           name="password"
           type="password"
-          label="Password"
+          label={t("password")}
           autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
           minLength={mode === "sign-up" ? MIN_PASSWORD : undefined}
           maxLength={128}
-          hint={mode === "sign-up" ? `At least ${MIN_PASSWORD} characters.` : undefined}
+          hint={mode === "sign-up" ? t("atLeast", { n: MIN_PASSWORD }) : undefined}
           required
         />
         {mode === "sign-in" ? (
-          <p className="-mt-2 text-right text-sm">
+          <p className="-mt-2 text-end text-sm">
             <Link href="/forgot-password" className="text-muted hover:text-ink hover:underline">
-              Forgot password?
+              {t("forgot")}
             </Link>
           </p>
         ) : null}
         {error ? <Alert>{error}</Alert> : null}
         <Button type="submit" className="w-full" disabled={pending}>
-          {pending ? "Please wait…" : mode === "sign-in" ? "Sign in" : "Create account"}
+          {pending ? t("wait") : mode === "sign-in" ? t("signIn") : t("create")}
         </Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-muted">
         {mode === "sign-in" ? (
           <>
-            New here?{" "}
+            {t("newHere")}{" "}
             <Link href={`/sign-up${nextQuery}`} className="font-medium text-accent hover:underline">
-              Create an account
+              {t("createLink")}
             </Link>
           </>
         ) : (
           <>
-            Already have an account?{" "}
+            {t("haveAccount")}{" "}
             <Link href={`/sign-in${nextQuery}`} className="font-medium text-accent hover:underline">
-              Sign in
+              {t("signIn")}
             </Link>
           </>
         )}
