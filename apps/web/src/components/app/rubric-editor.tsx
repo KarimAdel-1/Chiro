@@ -1,8 +1,9 @@
 "use client";
 
-import { ANCHOR_LABELS, ANCHOR_LEVELS, type AnchorLevel } from "@ii/shared";
+import { ANCHOR_LEVELS, type AnchorLevel } from "@ii/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type {
   AiDraftView,
@@ -63,11 +64,12 @@ const toBody = (d: Draft[]) =>
     ),
   }));
 
-const dateFmt = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+const dateFmtFor = (locale: string) =>
+  new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 
 const input =
   "w-full rounded-xl border border-line bg-white px-3 py-2 text-[16px] outline-none transition-colors placeholder:text-subtle focus:border-accent focus:ring-2 focus:ring-accent/25 sm:text-[13px]";
@@ -90,6 +92,9 @@ export function RubricEditor({
   /** Show "Draft with AI" (the deployment has AI configured). */
   aiEnabled?: boolean;
 }) {
+  const t = useTranslations("rubric");
+  const tp = useTranslations("plan");
+  const dateFmt = dateFmtFor(useLocale());
   const router = useRouter();
   const latest = rubric.latest;
   const isDraft = Boolean(latest && latest.status === "draft" && !latest.locked);
@@ -109,7 +114,7 @@ export function RubricEditor({
     setError(null);
     const res = await run();
     setPending(null);
-    if (!res.ok) setError(res.error?.message ?? "Something went wrong.");
+    if (!res.ok) setError(res.error?.message ?? t("error"));
     else router.refresh();
     return res.ok;
   }
@@ -126,18 +131,16 @@ export function RubricEditor({
   if (!latest) {
     return (
       <Panel className="p-5 sm:p-6">
-        <PanelHeader title="Rubric" subtitle="Competencies and what each level looks like" />
+        <PanelHeader title={t("title")} subtitle={t("subtitle")} />
         <div className="mt-4 rounded-2xl border border-dashed border-line p-8 text-center">
-          <p className="text-[13px] text-subtle">
-            No rubric yet. Interviews for this role are assessed against it.
-          </p>
+          <p className="text-[13px] text-subtle">{t("none")}</p>
           {editable ? (
             <div className="mt-4 flex justify-center">
               <PrimaryButton
                 disabled={pending !== null}
                 onClick={() => call("create", () => api(path, { method: "POST" }))}
               >
-                {pending === "create" ? "Creating…" : "Start a rubric"}
+                {pending === "create" ? t("creating") : t("start")}
               </PrimaryButton>
             </div>
           ) : null}
@@ -165,13 +168,15 @@ export function RubricEditor({
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <Panel className="p-5 sm:p-6">
         <PanelHeader
-          title={`Rubric · version ${latest.version}`}
+          title={t("titleVersion", { v: latest.version })}
           subtitle={
             latest.locked
-              ? "In use by an interview: locked"
+              ? t("inUse")
               : latest.status === "published"
-                ? `Published ${latest.publishedAt ? dateFmt.format(new Date(latest.publishedAt)) : ""}`
-                : "Draft: not used by interviews yet"
+                ? t("publishedOn", {
+                    date: latest.publishedAt ? dateFmt.format(new Date(latest.publishedAt)) : "",
+                  })
+                : t("draftNotUsed")
           }
           action={
             <div className="flex flex-wrap justify-end gap-1.5">
@@ -184,7 +189,11 @@ export function RubricEditor({
                 tone={latest.locked ? "grey" : latest.status === "published" ? "green" : "amber"}
                 dot={false}
               >
-                {latest.locked ? "Locked" : latest.status === "published" ? "Published" : "Draft"}
+                {latest.locked
+                  ? t("locked")
+                  : latest.status === "published"
+                    ? t("published")
+                    : t("draft")}
               </Pill>
             </div>
           }
@@ -209,16 +218,16 @@ export function RubricEditor({
                     )
                   }
                 >
-                  {pending === "save" ? "Saving…" : "Save draft"}
+                  {pending === "save" ? t("saving") : t("saveDraft")}
                 </PrimaryButton>
                 <SecondaryButton
                   disabled={dirty || drafts.length === 0 || pending !== null}
-                  title={dirty ? "Save the draft first" : undefined}
+                  title={dirty ? t("saveFirst") : undefined}
                   onClick={() =>
                     call("publish", () => api(`${path}/${latest.id}/publish`, { method: "POST" }))
                   }
                 >
-                  {pending === "publish" ? "Publishing…" : "Publish"}
+                  {pending === "publish" ? t("publishing") : t("publish")}
                 </SecondaryButton>
               </>
             ) : (
@@ -226,7 +235,7 @@ export function RubricEditor({
                 disabled={pending !== null}
                 onClick={() => call("version", () => api(path, { method: "POST" }))}
               >
-                {pending === "version" ? "Creating…" : "New version"}
+                {pending === "version" ? t("creating") : t("newVersion")}
               </SecondaryButton>
             )}
             {!canEdit && aiEnabled ? (
@@ -243,8 +252,8 @@ export function RubricEditor({
 
       {drafts.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-line p-6 text-center text-[13px] text-subtle">
-          No competencies yet.
-          {canEdit ? " Add the skills and behaviours interviews should assess." : ""}
+          {t("noCompetencies")}
+          {canEdit ? ` ${t("noCompetenciesHint")}` : ""}
         </p>
       ) : null}
 
@@ -254,36 +263,36 @@ export function RubricEditor({
             <div className="grid gap-3">
               <div className="flex items-center gap-2">
                 <label className="min-w-0 flex-1">
-                  <span className="sr-only">Competency name</span>
+                  <span className="sr-only">{t("name")}</span>
                   <input
                     value={d.name}
                     maxLength={100}
-                    placeholder="Competency, e.g. Database design"
+                    placeholder={t("namePlaceholder")}
                     onChange={(e) => update(d.key, { name: e.target.value })}
                     className={`${input} text-[16px] font-medium sm:text-[15px]`}
                   />
                 </label>
                 <IconButton
                   icon="chevronDown"
-                  label="Move up"
+                  label={tp("moveUp")}
                   className="rotate-180"
                   disabled={i === 0}
                   onClick={() => move(i, -1)}
                 />
                 <IconButton
                   icon="chevronDown"
-                  label="Move down"
+                  label={tp("moveDown")}
                   disabled={i === drafts.length - 1}
                   onClick={() => move(i, 1)}
                 />
                 <IconButton
                   icon="close"
-                  label="Remove competency"
+                  label={t("remove")}
                   onClick={() => setDrafts((l) => l.filter((x) => x.key !== d.key))}
                 />
               </div>
               <label>
-                <span className="text-[12px] text-subtle">Description</span>
+                <span className="text-[12px] text-subtle">{t("description")}</span>
                 <textarea
                   value={d.description}
                   rows={2}
@@ -293,9 +302,7 @@ export function RubricEditor({
                 />
               </label>
               <label>
-                <span className="text-[12px] text-subtle">
-                  Observable indicators (one per line)
-                </span>
+                <span className="text-[12px] text-subtle">{t("indicators")}</span>
                 <textarea
                   value={d.indicators}
                   rows={2}
@@ -306,7 +313,7 @@ export function RubricEditor({
               <div className="grid gap-2 sm:grid-cols-2">
                 {ANCHOR_LEVELS.map((l) => (
                   <label key={l}>
-                    <span className="text-[12px] text-subtle">{ANCHOR_LABELS[l]}</span>
+                    <span className="text-[12px] text-subtle">{tp(`anchor.${l}`)}</span>
                     <textarea
                       value={d.anchors[l]}
                       rows={2}
@@ -320,11 +327,11 @@ export function RubricEditor({
                 ))}
               </div>
               <div className="flex items-center gap-3 text-[13px]">
-                <span className="text-subtle">Default weight</span>
+                <span className="text-subtle">{t("weight")}</span>
                 <div className="flex items-center gap-1 rounded-full border border-line bg-white p-1">
                   <button
                     type="button"
-                    aria-label="Lower weight"
+                    aria-label={t("lower")}
                     disabled={d.defaultWeight <= 1}
                     onClick={() => update(d.key, { defaultWeight: d.defaultWeight - 1 })}
                     className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-surface disabled:opacity-30"
@@ -336,7 +343,7 @@ export function RubricEditor({
                   </span>
                   <button
                     type="button"
-                    aria-label="Raise weight"
+                    aria-label={t("raise")}
                     disabled={d.defaultWeight >= 10}
                     onClick={() => update(d.key, { defaultWeight: d.defaultWeight + 1 })}
                     className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-surface disabled:opacity-30"
@@ -370,7 +377,7 @@ export function RubricEditor({
               <dl className="mt-4 grid gap-2 sm:grid-cols-2">
                 {ANCHOR_LEVELS.map((l) => (
                   <div key={l} className="rounded-2xl border border-line/70 bg-white/80 p-3">
-                    <dt className="text-[12px] font-medium">{ANCHOR_LABELS[l]}</dt>
+                    <dt className="text-[12px] font-medium">{tp(`anchor.${l}`)}</dt>
                     <dd className="mt-1 text-[12.5px] leading-relaxed text-muted">
                       {d.anchors[l]}
                     </dd>
@@ -386,21 +393,21 @@ export function RubricEditor({
       {canEdit ? (
         <div>
           <SecondaryButton onClick={() => setDrafts((l) => [...l, blank()])}>
-            <Icon name="plus" className="h-4 w-4" /> Add competency
+            <Icon name="plus" className="h-4 w-4" /> {t("add")}
           </SecondaryButton>
         </div>
       ) : null}
 
       {rubric.versions.length > 1 ? (
         <Panel className="p-5 sm:p-6">
-          <PanelHeader title="Versions" subtitle="Interviews keep the version they used" />
+          <PanelHeader title={t("versions")} subtitle={t("versionsSub")} />
           <ul className="mt-3 divide-y divide-line text-[13px]">
             {rubric.versions.map((v) => (
               <li key={v.id} className="flex items-center justify-between gap-3 py-2.5">
-                <span>Version {v.version}</span>
+                <span>{t("version", { v: v.version })}</span>
                 <span className="text-subtle">
-                  {v.locked ? "Locked" : v.status === "published" ? "Published" : "Draft"} ·{" "}
-                  {dateFmt.format(new Date(v.createdAt))}
+                  {v.locked ? t("locked") : v.status === "published" ? t("published") : t("draft")}{" "}
+                  · {dateFmt.format(new Date(v.createdAt))}
                 </span>
               </li>
             ))}
@@ -411,20 +418,14 @@ export function RubricEditor({
   );
 }
 
-const AI_ERRORS: Record<string, string> = {
-  ROLE_HAS_NO_CONTENT: "Add a job description or requirements, then try again.",
-  RUBRIC_DRAFT_EMPTY:
-    "The AI draft had no competencies citing this role's requirements or job description, so nothing was saved. Add more detail and try again, or write the rubric by hand.",
-  RUBRIC_DRAFT_EXISTS:
-    "Someone started a draft while the AI was working, so the AI draft wasn't saved.",
-  SAFETY_CHECK_UNAVAILABLE: "The safety check couldn't run, so nothing was saved. Try again.",
-  BUDGET_EXCEEDED:
-    "The AI draft reached its spending limit before it finished. Write the rubric by hand.",
-  AGENT_NOT_ALLOWED: "You no longer have permission to change this role's rubric.",
-};
-const aiErrorMessage = (code: string | null) =>
-  (code && AI_ERRORS[code]) ??
-  "The AI draft didn't finish. Try again, or write the rubric by hand.";
+const AI_ERRORS = new Set([
+  "ROLE_HAS_NO_CONTENT",
+  "RUBRIC_DRAFT_EMPTY",
+  "RUBRIC_DRAFT_EXISTS",
+  "SAFETY_CHECK_UNAVAILABLE",
+  "BUDGET_EXCEEDED",
+  "AGENT_NOT_ALLOWED",
+]);
 
 /**
  * "Draft with AI" (spec 04 Req 5): starts the worker's `rubric.draft` workflow, then refreshes
@@ -441,6 +442,9 @@ function AiDraftControl({
   aiDraft: AiDraftView | null;
   disabled: boolean;
 }) {
+  const t = useTranslations("rubric");
+  const aiErrorMessage = (code: string | null) =>
+    code && AI_ERRORS.has(code) ? t(`aiError.${code}`) : t("aiError.default");
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -448,8 +452,8 @@ function AiDraftControl({
 
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => router.refresh(), 3_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => router.refresh(), 3_000);
+    return () => clearInterval(timer);
   }, [running, router]);
 
   async function start() {
@@ -468,13 +472,13 @@ function AiDraftControl({
     <div className="grid gap-2">
       {running ? (
         <div className="flex items-center gap-2 text-[13px] text-muted" role="status">
-          <Pill tone="violet">Drafting with AI…</Pill>
-          <span>The draft appears here when it's ready. You can leave this page.</span>
+          <Pill tone="violet">{t("drafting")}</Pill>
+          <span>{t("draftingHint")}</span>
         </div>
       ) : (
         <div>
           <SecondaryButton disabled={disabled || pending} onClick={start}>
-            <Icon name="bolt" className="h-4 w-4" /> {pending ? "Starting…" : "Draft with AI"}
+            <Icon name="bolt" className="h-4 w-4" /> {pending ? t("starting") : t("draftWithAi")}
           </SecondaryButton>
         </div>
       )}
@@ -488,18 +492,19 @@ function AiDraftControl({
 
 /** Where a drafted competency came from: requirement text or a job-description excerpt. */
 function SourceList({ sources }: { sources: CompetencySourceView[] }) {
+  const t = useTranslations("rubric");
   if (sources.length === 0) return null;
   const clip = (s: string) => (s.length > 110 ? `${s.slice(0, 107)}…` : s);
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px]">
-      <span className="text-subtle">Based on</span>
+      <span className="text-subtle">{t("basedOn")}</span>
       {sources.map((s) => (
         <span
           key={s.kind === "requirement" ? s.requirementId : `${s.charStart}-${s.charEnd}`}
           className="max-w-full truncate rounded-full border border-line bg-white/80 px-2.5 py-0.5 text-muted"
           title={s.text}
         >
-          {s.kind === "requirement" ? "Requirement" : "Job description"}: “{clip(s.text)}”
+          {s.kind === "requirement" ? t("requirement") : t("jobDescription")}: “{clip(s.text)}”
         </span>
       ))}
     </div>

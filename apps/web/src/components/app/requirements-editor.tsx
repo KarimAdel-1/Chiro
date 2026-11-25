@@ -3,6 +3,7 @@
 import type { RequirementPriority } from "@ii/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type { RequirementView } from "@/lib/views/roles";
 import { Icon } from "../icons";
@@ -32,6 +33,8 @@ export function RequirementsEditor({
   editable: boolean;
 }) {
   const router = useRouter();
+  const t = useTranslations("requirements");
+  const c = useTranslations("common");
   const [items, setItems] = useState<Item[]>(() => toItems(requirements));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,8 +79,8 @@ export function RequirementsEditor({
   return (
     <Panel className="p-5 sm:p-6">
       <PanelHeader
-        title="Requirements"
-        subtitle={`${must} must-have · ${items.length - must} nice-to-have`}
+        title={t("title")}
+        subtitle={t("subtitle", { must, nice: items.length - must })}
       />
       {error ? (
         <div className="mt-4">
@@ -86,7 +89,8 @@ export function RequirementsEditor({
       ) : null}
       {items.length === 0 ? (
         <p className="mt-4 rounded-2xl border border-dashed border-line p-6 text-center text-[13px] text-subtle">
-          No requirements yet.{editable ? " Add what this role must and should have." : ""}
+          {t("none")}
+          {editable ? ` ${t("noneHint")}` : ""}
         </p>
       ) : (
         <ol className="mt-4 space-y-2">
@@ -103,7 +107,7 @@ export function RequirementsEditor({
                       value={item.text}
                       maxLength={300}
                       onChange={(e) => update(item.key, { text: e.target.value })}
-                      placeholder="e.g. PostgreSQL in production"
+                      placeholder={t("placeholder")}
                       className="w-full bg-transparent text-[16px] outline-none placeholder:text-subtle sm:text-[13.5px]"
                     />
                   </label>
@@ -112,29 +116,31 @@ export function RequirementsEditor({
                     onClick={() =>
                       update(item.key, { priority: item.priority === "must" ? "nice" : "must" })
                     }
-                    aria-label={`Priority: ${item.priority === "must" ? "must-have" : "nice-to-have"}. Switch`}
+                    aria-label={t("priority", {
+                      p: item.priority === "must" ? t("mustLong") : t("niceLong"),
+                    })}
                     className="shrink-0"
                   >
                     <Pill tone={item.priority === "must" ? "violet" : "grey"} dot={false}>
-                      {item.priority === "must" ? "Must" : "Nice"}
+                      {item.priority === "must" ? t("must") : t("nice")}
                     </Pill>
                   </button>
                   <IconButton
                     icon="chevronDown"
-                    label="Move up"
+                    label={t("moveUp")}
                     className="rotate-180"
                     disabled={i === 0}
                     onClick={() => move(i, -1)}
                   />
                   <IconButton
                     icon="chevronDown"
-                    label="Move down"
+                    label={t("moveDown")}
                     disabled={i === items.length - 1}
                     onClick={() => move(i, 1)}
                   />
                   <IconButton
                     icon="close"
-                    label="Remove"
+                    label={t("remove")}
                     onClick={() => setItems((list) => list.filter((x) => x.key !== item.key))}
                   />
                 </>
@@ -142,7 +148,7 @@ export function RequirementsEditor({
                 <>
                   <span className="min-w-0 flex-1 text-[13.5px]">{item.text}</span>
                   <Pill tone={item.priority === "must" ? "violet" : "grey"} dot={false}>
-                    {item.priority === "must" ? "Must" : "Nice"}
+                    {item.priority === "must" ? t("must") : t("nice")}
                   </Pill>
                 </>
               )}
@@ -157,10 +163,10 @@ export function RequirementsEditor({
               setItems((list) => [...list, { key: `new-${++seq}`, text: "", priority: "must" }])
             }
           >
-            <Icon name="plus" className="h-4 w-4" /> Add requirement
+            <Icon name="plus" className="h-4 w-4" /> {t("add")}
           </SecondaryButton>
           <PrimaryButton onClick={save} disabled={!dirty || pending}>
-            {pending ? "Saving…" : "Save requirements"}
+            {pending ? c("saving") : t("save")}
           </PrimaryButton>
         </div>
       ) : null}

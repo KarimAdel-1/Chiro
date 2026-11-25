@@ -2,11 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { Alert, Button, Field } from "../ui";
 
 export function RenameWorkspaceForm({ workspaceId, name }: { workspaceId: string; name: string }) {
   const router = useRouter();
+  const t = useTranslations("rename");
+  const c = useTranslations("common");
   const [status, setStatus] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -21,7 +24,7 @@ export function RenameWorkspaceForm({ workspaceId, name }: { workspaceId: string
       setStatus({ tone: "danger", text: res.error.message });
       return;
     }
-    setStatus({ tone: "success", text: "Saved." });
+    setStatus({ tone: "success", text: t("saved") });
     router.refresh();
   }
 
@@ -30,7 +33,7 @@ export function RenameWorkspaceForm({ workspaceId, name }: { workspaceId: string
       <Field
         id="ws-name"
         name="name"
-        label="Workspace name"
+        label={t("label")}
         defaultValue={name}
         required
         minLength={2}
@@ -38,7 +41,7 @@ export function RenameWorkspaceForm({ workspaceId, name }: { workspaceId: string
       />
       {status ? <Alert tone={status.tone}>{status.text}</Alert> : null}
       <Button type="submit" disabled={pending}>
-        {pending ? "Saving…" : "Save"}
+        {pending ? c("saving") : c("save")}
       </Button>
     </form>
   );

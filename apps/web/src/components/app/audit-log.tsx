@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { describeAuditEvent } from "@/lib/audit-format";
 import { Alert, Button } from "../ui";
@@ -13,8 +14,6 @@ export type AuditRow = {
   createdAt: string;
 };
 
-const timeFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-
 export function AuditLog({
   workspaceId,
   initial,
@@ -24,6 +23,12 @@ export function AuditLog({
   initial: AuditRow[];
   initialCursor: string | null;
 }) {
+  const t = useTranslations("audit");
+  const locale = useLocale();
+  const timeFmt = new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
   const [events, setEvents] = useState(initial);
   const [cursor, setCursor] = useState(initialCursor);
   const [pending, setPending] = useState(false);
@@ -46,7 +51,7 @@ export function AuditLog({
   }
 
   if (events.length === 0) {
-    return <p className="text-sm text-muted">No activity recorded yet.</p>;
+    return <p className="text-sm text-muted">{t("none")}</p>;
   }
 
   return (
@@ -59,7 +64,7 @@ export function AuditLog({
           >
             <p className="text-sm">
               <span className="font-medium">
-                {e.actor ? (e.actor.name ?? e.actor.email) : "A former member"}
+                {e.actor ? (e.actor.name ?? e.actor.email) : t("formerMember")}
               </span>{" "}
               {describeAuditEvent(e)}
             </p>
@@ -72,10 +77,10 @@ export function AuditLog({
       {error ? <Alert>{error}</Alert> : null}
       {cursor ? (
         <Button variant="secondary" onClick={loadMore} disabled={pending}>
-          {pending ? "Loading…" : "Load older activity"}
+          {pending ? t("loading") : t("older")}
         </Button>
       ) : (
-        <p className="text-xs text-subtle">That&apos;s everything.</p>
+        <p className="text-xs text-subtle">{t("all")}</p>
       )}
     </div>
   );

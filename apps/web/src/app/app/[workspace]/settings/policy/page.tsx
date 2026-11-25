@@ -1,11 +1,14 @@
 import { can } from "@ii/shared";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { PermissionDenied } from "@/components/app/permission-denied";
 import { WorkspacePolicyForm } from "@/components/app/policy-editor";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getWorkspacePolicy } from "@/server/services/policies";
 
-export const metadata: Metadata = { title: "Assessment policy" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("settings"))("policy") };
+}
 
 /** The workspace's assessment policy (spec 03 Req 1): owners edit; recruiters when allowed. */
 export default async function PolicySettingsPage({

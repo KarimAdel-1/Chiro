@@ -1,5 +1,6 @@
 import { can, isDomainError, LANGUAGE_NAMES } from "@ii/shared";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -45,7 +46,7 @@ const load = cache(async (slug: string, roleId: string) => {
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { workspace, roleId } = await params;
   const data = await load(workspace, roleId);
-  return { title: data.denied ? "Role" : data.role.title };
+  return { title: data.denied ? (await getTranslations("role"))("title") : data.role.title };
 }
 
 export default async function RolePage({
@@ -57,6 +58,8 @@ export default async function RolePage({
 }) {
   const { workspace: slug, roleId } = await params;
   const data = await load(slug, roleId);
+  const t = await getTranslations("role");
+  const tr = await getTranslations("roles");
   if (data.denied) return <PermissionDenied what="roles" />;
   const { role, rubric, policy, manage, hiringManagers, workspace } = data;
   const asked = (await searchParams).tab;
@@ -67,10 +70,15 @@ export default async function RolePage({
   return (
     <div className="mx-auto grid max-w-[1180px] grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex items-center gap-2 text-[13px]">
-        <RoundButton icon="arrowRight" label="Back" href={`${base}/roles`} className="rotate-180" />
-        <span className="ml-2 min-w-0 truncate text-subtle">
+        <RoundButton
+          icon="arrowRight"
+          label={t("back")}
+          href={`${base}/roles`}
+          className="rotate-180"
+        />
+        <span className="ms-2 min-w-0 truncate text-subtle">
           <Link href={`${base}/roles`} className="hover:text-ink">
-            Roles
+            {t("roles")}
           </Link>{" "}
           / <span className="text-ink">{role.title}</span>
         </span>
@@ -89,7 +97,7 @@ export default async function RolePage({
                 }
                 dot={false}
               >
-                {STATUS_LABEL[role.status]}
+                {tr(`tab.${role.status}`)}
               </Pill>
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -101,7 +109,7 @@ export default async function RolePage({
                 role.salaryRange,
                 role.interviewLanguage === "en"
                   ? null
-                  : `Interviews in ${LANGUAGE_NAMES[role.interviewLanguage].english}`,
+                  : t("interviewsIn", { language: LANGUAGE_NAMES[role.interviewLanguage].native }),
               ]
                 .filter((t): t is string => Boolean(t))
                 .map((t) => (
@@ -114,7 +122,7 @@ export default async function RolePage({
               href={`${base}/candidates?role=${role.id}`}
               className="flex h-10 items-center gap-2 rounded-full border border-line bg-white px-4 text-[13px] font-medium hover:bg-surface"
             >
-              <Icon name="candidates" className="h-4 w-4" /> Candidates
+              <Icon name="candidates" className="h-4 w-4" /> {t("candidates")}
             </Link>
             {manage ? (
               <EditRoleButton
@@ -129,9 +137,9 @@ export default async function RolePage({
         <dl className="mt-6 grid grid-cols-3 gap-4 text-[13px] sm:max-w-md">
           {(
             [
-              ["Applicants", role.counts.applicants],
-              ["Interviewing", role.counts.interviewing],
-              ["Hired", role.counts.hired],
+              [t("applicants"), role.counts.applicants],
+              [t("interviewing"), role.counts.interviewing],
+              [t("hired"), role.counts.hired],
             ] as const
           ).map(([label, n]) => (
             <div key={label}>
@@ -142,13 +150,13 @@ export default async function RolePage({
         </dl>
         <nav
           className="mt-6 flex gap-6 border-b border-line text-[13px]"
-          aria-label="Role sections"
+          aria-label={t("sections")}
         >
           {(
             [
-              ["overview", "Overview", here],
-              ["rubric", "Rubric", `${here}?tab=rubric`],
-              ["policy", "Assessment policy", `${here}?tab=policy`],
+              ["overview", t("overview"), here],
+              ["rubric", t("rubric"), `${here}?tab=rubric`],
+              ["policy", t("policy"), `${here}?tab=policy`],
             ] as const
           ).map(([id, label, href]) => (
             <Link
@@ -171,16 +179,16 @@ export default async function RolePage({
       {tab === "overview" ? (
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
           <Panel className="p-5 sm:p-6">
-            <PanelHeader title="Job description" />
+            <PanelHeader title={t("description")} />
             {role.description ? (
               <p className="mt-3 text-[13.5px] leading-relaxed whitespace-pre-line text-muted">
                 {role.description}
               </p>
             ) : (
-              <p className="mt-3 text-[13px] text-subtle">No job description yet.</p>
+              <p className="mt-3 text-[13px] text-subtle">{t("noDescription")}</p>
             )}
             <div className="mt-6">
-              <p className="text-[13px] font-medium">Hiring managers</p>
+              <p className="text-[13px] font-medium">{t("hiringManagers")}</p>
               {role.hiringManagers.length ? (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {role.hiringManagers.map((m) => (
@@ -188,7 +196,7 @@ export default async function RolePage({
                   ))}
                 </div>
               ) : (
-                <p className="mt-1 text-[12.5px] text-subtle">None assigned.</p>
+                <p className="mt-1 text-[12.5px] text-subtle">{t("noneAssigned")}</p>
               )}
             </div>
           </Panel>

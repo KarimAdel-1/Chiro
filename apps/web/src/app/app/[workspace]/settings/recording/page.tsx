@@ -1,11 +1,14 @@
 import { can } from "@ii/shared";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { CaptureSettingsForm } from "@/components/app/capture-settings-form";
 import { PermissionDenied } from "@/components/app/permission-denied";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getCaptureSettingsView } from "@/server/services/live-sessions";
 
-export const metadata: Metadata = { title: "Recording & consent" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("settings"))("recording") };
+}
 
 /** Recording & consent settings (spec 06 task 18.2, Req 4): owners only. */
 export default async function RecordingSettingsPage({

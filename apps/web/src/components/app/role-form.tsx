@@ -3,8 +3,9 @@
 import { INTERVIEW_LANGUAGES, JOB_ROLE_STATUSES, LANGUAGE_NAMES } from "@ii/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
-import { STATUS_LABEL, type PersonView, type RoleDetailView } from "@/lib/views/roles";
+import type { PersonView, RoleDetailView } from "@/lib/views/roles";
 import { cx } from "../ui";
 import {
   Dialog,
@@ -64,6 +65,9 @@ export function RoleFormDialog({
   /** The role being edited; omit to create one. */
   role?: RoleDetailView;
 }) {
+  const t = useTranslations("roleForm");
+  const tr = useTranslations("roles");
+  const c = useTranslations("common");
   const router = useRouter();
   const initial: RoleFormValues = role
     ? { ...role, hiringManagerIds: role.hiringManagers.map((m) => m.userId) }
@@ -105,7 +109,7 @@ export function RoleFormDialog({
     if (!res.ok) {
       const f = fieldErrors(res.error.details);
       setFields(f);
-      setError(Object.keys(f).length ? "Check the highlighted fields." : res.error.message);
+      setError(Object.keys(f).length ? t("checkFields") : res.error.message);
       return;
     }
     onClose();
@@ -119,13 +123,13 @@ export function RoleFormDialog({
       open={open}
       onClose={onClose}
       wide
-      title={role ? "Edit role" : "New role"}
-      description="Candidates, rubrics and interviews hang off the role."
+      title={role ? t("edit") : t("new")}
+      description={t("intro")}
       footer={
         <>
-          <SecondaryButton onClick={onClose}>Cancel</SecondaryButton>
+          <SecondaryButton onClick={onClose}>{c("cancel")}</SecondaryButton>
           <PrimaryButton type="submit" form={formId} disabled={pending}>
-            {pending ? "Saving…" : role ? "Save changes" : "Create role"}
+            {pending ? c("saving") : role ? t("saveChanges") : t("create")}
           </PrimaryButton>
         </>
       }
@@ -138,7 +142,7 @@ export function RoleFormDialog({
         ) : null}
         <TextInput
           name="title"
-          label="Job title"
+          label={t("jobTitle")}
           required
           defaultValue={initial.title}
           error={fields.title}
@@ -146,45 +150,45 @@ export function RoleFormDialog({
         />
         <TextInput
           name="team"
-          label="Team"
+          label={t("team")}
           defaultValue={initial.team ?? ""}
-          placeholder="Engineering"
+          placeholder={t("teamPlaceholder")}
         />
         <TextInput
           name="seniority"
-          label="Seniority"
+          label={t("seniority")}
           defaultValue={initial.seniority ?? ""}
-          placeholder="Senior"
+          placeholder={t("seniorityPlaceholder")}
         />
         <TextInput
           name="employmentType"
-          label="Employment type"
+          label={t("employment")}
           defaultValue={initial.employmentType ?? ""}
-          placeholder="Full time"
+          placeholder={t("employmentPlaceholder")}
         />
         <TextInput
           name="locationType"
-          label="Work location"
+          label={t("location")}
           defaultValue={initial.locationType ?? ""}
-          placeholder="Hybrid"
+          placeholder={t("locationPlaceholder")}
         />
         <TextInput
           name="salaryRange"
-          label="Salary range"
+          label={t("salary")}
           defaultValue={initial.salaryRange ?? ""}
           placeholder="€60k – €75k"
         />
-        <SelectInput name="status" label="Status" defaultValue={initial.status}>
+        <SelectInput name="status" label={t("status")} defaultValue={initial.status}>
           {JOB_ROLE_STATUSES.map((s) => (
             <option key={s} value={s}>
-              {STATUS_LABEL[s]}
+              {tr(`tab.${s}`)}
             </option>
           ))}
         </SelectInput>
         <SelectInput
           name="interviewLanguage"
-          label="Interview language"
-          hint="Kiviro writes plans, live suggestions and reports in this language."
+          label={t("language")}
+          hint={t("languageHint")}
           defaultValue={initial.interviewLanguage}
           error={fields.interviewLanguage}
         >
@@ -197,14 +201,14 @@ export function RoleFormDialog({
         </SelectInput>
         <TextArea
           name="description"
-          label="Job description"
+          label={t("description")}
           defaultValue={initial.description}
           error={fields.description}
           rows={6}
           className="sm:col-span-2"
         />
         <fieldset className="sm:col-span-2">
-          <legend className="text-[12.5px] font-medium">Hiring managers</legend>
+          <legend className="text-[12.5px] font-medium">{t("hiringManagers")}</legend>
           {hiringManagers.length ? (
             <div className="mt-2 flex flex-wrap gap-2">
               {hiringManagers.map((m) => {
@@ -233,13 +237,9 @@ export function RoleFormDialog({
               })}
             </div>
           ) : (
-            <p className="mt-1.5 text-[12px] text-subtle">
-              No members have the hiring manager role yet. Invite one in Settings.
-            </p>
+            <p className="mt-1.5 text-[12px] text-subtle">{t("noHm")}</p>
           )}
-          <p className="mt-2 text-[12px] text-subtle">
-            Hiring managers see only the roles they are assigned to.
-          </p>
+          <p className="mt-2 text-[12px] text-subtle">{t("hmHint")}</p>
         </fieldset>
       </form>
     </Dialog>
@@ -253,10 +253,11 @@ export function EditRoleButton(props: {
   hiringManagers: PersonView[];
   role: RoleDetailView;
 }) {
+  const t = useTranslations("roleForm");
   const [open, setOpen] = useState(false);
   return (
     <>
-      <SecondaryButton onClick={() => setOpen(true)}>Edit role</SecondaryButton>
+      <SecondaryButton onClick={() => setOpen(true)}>{t("edit")}</SecondaryButton>
       <RoleFormDialog {...props} open={open} onClose={() => setOpen(false)} />
     </>
   );
@@ -269,11 +270,12 @@ export function NewRoleButton(props: {
   hiringManagers: PersonView[];
   className?: string;
 }) {
+  const t = useTranslations("roleForm");
   const [open, setOpen] = useState(false);
   return (
     <>
       <PrimaryButton onClick={() => setOpen(true)} className={props.className}>
-        New role
+        {t("new")}
       </PrimaryButton>
       <RoleFormDialog {...props} open={open} onClose={() => setOpen(false)} />
     </>

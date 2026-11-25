@@ -1,8 +1,9 @@
 "use client";
 
-import { DEFAULT_NOTICE, NOT_LEGAL_ADVICE, TRANSCRIBED_NOT_RECORDED } from "@ii/shared";
+import { DEFAULT_NOTICE, TRANSCRIBED_NOT_RECORDED } from "@ii/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { Alert, Button, cx } from "../ui";
 
@@ -70,6 +71,8 @@ export function CaptureSettingsForm({
   initial: CaptureSettingsView;
 }) {
   const router = useRouter();
+  const t = useTranslations("capture");
+  const c = useTranslations("common");
   const [view, setView] = useState(initial);
   const [n, setN] = useState(initial.notice);
   const [s, setS] = useState(initial.settings);
@@ -135,7 +138,7 @@ export function CaptureSettingsForm({
     setS(res.data.settings);
     setStatus({
       tone: "success",
-      text: versioned ? `Saved. The notice is now version ${res.data.notice.version}.` : "Saved.",
+      text: versioned ? t("savedVersion", { v: res.data.notice.version }) : t("saved"),
     });
     router.refresh();
   }
@@ -145,19 +148,16 @@ export function CaptureSettingsForm({
       <section className="rounded-[24px] border border-white/90 bg-white/70 p-6 backdrop-blur-xl">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-semibold">Recording notice</h2>
-            <p className="mt-1 text-sm text-muted">
-              What candidates are told before a live session. Version {view.notice.version} is
-              current.
-            </p>
+            <h2 className="font-semibold">{t("notice")}</h2>
+            <p className="mt-1 text-sm text-muted">{t("noticeSub", { v: view.notice.version })}</p>
           </div>
           <span className="rounded-full bg-warning-soft px-3 py-1 text-xs font-medium text-warning">
-            {NOT_LEGAL_ADVICE}
+            {t("notLegal")}
           </span>
         </div>
 
         <fieldset className="mt-5 space-y-3">
-          <legend className="text-sm font-medium text-ink">Capture</legend>
+          <legend className="text-sm font-medium text-ink">{t("capture")}</legend>
           <label className="flex items-start gap-3 text-sm">
             <input
               type="checkbox"
@@ -166,24 +166,18 @@ export function CaptureSettingsForm({
               onChange={(e) => setN((p) => ({ ...p, recordingEnabled: e.target.checked }))}
             />
             <span>
-              Record audio
-              <span className="block text-xs text-subtle">
-                Off: sessions are transcribed, not recorded. Change the wording to match.
-              </span>
+              {t("record")}
+              <span className="block text-xs text-subtle">{t("recordHint")}</span>
             </span>
           </label>
         </fieldset>
 
         <fieldset className="mt-5 space-y-2">
-          <legend className="text-sm font-medium text-ink">Consent</legend>
+          <legend className="text-sm font-medium text-ink">{t("consent")}</legend>
           {(
             [
-              [
-                "explicit_agreement",
-                "Ask for agreement",
-                "The interviewer reads the script and records the candidate's answer.",
-              ],
-              ["notice_only", "Notice only", "The interviewer confirms the candidate was told."],
+              ["explicit_agreement", t("agreement"), t("agreementHint")],
+              ["notice_only", t("noticeOnly"), t("noticeOnlyHint")],
             ] as const
           ).map(([value, label, hint]) => (
             <label key={value} className="flex items-start gap-3 text-sm">
@@ -204,11 +198,7 @@ export function CaptureSettingsForm({
         </fieldset>
 
         <div className="mt-5 grid gap-4">
-          <Row
-            id="notice-text"
-            label="Notice text"
-            hint="Shown in the desktop app before capture starts."
-          >
+          <Row id="notice-text" label={t("noticeText")} hint={t("noticeTextHint")}>
             <textarea
               id="notice-text"
               rows={4}
@@ -219,11 +209,7 @@ export function CaptureSettingsForm({
               onChange={(e) => setN((p) => ({ ...p, noticeText: e.target.value }))}
             />
           </Row>
-          <Row
-            id="read-aloud"
-            label="Read-aloud script"
-            hint="What the interviewer says at the start."
-          >
+          <Row id="read-aloud" label={t("script")} hint={t("scriptHint")}>
             <textarea
               id="read-aloud"
               rows={3}
@@ -234,11 +220,7 @@ export function CaptureSettingsForm({
               onChange={(e) => setN((p) => ({ ...p, readAloudScript: e.target.value }))}
             />
           </Row>
-          <Row
-            id="invitation-line"
-            label="Invitation line"
-            hint="One line for interview invitations. Interviewers copy it from the interview page."
-          >
+          <Row id="invitation-line" label={t("invitation")} hint={t("invitationHint")}>
             <input
               id="invitation-line"
               maxLength={500}
@@ -256,7 +238,7 @@ export function CaptureSettingsForm({
             size="sm"
             onClick={() => applyWording("default")}
           >
-            Use recorded wording
+            {t("useRecorded")}
           </Button>
           <Button
             type="button"
@@ -264,28 +246,27 @@ export function CaptureSettingsForm({
             size="sm"
             onClick={() => applyWording("transcribed")}
           >
-            Use &quot;transcribed, not recorded&quot; wording
+            {t("useTranscribed")}
           </Button>
         </div>
         {noticeChanged ? (
           <p className="mt-4 text-xs text-muted" role="status">
-            Saving creates notice version {view.notice.version + 1}. Sessions already started keep
-            version {view.notice.version}.
+            {t("willVersion", { next: view.notice.version + 1, v: view.notice.version })}
           </p>
         ) : null}
       </section>
 
       <section className="rounded-[24px] border border-white/90 bg-white/70 p-6 backdrop-blur-xl">
-        <h2 className="font-semibold">Retention and limits</h2>
+        <h2 className="font-semibold">{t("retention")}</h2>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           {(
             [
-              ["recordingRetentionDays", "Keep recordings (days)", 1, 3650, 1],
-              ["transcriptRetentionDays", "Keep transcripts (days)", 1, 3650, 1],
-              ["practiceRetentionDays", "Keep practice sessions (days)", 1, 90, 1],
-              ["sessionMaxMinutes", "Longest live session (minutes)", 10, 600, 1],
-              ["practiceSessionCapUsd", "Practice spend per session (USD)", 0, 20, 0.05],
-              ["practiceDailyCapUsd", "Practice spend per day (USD)", 0, 500, 0.5],
+              ["recordingRetentionDays", t("keepRecordings"), 1, 3650, 1],
+              ["transcriptRetentionDays", t("keepTranscripts"), 1, 3650, 1],
+              ["practiceRetentionDays", t("keepPractice"), 1, 90, 1],
+              ["sessionMaxMinutes", t("longest"), 10, 600, 1],
+              ["practiceSessionCapUsd", t("spendSession"), 0, 20, 0.05],
+              ["practiceDailyCapUsd", t("spendDay"), 0, 500, 0.5],
             ] as const
           ).map(([k, label, min, max, step]) => (
             <Row key={k} id={`cs-${k}`} label={label}>
@@ -303,7 +284,7 @@ export function CaptureSettingsForm({
               />
             </Row>
           ))}
-          <Row id="cs-quota" label="Live minutes per month" hint="Empty: no limit.">
+          <Row id="cs-quota" label={t("quota")} hint={t("quotaHint")}>
             <input
               id="cs-quota"
               type="number"
@@ -322,7 +303,7 @@ export function CaptureSettingsForm({
 
       {status ? <Alert tone={status.tone}>{status.text}</Alert> : null}
       <Button type="submit" disabled={pending}>
-        {pending ? "Saving…" : "Save"}
+        {pending ? c("saving") : c("save")}
       </Button>
     </form>
   );

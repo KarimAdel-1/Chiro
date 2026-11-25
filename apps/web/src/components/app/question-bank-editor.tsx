@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type { QuestionBankView } from "@/server/services/question-bank";
 import { Alert, Button, cx } from "../ui";
@@ -36,6 +37,8 @@ function QuestionForm({
   onSubmit: (d: Draft) => void;
   onCancel?: () => void;
 }) {
+  const t = useTranslations("bank");
+  const c = useTranslations("common");
   const [d, setD] = useState<Draft>(initial);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -44,7 +47,7 @@ function QuestionForm({
   return (
     <form onSubmit={submit} className="grid gap-3">
       <label className="grid gap-1.5 text-sm font-medium">
-        Question
+        {t("question")}
         <textarea
           rows={2}
           maxLength={600}
@@ -53,16 +56,16 @@ function QuestionForm({
           value={d.text}
           onChange={(e) => setD({ ...d, text: e.target.value })}
           className={input}
-          placeholder="How would you find out why a page got slow after a release?"
+          placeholder={t("placeholder")}
         />
       </label>
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">What a good answer includes</legend>
+        <legend className="mb-2 text-sm font-medium">{t("goodAnswer")}</legend>
         <div className="grid gap-2">
           {d.points.map((p, i) => (
             <input
               key={i}
-              aria-label={`Key point ${i + 1}`}
+              aria-label={t("keyPoint", { n: i + 1 })}
               value={p}
               maxLength={160}
               onChange={(e) =>
@@ -77,18 +80,18 @@ function QuestionForm({
               onClick={() => setD({ ...d, points: [...d.points, ""] })}
               className="justify-self-start text-[13px] font-medium underline-offset-2 hover:underline"
             >
-              + Add key point
+              + {t("addKeyPoint")}
             </button>
           ) : null}
         </div>
       </fieldset>
       <span className="flex gap-2">
         <Button type="submit" disabled={pending || d.text.trim().length < 5}>
-          {pending ? "Saving…" : submitLabel}
+          {pending ? c("saving") : submitLabel}
         </Button>
         {onCancel ? (
           <Button type="button" variant="ghost" onClick={onCancel}>
-            Cancel
+            {c("cancel")}
           </Button>
         ) : null}
       </span>
@@ -103,6 +106,8 @@ export function QuestionBankEditor({
   workspaceId: string;
   initial: QuestionBankView;
 }) {
+  const t = useTranslations("bank");
+  const c = useTranslations("common");
   const [bank, setBank] = useState(initial);
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -127,12 +132,12 @@ export function QuestionBankEditor({
     <div className="grid gap-4">
       <Panel className="p-5 sm:p-6">
         <PanelHeader
-          title="Question bank"
-          subtitle="Questions your team asks, with what a good answer includes. After an interview, a matching question is judged against these key points."
+          title={t("title")}
+          subtitle={t("subtitle")}
           action={
             bank.canEdit && !adding ? (
               <Button type="button" onClick={() => setAdding(true)}>
-                Add question
+                {t("add")}
               </Button>
             ) : undefined
           }
@@ -146,7 +151,7 @@ export function QuestionBankEditor({
           <div className="mt-5 rounded-[20px] bg-white/85 p-4">
             <QuestionForm
               initial={empty}
-              submitLabel="Add question"
+              submitLabel={t("add")}
               pending={pending}
               onCancel={() => setAdding(false)}
               onSubmit={async (d) => {
@@ -157,8 +162,7 @@ export function QuestionBankEditor({
         ) : null}
         {bank.questions.length === 0 && !adding ? (
           <p className="mt-5 text-[13px] text-subtle">
-            No questions yet.{" "}
-            {bank.canEdit ? "Add the ones your team asks most." : "Owners can add them."}
+            {t("none")} {bank.canEdit ? t("noneEdit") : t("noneOwners")}
           </p>
         ) : null}
         <ul className="mt-5 grid gap-3">
@@ -177,7 +181,7 @@ export function QuestionBankEditor({
                       text: q.text,
                       points: q.keyPoints.length ? q.keyPoints : ["", "", ""],
                     }}
-                    submitLabel="Save"
+                    submitLabel={c("save")}
                     pending={pending}
                     onCancel={() => setEditing(null)}
                     onSubmit={async (d) => {
@@ -195,17 +199,17 @@ export function QuestionBankEditor({
                             onClick={() => setEditing(q.id)}
                             className="h-8 rounded-full px-3 text-[12.5px] text-muted hover:bg-surface hover:text-ink"
                           >
-                            Edit
+                            {t("edit")}
                           </button>
                           <button
                             type="button"
                             onClick={() => {
-                              if (window.confirm("Delete this question from the bank?"))
+                              if (window.confirm(t("confirmDelete")))
                                 void send(`${base}/${q.id}`, "DELETE");
                             }}
                             className="h-8 rounded-full px-3 text-[12.5px] text-muted hover:bg-surface hover:text-danger"
                           >
-                            Delete
+                            {t("delete")}
                           </button>
                         </span>
                       ) : null}
@@ -220,7 +224,7 @@ export function QuestionBankEditor({
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-2 text-[12px] text-subtle">No key points yet.</p>
+                      <p className="mt-2 text-[12px] text-subtle">{t("noKeyPoints")}</p>
                     )}
                   </>
                 )}

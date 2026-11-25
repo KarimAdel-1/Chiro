@@ -3,6 +3,7 @@
 import { CEFR_LEVELS, POLICY_LIMITS } from "@ii/validation";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type { RolePolicyView, WorkspacePolicyView } from "@/server/services/policies";
 import { Alert, Button, cx } from "../ui";
@@ -38,11 +39,12 @@ function CriteriaList({
   disabled: boolean;
   onChange: (next: Criterion[]) => void;
 }) {
+  const t = useTranslations("policy");
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium text-ink">{label}</legend>
       <p className="text-xs text-subtle">{hint}</p>
-      {items.length === 0 ? <p className="text-[13px] text-subtle">None yet.</p> : null}
+      {items.length === 0 ? <p className="text-[13px] text-subtle">{t("noneYet")}</p> : null}
       <ul className="space-y-2">
         {items.map((c, i) => (
           <li key={c.id} className="flex items-center gap-2">
@@ -61,9 +63,9 @@ function CriteriaList({
                 type="button"
                 onClick={() => onChange(items.filter((x) => x.id !== c.id))}
                 className="h-9 shrink-0 rounded-full px-3 text-[12.5px] text-subtle hover:bg-surface hover:text-ink"
-                aria-label={`Remove ${label.toLowerCase()} ${i + 1}`}
+                aria-label={t("removeItem", { label, n: i + 1 })}
               >
-                Remove
+                {t("remove")}
               </button>
             ) : null}
           </li>
@@ -76,7 +78,7 @@ function CriteriaList({
           onClick={() => onChange([...items, { id: crypto.randomUUID(), text: "" }])}
           className="text-[13px] font-medium text-ink underline-offset-2 hover:underline"
         >
-          + Add {placeholder}
+          + {t("addItem", { item: placeholder })}
         </button>
       ) : null}
     </fieldset>
@@ -92,30 +94,28 @@ function LanguagesList({
   disabled: boolean;
   onChange: (next: Language[]) => void;
 }) {
+  const t = useTranslations("policy");
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-medium text-ink">Required languages</legend>
-      <p className="text-xs text-subtle">
-        Assessed only for roles that require them, against the level you set (CEFR), from what the
-        candidate says. Accent and fluency beyond that level never count.
-      </p>
-      {items.length === 0 ? <p className="text-[13px] text-subtle">None required.</p> : null}
+      <legend className="text-sm font-medium text-ink">{t("languages")}</legend>
+      <p className="text-xs text-subtle">{t("languagesHint")}</p>
+      {items.length === 0 ? <p className="text-[13px] text-subtle">{t("noneRequired")}</p> : null}
       <ul className="space-y-2">
         {items.map((l, i) => (
           <li key={l.id} className="flex items-center gap-2">
             <input
-              aria-label={`Language ${i + 1}`}
+              aria-label={t("language", { n: i + 1 })}
               className={cx(inputClass, "h-10")}
               value={l.language}
               maxLength={40}
-              placeholder="English"
+              placeholder={t("languagePlaceholder")}
               disabled={disabled}
               onChange={(e) =>
                 onChange(items.map((x) => (x.id === l.id ? { ...x, language: e.target.value } : x)))
               }
             />
             <select
-              aria-label={`Level for language ${i + 1}`}
+              aria-label={t("levelFor", { n: i + 1 })}
               className={cx(inputClass, "h-10 w-24 shrink-0")}
               value={l.level}
               disabled={disabled}
@@ -136,9 +136,9 @@ function LanguagesList({
                 type="button"
                 onClick={() => onChange(items.filter((x) => x.id !== l.id))}
                 className="h-9 shrink-0 rounded-full px-3 text-[12.5px] text-subtle hover:bg-surface hover:text-ink"
-                aria-label={`Remove language ${i + 1}`}
+                aria-label={t("removeLanguage", { n: i + 1 })}
               >
-                Remove
+                {t("remove")}
               </button>
             ) : null}
           </li>
@@ -152,7 +152,7 @@ function LanguagesList({
           }
           className="text-[13px] font-medium text-ink underline-offset-2 hover:underline"
         >
-          + Add language
+          + {t("addLanguage")}
         </button>
       ) : null}
     </fieldset>
@@ -164,15 +164,16 @@ function History({
 }: {
   items: { version: number; createdAt: string; createdBy: string | null }[];
 }) {
-  if (!items.length)
-    return <p className="text-[13px] text-subtle">Not saved yet: defaults apply.</p>;
+  const t = useTranslations("policy");
+  const locale = useLocale();
+  if (!items.length) return <p className="text-[13px] text-subtle">{t("notSaved")}</p>;
   return (
     <ol className="space-y-1.5 text-[13px]">
       {items.map((h) => (
         <li key={h.version} className="flex justify-between gap-3">
-          <span>Version {h.version}</span>
+          <span>{t("version", { v: h.version })}</span>
           <span className="text-subtle">
-            {new Date(h.createdAt).toLocaleDateString(undefined, {
+            {new Date(h.createdAt).toLocaleDateString(locale === "en" ? undefined : locale, {
               day: "numeric",
               month: "short",
             })}
@@ -190,6 +191,7 @@ const cleanLangs = (xs: Language[]) =>
   xs.map((x) => ({ ...x, language: x.language.trim() })).filter((x) => x.language.length > 0);
 
 function useSave<T>() {
+  const tr = useTranslations("policy");
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   async function save(path: string, body: unknown): Promise<T | null> {
@@ -201,7 +203,7 @@ function useSave<T>() {
       setStatus({ tone: "danger", text: res.error.message });
       return null;
     }
-    setStatus({ tone: "success", text: "Saved as a new version." });
+    setStatus({ tone: "success", text: tr("saved") });
     return res.data.policy;
   }
   return { pending, status, save };
@@ -216,6 +218,8 @@ export function WorkspacePolicyForm({
   workspaceId: string;
   initial: WorkspacePolicyView;
 }) {
+  const t = useTranslations("policy");
+  const c = useTranslations("common");
   const router = useRouter();
   const [view, setView] = useState(initial);
   const [threshold, setThreshold] = useState(Math.round(initial.coverageThreshold * 100));
@@ -248,18 +252,15 @@ export function WorkspacePolicyForm({
   return (
     <form onSubmit={onSubmit} className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
       <Panel className="space-y-7 p-5 sm:p-6">
-        <PanelHeader
-          title="Assessment policy"
-          subtitle="Applies to every role; a role can add its own weights, must-haves and criteria."
-        />
+        <PanelHeader title={t("title")} subtitle={t("subtitle")} />
         {disabled ? (
           <Alert tone="warning">
-            Only owners{view.recruitersCanEdit ? " and recruiters" : ""} can change the policy.
+            {view.recruitersCanEdit ? t("onlyOwnersRecruiters") : t("onlyOwners")}
           </Alert>
         ) : null}
         <div className="space-y-2">
           <label htmlFor="policy-threshold" className="block text-sm font-medium text-ink">
-            Coverage needed for a score: {threshold}%
+            {t("coverageNeeded", { n: threshold })}
           </label>
           <input
             id="policy-threshold"
@@ -272,29 +273,26 @@ export function WorkspacePolicyForm({
             onChange={(e) => setThreshold(Number(e.target.value))}
             className="w-full accent-[var(--color-ink)]"
           />
-          <p className="text-xs text-subtle">
-            Below this share of the weighted competencies assessed, the score shows “Insufficient
-            evidence” instead of a number.
-          </p>
+          <p className="text-xs text-subtle">{t("coverageHint")}</p>
         </div>
         <CriteriaList
           id="policy-knockouts"
-          label="Knock-out criteria"
-          hint="Shown as a flag beside the score when a person confirms one isn't met. They never change the score and never reject anyone."
+          label={t("knockOuts")}
+          hint={t("knockOutsHint")}
           items={knockOuts}
           max={POLICY_LIMITS.knockOuts}
-          placeholder="knock-out criterion"
+          placeholder={t("knockOutItem")}
           disabled={disabled}
           onChange={setKnockOuts}
         />
         <LanguagesList items={languages} disabled={disabled} onChange={setLanguages} />
         <CriteriaList
           id="policy-rules"
-          label="Assessment rules"
-          hint="Plain-language rules the planner, the copilot and the report writer follow, checked by the critic. For example: Ask about on-call experience for SRE roles."
+          label={t("rules")}
+          hint={t("rulesHint")}
           items={rules}
           max={POLICY_LIMITS.rules}
-          placeholder="rule"
+          placeholder={t("ruleItem")}
           disabled={disabled}
           onChange={setRules}
         />
@@ -307,20 +305,20 @@ export function WorkspacePolicyForm({
               className="mt-0.5 h-4 w-4 accent-[var(--color-ink)]"
             />
             <span>
-              <span className="font-medium text-ink">Recruiters can edit assessment policy</span>
-              <span className="block text-xs text-subtle">Owners can always edit it.</span>
+              <span className="font-medium text-ink">{t("recruitersCanEdit")}</span>
+              <span className="block text-xs text-subtle">{t("ownersAlways")}</span>
             </span>
           </label>
         ) : null}
         {status ? <Alert tone={status.tone}>{status.text}</Alert> : null}
         {!disabled ? (
           <Button type="submit" disabled={pending}>
-            {pending ? "Saving…" : "Save policy"}
+            {pending ? c("saving") : t("save")}
           </Button>
         ) : null}
       </Panel>
       <Panel className="space-y-3 self-start p-5">
-        <PanelHeader title="Versions" />
+        <PanelHeader title={t("versions")} />
         <History items={view.history} />
       </Panel>
     </form>
@@ -336,6 +334,8 @@ export function RolePolicyForm({
   workspaceId: string;
   initial: RolePolicyView;
 }) {
+  const t = useTranslations("policy");
+  const c = useTranslations("common");
   const router = useRouter();
   const [view, setView] = useState(initial);
   const [weights, setWeights] = useState<Record<string, number>>(initial.effective.weights);
@@ -377,11 +377,13 @@ export function RolePolicyForm({
       <div className="grid gap-4">
         <Panel className="space-y-4 p-5 sm:p-6">
           <PanelHeader
-            title="Competency weights"
+            title={t("weights")}
             subtitle={
               view.rubric
-                ? `Rubric version ${view.rubric.version}${view.rubric.status === "draft" ? " (draft)" : ""}. Weights decide how much each rating counts in the score.`
-                : "This role has no rubric yet."
+                ? view.rubric.status === "draft"
+                  ? t("weightsSubDraft", { v: view.rubric.version })
+                  : t("weightsSub", { v: view.rubric.version })
+                : t("noRubric")
             }
           />
           <ul className="space-y-3">
@@ -408,7 +410,7 @@ export function RolePolicyForm({
                       }
                       className={cx(inputClass, "h-9 w-20 text-center tabular-nums")}
                     />
-                    <span className="w-12 text-right text-[12px] text-subtle tabular-nums">
+                    <span className="w-12 text-end text-[12px] text-subtle tabular-nums">
                       {total ? Math.round((w / total) * 100) : 0}%
                     </span>
                   </span>
@@ -417,16 +419,11 @@ export function RolePolicyForm({
             })}
           </ul>
           {view.effective.languages.length ? (
-            <p className="text-xs text-subtle">
-              Required languages count as competencies with weight 1.
-            </p>
+            <p className="text-xs text-subtle">{t("languagesWeight")}</p>
           ) : null}
         </Panel>
         <Panel className="space-y-4 p-5 sm:p-6">
-          <PanelHeader
-            title="Must-haves"
-            subtitle="Checked for every candidate (met, not met, unknown), with evidence. By default, the requirements marked must-have."
-          />
+          <PanelHeader title={t("mustHaves")} subtitle={t("mustHavesSub")} />
           <ul className="space-y-2">
             {view.requirements.map((r) => (
               <li key={r.id}>
@@ -449,67 +446,65 @@ export function RolePolicyForm({
           </ul>
         </Panel>
         <Panel className="space-y-7 p-5 sm:p-6">
-          <PanelHeader
-            title="Role criteria"
-            subtitle="Added to the workspace policy's knock-outs, languages and rules for this role."
-          />
+          <PanelHeader title={t("roleCriteria")} subtitle={t("roleCriteriaSub")} />
           <CriteriaList
             id="role-knockouts"
-            label="Knock-out criteria"
-            hint="Shown as flags only; they never change the score or reject anyone."
+            label={t("knockOuts")}
+            hint={t("roleKnockOutsHint")}
             items={knockOuts}
             max={POLICY_LIMITS.knockOuts}
-            placeholder="knock-out criterion"
+            placeholder={t("knockOutItem")}
             disabled={disabled}
             onChange={setKnockOuts}
           />
           <LanguagesList items={languages} disabled={disabled} onChange={setLanguages} />
           <CriteriaList
             id="role-rules"
-            label="Assessment rules"
-            hint="Plain-language rules for this role."
+            label={t("rules")}
+            hint={t("roleRulesHint")}
             items={rules}
             max={POLICY_LIMITS.rules}
-            placeholder="rule"
+            placeholder={t("ruleItem")}
             disabled={disabled}
             onChange={setRules}
           />
           {status ? <Alert tone={status.tone}>{status.text}</Alert> : null}
           {!disabled ? (
             <Button type="submit" disabled={pending}>
-              {pending ? "Saving…" : "Save role policy"}
+              {pending ? c("saving") : t("saveRole")}
             </Button>
           ) : (
-            <p className="text-[13px] text-subtle">
-              Only people who can edit the policy can change it.
-            </p>
+            <p className="text-[13px] text-subtle">{t("onlyEditors")}</p>
           )}
         </Panel>
       </div>
       <div className="grid content-start gap-4">
         <Panel className="space-y-3 p-5">
-          <PanelHeader title="From the workspace" />
+          <PanelHeader title={t("fromWorkspace")} />
           <dl className="space-y-2 text-[13px]">
             <div className="flex justify-between">
-              <dt className="text-subtle">Coverage needed</dt>
+              <dt className="text-subtle">{t("coverage")}</dt>
               <dd>{Math.round(view.effective.coverageThreshold * 100)}%</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-subtle">Knock-outs</dt>
+              <dt className="text-subtle">{t("knockOutsShort")}</dt>
               <dd>{view.workspace.knockOuts.length}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-subtle">Languages</dt>
+              <dt className="text-subtle">{t("languagesShort")}</dt>
               <dd>{view.workspace.languages.length}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-subtle">Rules</dt>
+              <dt className="text-subtle">{t("rulesShort")}</dt>
               <dd>{view.workspace.rules.length}</dd>
             </div>
           </dl>
         </Panel>
         <Panel className="space-y-3 p-5">
-          <PanelHeader title="Versions" subtitle={`Policy in force: ${view.effective.version}`} />
+          <PanelHeader
+            title={t("versions")}
+            subtitle={t("inForce", { v: view.effective.version })}
+          />
           <History items={view.history} />
         </Panel>
       </div>

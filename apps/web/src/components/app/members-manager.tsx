@@ -1,8 +1,9 @@
 "use client";
 
-import { ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES, type Role } from "@ii/shared";
+import { ROLES, type Role } from "@ii/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { Alert, Badge, Button, Field } from "../ui";
 
@@ -30,17 +31,22 @@ type Props = {
   can: { invite: boolean; updateRole: boolean; remove: boolean; revoke: boolean };
 };
 
-const dateFmt = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+const dateFmtFor = (locale: string) =>
+  new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 
 const selectClass =
   "h-9 rounded-lg border border-line bg-surface-raised px-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30";
 
 export function MembersManager({ workspaceId, members, invitations, can }: Props) {
   const router = useRouter();
+  const t = useTranslations("members");
+  const ts = useTranslations("settings");
+  const c = useTranslations("common");
+  const dateFmt = dateFmtFor(useLocale());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
@@ -51,7 +57,7 @@ export function MembersManager({ workspaceId, members, invitations, can }: Props
     setError(null);
     const res = await fn();
     setBusy(null);
-    if (!res.ok) setError(res.error?.message ?? "Something went wrong.");
+    if (!res.ok) setError(res.error?.message ?? t("error"));
     else router.refresh();
     return res.ok;
   }
@@ -64,7 +70,7 @@ export function MembersManager({ workspaceId, members, invitations, can }: Props
 
       <section className="overflow-hidden rounded-[24px] border border-white/90 bg-white/70 backdrop-blur-xl">
         <h2 className="border-b border-line px-6 py-4 font-semibold">
-          Members <span className="font-normal text-subtle">({members.length})</span>
+          {t("title")} <span className="font-normal text-subtle">({members.length})</span>
         </h2>
         <ul className="divide-y divide-line">
           {members.map((m) => (
@@ -75,15 +81,15 @@ export function MembersManager({ workspaceId, members, invitations, can }: Props
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 truncate text-sm font-medium">
                   {m.name ?? m.email}
-                  {m.isYou ? <Badge tone="accent">You</Badge> : null}
+                  {m.isYou ? <Badge tone="accent">{t("you")}</Badge> : null}
                 </p>
                 <p className="truncate text-xs text-subtle">
-                  {m.email} · joined {dateFmt.format(new Date(m.joinedAt))}
+                  {m.email} · {t("joined", { date: dateFmt.format(new Date(m.joinedAt)) })}
                 </p>
               </div>
               {can.updateRole ? (
                 <label className="flex items-center gap-2">
-                  <span className="sr-only">Role for {m.name ?? m.email}</span>
+                  <span className="sr-only">{t("roleFor", { name: m.name ?? m.email })}</span>
                   <select
                     className={selectClass}
                     value={m.role}
@@ -99,13 +105,13 @@ export function MembersManager({ workspaceId, members, invitations, can }: Props
                   >
                     {ROLES.map((r) => (
                       <option key={r} value={r}>
-                        {ROLE_LABELS[r]}
+                        {ts(`role.${r}`)}
                       </option>
                     ))}
                   </select>
                 </label>
               ) : (
-                <Badge>{ROLE_LABELS[m.role]}</Badge>
+                <Badge>{ts(`role.${m.role}`)}</Badge>
               )}
               {can.remove ? (
                 confirmRemove === m.membershipId ? (
@@ -121,10 +127,10 @@ export function MembersManager({ workspaceId, members, invitations, can }: Props
                         setConfirmRemove(null);
                       }}
                     >
-                      {m.isYou ? "Leave" : "Remove"}
+                      {m.isYou ? t("leave") : t("remove")}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(null)}>
-                      Cancel
+                      {c("cancel")}
                     </Button>
                   </span>
                 ) : (
@@ -133,7 +139,7 @@ export function MembersManager({ workspaceId, members, invitations, can }: Props
                     variant="ghost"
                     onClick={() => setConfirmRemove(m.membershipId)}
                   >
-                    {m.isYou ? "Leave" : "Remove"}
+                    {m.isYou ? t("leave") : t("remove")}
                   </Button>
                 )
               ) : null}
@@ -145,11 +151,10 @@ export function MembersManager({ workspaceId, members, invitations, can }: Props
       {invitations ? (
         <section className="overflow-hidden rounded-[24px] border border-white/90 bg-white/70 backdrop-blur-xl">
           <h2 className="border-b border-line px-6 py-4 font-semibold">
-            Pending invitations{" "}
-            <span className="font-normal text-subtle">({invitations.length})</span>
+            {t("pending")} <span className="font-normal text-subtle">({invitations.length})</span>
           </h2>
           {invitations.length === 0 ? (
-            <p className="px-6 py-6 text-sm text-muted">No pending invitations.</p>
+            <p className="px-6 py-6 text-sm text-muted">{t("noPending")}</p>
           ) : (
             <ul className="divide-y divide-line">
               {invitations.map((inv) => (
@@ -157,11 +162,13 @@ export function MembersManager({ workspaceId, members, invitations, can }: Props
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{inv.email}</p>
                     <p className="truncate text-xs text-subtle">
-                      Invited by {inv.invitedBy?.name ?? inv.invitedBy?.email ?? "a former member"}{" "}
-                      · expires {dateFmt.format(new Date(inv.expiresAt))}
+                      {t("invitedBy", {
+                        name: inv.invitedBy?.name ?? inv.invitedBy?.email ?? t("formerMember"),
+                        date: dateFmt.format(new Date(inv.expiresAt)),
+                      })}
                     </p>
                   </div>
-                  <Badge>{ROLE_LABELS[inv.role]}</Badge>
+                  <Badge>{ts(`role.${inv.role}`)}</Badge>
                   {can.revoke ? (
                     <Button
                       size="sm"
@@ -173,7 +180,7 @@ export function MembersManager({ workspaceId, members, invitations, can }: Props
                         )
                       }
                     >
-                      Revoke
+                      {t("revoke")}
                     </Button>
                   ) : null}
                 </li>
@@ -187,6 +194,8 @@ export function MembersManager({ workspaceId, members, invitations, can }: Props
 }
 
 function InviteForm({ workspaceId, onDone }: { workspaceId: string; onDone: () => void }) {
+  const t = useTranslations("members");
+  const ts = useTranslations("settings");
   const [role, setRole] = useState<Role>("interviewer");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -216,10 +225,8 @@ function InviteForm({ workspaceId, onDone }: { workspaceId: string; onDone: () =
 
   return (
     <section className="rounded-[24px] border border-white/90 bg-white/70 backdrop-blur-xl p-6">
-      <h2 className="font-semibold">Invite someone</h2>
-      <p className="mt-1 text-sm text-muted">
-        They&apos;ll get an email with a link that works once and expires in 7 days.
-      </p>
+      <h2 className="font-semibold">{t("invite")}</h2>
+      <p className="mt-1 text-sm text-muted">{t("inviteHint")}</p>
       <form
         onSubmit={onSubmit}
         className="mt-4 grid gap-4 sm:grid-cols-[1fr_200px_auto] sm:items-end"
@@ -228,13 +235,13 @@ function InviteForm({ workspaceId, onDone }: { workspaceId: string; onDone: () =
           id="invite-email"
           name="email"
           type="email"
-          label="Email"
-          placeholder="name@company.com"
+          label={t("email")}
+          placeholder={t("emailPlaceholder")}
           required
         />
         <div className="space-y-1.5">
           <label htmlFor="invite-role" className="block text-sm font-medium">
-            Role
+            {t("role")}
           </label>
           <select
             id="invite-role"
@@ -244,16 +251,16 @@ function InviteForm({ workspaceId, onDone }: { workspaceId: string; onDone: () =
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>
-                {ROLE_LABELS[r]}
+                {ts(`role.${r}`)}
               </option>
             ))}
           </select>
         </div>
         <Button type="submit" disabled={pending} className="h-10">
-          {pending ? "Inviting…" : "Send invite"}
+          {pending ? t("inviting") : t("send")}
         </Button>
       </form>
-      <p className="mt-2 text-xs text-subtle">{ROLE_DESCRIPTIONS[role]}</p>
+      <p className="mt-2 text-xs text-subtle">{ts(`roleDesc.${role}`)}</p>
       {error ? (
         <div className="mt-4">
           <Alert>{error}</Alert>
@@ -262,14 +269,16 @@ function InviteForm({ workspaceId, onDone }: { workspaceId: string; onDone: () =
       {result ? (
         <div className="mt-4 rounded-xl border border-line bg-surface p-4">
           <p className="text-sm">
-            Invitation sent to <span className="font-medium">{result.email}</span>. You can also
-            share this link directly. It&apos;s shown only once.
+            {t.rich("sent", {
+              email: result.email,
+              b: (c) => <span className="font-medium">{c}</span>,
+            })}
           </p>
           <div className="mt-3 flex gap-2">
             <input
               readOnly
               value={result.url}
-              aria-label="Invitation link"
+              aria-label={t("link")}
               className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface-raised px-3 font-mono text-xs"
               onFocus={(e) => e.currentTarget.select()}
             />
@@ -282,7 +291,7 @@ function InviteForm({ workspaceId, onDone }: { workspaceId: string; onDone: () =
                 setCopied(true);
               }}
             >
-              {copied ? "Copied" : "Copy link"}
+              {copied ? t("copied") : t("copy")}
             </Button>
           </div>
         </div>

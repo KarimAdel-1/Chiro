@@ -1,11 +1,14 @@
 import { can } from "@ii/shared";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { PermissionDenied } from "@/components/app/permission-denied";
 import { QuestionBankEditor } from "@/components/app/question-bank-editor";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getQuestionBank } from "@/server/services/question-bank";
 
-export const metadata: Metadata = { title: "Question bank" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("settings"))("bank") };
+}
 
 /** The workspace question bank (spec 03 task 3.3). */
 export default async function QuestionBankPage({
