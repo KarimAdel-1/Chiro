@@ -6,7 +6,7 @@ inclusion: always
 
 Full spec: #[[file:docs/product/spec.md]] · Agents and the candidate score: #[[file:docs/product/agents.md]]
 
-**Kivra** is a multi-tenant SaaS for recruitment agencies, HR teams, hiring managers and interviewers. It is a **tool that makes hiring efficient and consistent; the interviewer and hiring team make every decision.** It:
+**Kiviro** is a multi-tenant SaaS for recruitment agencies, HR teams, hiring managers and interviewers. It is a **tool that makes hiring efficient and consistent; the interviewer and hiring team make every decision.** It:
 
 1. Manages candidates, CVs, applications and pipeline stages.
 2. Prepares interviews by comparing the CV with the job requirements (gaps, claims to verify, suggested questions).

@@ -26,9 +26,9 @@ test("sign in, Today, briefing, settings and sign-out", async () => {
     args: [join(dirname(fileURLToPath(import.meta.url)), "..", "..")],
     env: {
       ...(env as Record<string, string>),
-      KIVRA_API_URL: api.url,
-      KIVRA_USER_DATA: await mkdtemp(join(tmpdir(), "kivra-e2e-")),
-      KIVRA_E2E_FOLLOW_SIGN_IN: "1",
+      KIVIRO_API_URL: api.url,
+      KIVIRO_USER_DATA: await mkdtemp(join(tmpdir(), "kiviro-e2e-")),
+      KIVIRO_E2E_FOLLOW_SIGN_IN: "1",
     },
   });
   const errors: string[] = [];
@@ -42,17 +42,17 @@ test("sign in, Today, briefing, settings and sign-out", async () => {
       ? page.screenshot({ path: join(process.env.SHOTS_DIR, `desktop-${name}.png`) })
       : Promise.resolve(Buffer.alloc(0));
 
-  await expect(page.getByRole("heading", { name: "Sign in to Kivra" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to Kiviro" })).toBeVisible();
   await shot("sign-in");
 
   // No Node, no token, nothing but the two bridge functions.
   const surface = await page.evaluate(() => ({
     require: typeof (globalThis as { require?: unknown }).require,
     process: typeof (globalThis as { process?: unknown }).process,
-    bridge: Object.keys(window.kivra).sort(),
+    bridge: Object.keys(window.kiviro).sort(),
   }));
   expect(surface).toEqual({ require: "undefined", process: "undefined", bridge: ["invoke", "on"] });
-  expect(await page.evaluate(() => window.kivra.invoke("fs:read", {}))).toMatchObject({
+  expect(await page.evaluate(() => window.kiviro.invoke("fs:read", {}))).toMatchObject({
     ok: false,
   });
 
@@ -79,19 +79,19 @@ test("sign in, Today, briefing, settings and sign-out", async () => {
   await expect(page.getByText("0.1.0")).toBeVisible();
   await shot("settings");
 
-  // "Open in Kivra" from the web app's launch page: the link Windows hands to the running app
+  // "Open in Kiviro" from the web app's launch page: the link Windows hands to the running app
   // (second-instance argv) opens that interview's briefing.
   await app.evaluate(({ app: electronApp }, link) => {
-    electronApp.emit("second-instance", {}, ["kivra.exe", link], "");
-  }, `kivra://interview/${INTERVIEW}?workspace=${WS}`);
+    electronApp.emit("second-instance", {}, ["kiviro.exe", link], "");
+  }, `kiviro://interview/${INTERVIEW}?workspace=${WS}`);
   await expect(page.getByText("Walk me through a checkout outage you handled.")).toBeVisible();
   // A link to a workspace the user isn't in is refused with a message.
   await app.evaluate(({ app: electronApp }, link) => {
-    electronApp.emit("second-instance", {}, ["kivra.exe", link], "");
-  }, `kivra://interview/${INTERVIEW}?workspace=33333333-3333-4333-8333-333333333333`);
+    electronApp.emit("second-instance", {}, ["kiviro.exe", link], "");
+  }, `kiviro://interview/${INTERVIEW}?workspace=33333333-3333-4333-8333-333333333333`);
   await expect(page.getByRole("alert")).toContainText("workspace you aren't a member of");
   await page.getByRole("button", { name: "Sign out" }).last().click();
-  await expect(page.getByRole("heading", { name: "Sign in to Kivra" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to Kiviro" })).toBeVisible();
 
   // New windows and navigation away from the app's own page are refused (checked last: a
   // cancelled navigation leaves Playwright waiting on the page).
@@ -106,7 +106,7 @@ test("sign in, Today, briefing, settings and sign-out", async () => {
   expect(url).toMatch(/^app:\/\/renderer\//);
 
   expect(api.seen.userAgent.length).toBeGreaterThan(0);
-  expect(api.seen.userAgent.every((ua) => ua === "KivraDesktop/0.1.0")).toBe(true);
+  expect(api.seen.userAgent.every((ua) => ua === "KiviroDesktop/0.1.0")).toBe(true);
   expect(errors).toEqual([]);
   await app.close();
 });

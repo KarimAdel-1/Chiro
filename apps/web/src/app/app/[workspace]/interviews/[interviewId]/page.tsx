@@ -211,11 +211,11 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
                   className="flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-[#26262c]"
                 >
                   <Icon name="desktop" className="h-4 w-4" />
-                  {i.status === "in_progress" ? "Open in Kivra" : "Start in Kivra"}
+                  {i.status === "in_progress" ? "Open in Kiviro" : "Start in Kiviro"}
                 </a>
               ) : null}
               <span className="text-[12px] text-subtle">
-                Opens the Kivra app in a new tab; it records beside your call
+                Opens the Kiviro app in a new tab; it records beside your call
               </span>
               {notice ? <CopyNoticeLine line={notice.line} version={notice.version} /> : null}
             </span>

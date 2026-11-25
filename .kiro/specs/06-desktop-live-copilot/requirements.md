@@ -49,7 +49,7 @@ Sources of truth:
 
 ## Decisions recorded in this spec
 
-- **D1. Desktop sign-in.** The app opens the system browser at the web app's desktop sign-in page with a PKCE challenge. After sign-in, the web app returns a one-time code to the app through `kivra://auth`; the app exchanges code plus verifier for a Better Auth session token used with Better Auth's `bearer` plugin. Desktop sessions are ordinary Better Auth sessions (revocable, listed with the user's sessions), so no custom token table is needed. Only the short-lived codes get a small table. _Confirmed by the owner, 17 Nov 2026 ("confirm")._
+- **D1. Desktop sign-in.** The app opens the system browser at the web app's desktop sign-in page with a PKCE challenge. After sign-in, the web app returns a one-time code to the app through `kiviro://auth`; the app exchanges code plus verifier for a Better Auth session token used with Better Auth's `bearer` plugin. Desktop sessions are ordinary Better Auth sessions (revocable, listed with the user's sessions), so no custom token table is needed. Only the short-lived codes get a small table. _Confirmed by the owner, 17 Nov 2026 ("confirm")._
 - **D2. Who runs a session.** Only a member assigned to the interview as interviewer can open its briefing, confirm consent, start capture, mint an STT token and join its socket. Owners and recruiters who aren't assigned can't (spec.md §2). _Confirmed by the owner, 17 Nov 2026 ("confirm")._
 - **D3. Consent mode default.** A new workspace defaults to **explicit agreement**; the owner can switch to **notice only**. The default wording is a placeholder labelled "not legal advice" (spec.md §14 item 10). _Confirmed by the owner, 17 Nov 2026 ("confirm")._
 - **D4. Retention defaults.** Recording on, recordings kept 90 days, transcripts kept 365 days, practice data kept 7 days (FR-902, FR-1704; spec.md §14 item 6). _Confirmed by the owner, 17 Nov 2026 ("confirm")._
@@ -99,12 +99,12 @@ Numbers in `spikes/desktop-capture/README.md` and the dev log. The latency budge
 
 ### Requirement 1: Desktop sign-in through the browser
 
-**User story:** As an interviewer, I want to sign in to the desktop app with my existing Kivra account, so that I don't keep a second password and the app can do only what my account may do.
+**User story:** As an interviewer, I want to sign in to the desktop app with my existing Kiviro account, so that I don't keep a second password and the app can do only what my account may do.
 
 #### Acceptance criteria
 
 1. WHEN the interviewer clicks "Sign in" in the desktop app THEN the app SHALL open the system browser at the web app's desktop sign-in page with a PKCE S256 code challenge and a random `state`, and SHALL NOT show a password field of its own (FR-501, D1).
-2. WHEN the interviewer finishes signing in in the browser THEN the web app SHALL redirect to `kivra://auth` with a one-time code and the same `state`; the app SHALL check the `state` and exchange the code plus the PKCE verifier for a desktop session token.
+2. WHEN the interviewer finishes signing in in the browser THEN the web app SHALL redirect to `kiviro://auth` with a one-time code and the same `state`; the app SHALL check the `state` and exchange the code plus the PKCE verifier for a desktop session token.
 3. The one-time code SHALL expire after 60 seconds, SHALL work once, and SHALL be stored only as a hash. A reused, expired or mismatched code SHALL be refused with `DESKTOP_CODE_INVALID` and no token.
 4. The desktop session SHALL be a Better Auth session sent as a bearer token, revocable like any other session, and stored on the computer only through Electron `safeStorage`. It SHALL NOT be written to logs, to clear-text files or to the renderer's storage.
 5. Every API call and the realtime socket SHALL authenticate with that token and pass the same checks as a browser session: membership, role permission, resource assignment, Zod validation and tenant scope.

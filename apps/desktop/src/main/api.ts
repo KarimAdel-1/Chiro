@@ -1,6 +1,6 @@
 /**
  * The desktop app's HTTP client (main only). Every request carries the bearer token and the
- * `KivraDesktop/<version>` User-Agent; a 401 means the token was revoked or expired, so the
+ * `KiviroDesktop/<version>` User-Agent; a 401 means the token was revoked or expired, so the
  * caller signs the app out (Req 1.6). Error bodies keep only the code and the safe message.
  */
 
@@ -30,7 +30,7 @@ export function createApiClient(opts: {
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const token = await opts.getToken();
     const headers: Record<string, string> = {
-      "user-agent": `KivraDesktop/${opts.version}`,
+      "user-agent": `KiviroDesktop/${opts.version}`,
       accept: "application/json",
     };
     if (token) headers.authorization = `Bearer ${token}`;
@@ -44,7 +44,7 @@ export function createApiClient(opts: {
         redirect: "error",
       });
     } catch {
-      throw new ApiError(0, "NETWORK", "Can't reach Kivra. Check your connection.");
+      throw new ApiError(0, "NETWORK", "Can't reach Kiviro. Check your connection.");
     }
     const json = (await res.json().catch(() => null)) as {
       error?: { code?: string; message?: string };

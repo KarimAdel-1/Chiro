@@ -44,7 +44,7 @@ const config: NextConfig = {
   outputFileTracingIncludes: {
     "/api/v1/workspaces/[workspaceId]/interviews/[interviewId]/report-pdf": [
       "./src/server/pdf/assets/**",
-      "./src/assets/kivra-mark-128.png",
+      "./src/assets/kiviro-mark-128.png",
     ],
   },
   // Serve images as-is. The only next/image use is the small logo PNG, and image optimization

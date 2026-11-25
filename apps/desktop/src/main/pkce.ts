@@ -26,7 +26,7 @@ export function signInUrl(apiUrl: string, p: Pick<Pkce, "challenge" | "state">):
 }
 
 /**
- * Parse `kivra://auth?code=…&state=…`. Anything else, or a state that doesn't match the pending
+ * Parse `kiviro://auth?code=…&state=…`. Anything else, or a state that doesn't match the pending
  * sign-in, is refused (a link opened by another page can't sign the app in).
  */
 export function parseAuthCallback(
@@ -39,7 +39,7 @@ export function parseAuthCallback(
   } catch {
     return { ok: false, reason: "malformed" };
   }
-  if (u.protocol !== "kivra:" || u.hostname !== "auth") return { ok: false, reason: "not_auth" };
+  if (u.protocol !== "kiviro:" || u.hostname !== "auth") return { ok: false, reason: "not_auth" };
   const code = u.searchParams.get("code");
   const state = u.searchParams.get("state");
   if (!code || !/^[A-Za-z0-9_-]{32,128}$/.test(code)) return { ok: false, reason: "malformed" };

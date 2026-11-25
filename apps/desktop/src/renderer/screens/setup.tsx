@@ -24,10 +24,10 @@ type CaptureEvent = {
 
 const FAILURES: Record<NonNullable<CaptureEvent["failure"]>, string> = {
   mic_denied:
-    "Kivra can't use the microphone. Allow microphone access in Windows Settings → Privacy → Microphone, then check again.",
+    "Kiviro can't use the microphone. Allow microphone access in Windows Settings → Privacy → Microphone, then check again.",
   mic_missing: "No microphone found. Plug one in or pick another in the list, then check again.",
   system_unavailable:
-    "Kivra can't hear the call's audio. Make sure the call plays through this computer's default output, then check again.",
+    "Kiviro can't hear the call's audio. Make sure the call plays through this computer's default output, then check again.",
   audio_failed: "The audio check stopped. Check again.",
 };
 
@@ -201,7 +201,7 @@ export function Setup({
               [
                 "video_call",
                 "Video call",
-                "Any meeting app. Kivra hears the call's audio and your microphone; no bot joins.",
+                "Any meeting app. Kiviro hears the call's audio and your microphone; no bot joins.",
               ],
               ["in_person", "In person", "One microphone in the room."],
             ] as const
@@ -334,9 +334,9 @@ export function Setup({
         <Panel className="p-5 sm:p-6" label="Screen sharing">
           <PanelHeader title="Screen sharing" />
           <p className="mt-3 text-[13px] leading-relaxed text-muted">
-            On this computer Kivra can&apos;t hide its window from screen sharing. If you share your
-            whole screen during the interview, the candidate may see the copilot. Share a single
-            window instead.
+            On this computer Kiviro can&apos;t hide its window from screen sharing. If you share
+            your whole screen during the interview, the candidate may see the copilot. Share a
+            single window instead.
           </p>
           <label className="mt-4 flex items-start gap-3 text-[13px]">
             <input

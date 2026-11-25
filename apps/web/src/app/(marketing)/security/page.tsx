@@ -15,7 +15,7 @@ import { ButtonLink } from "@/components/ui";
 export const metadata: Metadata = {
   title: "Security & privacy",
   description:
-    "How Kivra protects candidate data: consent, tenant isolation, encryption, short-lived access and people-in-the-loop decisions.",
+    "How Kiviro protects candidate data: consent, tenant isolation, encryption, short-lived access and people-in-the-loop decisions.",
 };
 
 const COMMITMENTS = [

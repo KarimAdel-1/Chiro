@@ -4,8 +4,8 @@ import { WebSocketServer } from "ws";
 import type { AddressInfo } from "node:net";
 
 /**
- * A loopback stand-in for the Kivra API with just the routes the desktop shell uses (task 22.5).
- * The sign-in page answers with the `kivra://auth` redirect the real page opens; the exchange
+ * A loopback stand-in for the Kiviro API with just the routes the desktop shell uses (task 22.5).
+ * The sign-in page answers with the `kiviro://auth` redirect the real page opens; the exchange
  * checks the PKCE verifier against the challenge it saw.
  */
 
@@ -111,7 +111,7 @@ export async function startStubApi(): Promise<StubApi> {
       if (url.pathname === "/desktop/sign-in") {
         challenge = url.searchParams.get("challenge") ?? "";
         res.writeHead(302, {
-          location: `kivra://auth?code=${code}&state=${url.searchParams.get("state")}`,
+          location: `kiviro://auth?code=${code}&state=${url.searchParams.get("state")}`,
         });
         return res.end();
       }

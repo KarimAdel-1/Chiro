@@ -62,7 +62,7 @@ export function AppShell({
           <Link href={base} className="flex shrink-0 items-center gap-2" title={workspace.name}>
             <LogoMark className="h-7 w-7" />
             <span className="text-[17px] font-semibold tracking-[-0.035em] md:hidden lg:inline">
-              Kivra
+              Kiviro
             </span>
           </Link>
 

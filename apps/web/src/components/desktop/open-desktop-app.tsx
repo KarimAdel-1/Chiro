@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-/** Hands the one-time code to the desktop app through its `kivra://` link (spec 06 D1). */
+/** Hands the one-time code to the desktop app through its `kiviro://` link (spec 06 D1). */
 export function OpenDesktopApp({ href }: { href: string }) {
   useEffect(() => {
     window.location.href = href;
@@ -12,7 +12,7 @@ export function OpenDesktopApp({ href }: { href: string }) {
       href={href}
       className="mt-6 inline-flex h-11 items-center rounded-full bg-ink px-5 text-[14px] font-medium text-white hover:bg-[#26262c]"
     >
-      Open Kivra
+      Open Kiviro
     </a>
   );
 }

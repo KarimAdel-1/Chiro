@@ -147,7 +147,7 @@ describe("readCv: extract, check, OCR (task 14.2–14.3)", () => {
         await readCv(deps(reader), ctx, DOC, files.scanned.bytes, files.scanned.mime),
       ).toMatchObject({ ok: false, code });
     }
-  });
+  }, 30_000); // renders the scan three times
 
   it("an unreadable page or OCR text that is itself garbage: ocr_unreadable", async () => {
     const blank = recordedReader({

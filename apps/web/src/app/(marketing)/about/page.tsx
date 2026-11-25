@@ -12,7 +12,7 @@ import { ButtonLink } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "About",
-  description: "Why we're building Kivra, and the principles behind it.",
+  description: "Why we're building Kiviro, and the principles behind it.",
 };
 
 const ROADMAP = [
@@ -51,9 +51,9 @@ export default function AboutPage() {
   return (
     <>
       <SplitHero
-        label="About Kivra"
+        label="About Kiviro"
         title="The interview copilot we wished we had"
-        description="Interviews are where hiring decisions are made, yet most are run from memory and judged by gut feeling. Kivra prepares, listens and gathers evidence, while people stay in charge."
+        description="Interviews are where hiring decisions are made, yet most are run from memory and judged by gut feeling. Kiviro prepares, listens and gathers evidence, while people stay in charge."
         actions={
           <>
             <ButtonLink href="/sign-up">Try it free</ButtonLink>

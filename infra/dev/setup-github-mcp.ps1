@@ -2,13 +2,13 @@
 #   powershell -ExecutionPolicy Bypass -File infra\dev\setup-github-mcp.ps1
 #
 # 1. Asks for a fine-grained GitHub token (input hidden; never printed, logged or saved to a file).
-# 2. Checks the token can read KarimAdel-1/Kivra and its Actions runs.
+# 2. Checks the token can read KarimAdel-1/Kiviro and its Actions runs.
 # 3. Stores it in the user environment variable GITHUB_MCP_TOKEN.
 # 4. Creates .kiro/settings/mcp.json, which references ${GITHUB_MCP_TOKEN} and holds no secret.
 # The token is NOT put in .env: Kiro doesn't read .env for MCP servers.
 
 $ErrorActionPreference = 'Stop'
-$repo = 'KarimAdel-1/Kivra'
+$repo = 'KarimAdel-1/Kiviro'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $configPath = Join-Path $root '.kiro\settings\mcp.json'
 
@@ -38,7 +38,7 @@ if ($token -notmatch '^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$') {
 }
 
 # Check the token works before saving it.
-$headers = @{ Authorization = "Bearer $token"; 'User-Agent' = 'kivra-setup'; Accept = 'application/vnd.github+json' }
+$headers = @{ Authorization = "Bearer $token"; 'User-Agent' = 'kiviro-setup'; Accept = 'application/vnd.github+json' }
 try {
   $null = Invoke-RestMethod -UseBasicParsing -TimeoutSec 30 -Headers $headers "https://api.github.com/repos/$repo"
   $runs = Invoke-RestMethod -UseBasicParsing -TimeoutSec 30 -Headers $headers "https://api.github.com/repos/$repo/actions/runs?per_page=1"

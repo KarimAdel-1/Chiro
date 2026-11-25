@@ -2,7 +2,7 @@
 //   dist/main.cjs, dist/preload.cjs, dist/renderer/{index.html,renderer.js,styles.css,…}
 //   node build.mjs          build
 //   node build.mjs --win    and the Windows installer in release/ (task 26, D23): NSIS, per-user,
-//                           no admin rights, unsigned, the kivra:// scheme registered, a SHA-256
+//                           no admin rights, unsigned, the kiviro:// scheme registered, a SHA-256
 //                           file and third-party notices. Structure after Jitsi Meet Electron's
 //                           electron-builder setup (protocols at install time); our own config.
 // After building, the output is scanned (task 22.4): a key-shaped string or the provider key's
@@ -54,8 +54,8 @@ const results = await Promise.all([
     target: "node22",
     external: ["electron"],
     define: {
-      __KIVRA_API_URL__: JSON.stringify(apiUrl),
-      __KIVRA_REALTIME_URL__: JSON.stringify(realtimeUrl),
+      __KIVIRO_API_URL__: JSON.stringify(apiUrl),
+      __KIVIRO_REALTIME_URL__: JSON.stringify(realtimeUrl),
     },
   }),
   build({
@@ -109,7 +109,10 @@ await writeFile(join(out, "renderer", "styles.css"), css.css);
 await copyFile(join(src, "renderer", "index.html"), join(out, "renderer", "index.html"));
 for (const f of ["index.html", "tap-worklet.js"])
   await copyFile(join(src, "capture", f), join(out, "renderer", "capture", f));
-await copyFile(join(web, "src", "assets", "kivra-mark-128.png"), join(out, "renderer", "mark.png"));
+await copyFile(
+  join(web, "src", "assets", "kiviro-mark-128.png"),
+  join(out, "renderer", "mark.png"),
+);
 await copyFile(
   join(web, "node_modules", "geist", "dist", "fonts", "geist-sans", "Geist-Variable.woff2"),
   join(out, "renderer", "fonts", "Geist-Variable.woff2"),
@@ -193,11 +196,11 @@ async function packageWindows(metafiles) {
     join(stage, "package.json"),
     JSON.stringify(
       {
-        name: "kivra",
-        productName: "Kivra",
+        name: "kiviro",
+        productName: "Kiviro",
         version: pkg.version,
-        description: "Kivra: interview copilot for the desktop.",
-        author: "Kivra",
+        description: "Kiviro: interview copilot for the desktop.",
+        author: "Kiviro",
         license: pkg.license,
         main: "dist/main.cjs",
       },
@@ -211,9 +214,9 @@ async function packageWindows(metafiles) {
     targets: Platform.WINDOWS.createTarget(["nsis"], 1 /* x64 */),
     publish: "never",
     config: {
-      appId: "app.kivra.desktop",
-      productName: "Kivra",
-      artifactName: "Kivra-Setup-${version}.${ext}",
+      appId: "app.kiviro.desktop",
+      productName: "Kiviro",
+      artifactName: "Kiviro-Setup-${version}.${ext}",
       directories: { output: join(here, "release") },
       files: ["dist/**/*", "package.json", "THIRD_PARTY_NOTICES.txt"],
       extraResources: [{ from: "THIRD_PARTY_NOTICES.txt", to: "THIRD_PARTY_NOTICES.txt" }],
@@ -222,8 +225,8 @@ async function packageWindows(metafiles) {
       ).version,
       npmRebuild: false,
       asar: true,
-      // Registered at install time, so the browser's "Open Kivra?" works before the first launch.
-      protocols: [{ name: "Kivra", schemes: ["kivra"] }],
+      // Registered at install time, so the browser's "Open Kiviro?" works before the first launch.
+      protocols: [{ name: "Kiviro", schemes: ["kiviro"] }],
       win: {
         icon: join(web, "src", "app", "icon.png"),
         // Unsigned for now (D23): SmartScreen shows "More info → Run anyway".
@@ -236,7 +239,7 @@ async function packageWindows(metafiles) {
         allowToChangeInstallationDirectory: false,
         createDesktopShortcut: true,
         createStartMenuShortcut: true,
-        shortcutName: "Kivra",
+        shortcutName: "Kiviro",
         license: undefined,
       },
     },

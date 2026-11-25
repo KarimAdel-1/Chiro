@@ -20,7 +20,7 @@ const cipher = {
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
 async function newStore(channels: ("mic" | "system")[] = ["mic"]) {
-  const base = await mkdtemp(join(tmpdir(), "kivra-rec-"));
+  const base = await mkdtemp(join(tmpdir(), "kiviro-rec-"));
   const store = await SessionStore.create(
     base,
     {

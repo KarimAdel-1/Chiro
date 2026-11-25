@@ -69,7 +69,7 @@ export function ComparisonGrid({
       <Panel className="p-5 sm:p-6">
         <PanelHeader
           title={`Compare candidates · ${view.role.title}`}
-          subtitle="Confirmed ratings only, in the order you picked. Kivra never ranks candidates or picks one; your team decides."
+          subtitle="Confirmed ratings only, in the order you picked. Kiviro never ranks candidates or picks one; your team decides."
           action={
             view.canSummarise ? (
               <button

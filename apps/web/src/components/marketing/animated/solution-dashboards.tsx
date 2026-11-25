@@ -45,7 +45,7 @@ function Shell({ action, activeIcon }: { action: string; activeIcon: number }) {
     <div className="flex items-center justify-between gap-4 border-b border-black/[0.04] px-5 py-3.5">
       <div className="flex items-center gap-2 text-[13px] font-semibold tracking-tight">
         <LogoMark className="h-5 w-5" />
-        <span className="hidden sm:inline">Kivra</span>
+        <span className="hidden sm:inline">Kiviro</span>
       </div>
       <div className="hidden items-center gap-1.5 md:flex">
         {icons.map((ic, i) =>

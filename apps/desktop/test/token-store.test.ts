@@ -13,7 +13,7 @@ const cipher = (available = true): Cipher => ({
 
 describe("token store (Req 1.4)", () => {
   it("keeps the token encrypted on disk, survives a restart, and clears", async () => {
-    const file = join(await mkdtemp(join(tmpdir(), "kivra-")), "session.bin");
+    const file = join(await mkdtemp(join(tmpdir(), "kiviro-")), "session.bin");
     await new TokenStore(file, cipher()).set("tok_abcdef123456");
     expect((await readFile(file)).toString()).not.toContain("tok_abcdef123456");
     const again = new TokenStore(file, cipher());
@@ -23,7 +23,7 @@ describe("token store (Req 1.4)", () => {
   });
 
   it("refuses to store without the OS key store", async () => {
-    const file = join(await mkdtemp(join(tmpdir(), "kivra-")), "session.bin");
+    const file = join(await mkdtemp(join(tmpdir(), "kiviro-")), "session.bin");
     await expect(new TokenStore(file, cipher(false)).set("t")).rejects.toThrow();
   });
 });

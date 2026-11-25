@@ -627,7 +627,7 @@ function ApproveShare() {
         className="flex items-center gap-2 rounded-[14px] border border-white/80 bg-white/95 p-2 pl-3 text-[11.5px]"
       >
         <Icon name="globe" className="h-4 w-4 text-subtle" />
-        <span className="flex-1 truncate font-mono text-muted">kivra.app/r/8f2k…</span>
+        <span className="flex-1 truncate font-mono text-muted">kiviro.app/r/8f2k…</span>
         <motion.span
           initial={{ backgroundColor: "#0d0d10" }}
           animate={{ backgroundColor: ["#0d0d10", "#11743d"] }}

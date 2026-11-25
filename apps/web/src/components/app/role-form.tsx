@@ -184,7 +184,7 @@ export function RoleFormDialog({
         <SelectInput
           name="interviewLanguage"
           label="Interview language"
-          hint="Kivra writes plans, live suggestions and reports in this language."
+          hint="Kiviro writes plans, live suggestions and reports in this language."
           defaultValue={initial.interviewLanguage}
           error={fields.interviewLanguage}
         >

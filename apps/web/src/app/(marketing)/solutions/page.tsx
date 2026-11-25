@@ -13,7 +13,7 @@ import { SOLUTIONS } from "@/lib/content/solutions";
 export const metadata: Metadata = {
   title: "Solutions",
   description:
-    "Kivra for recruitment agencies, in-house HR teams, hiring managers and interviewers.",
+    "Kiviro for recruitment agencies, in-house HR teams, hiring managers and interviewers.",
 };
 
 const TILE: Record<string, string> = {

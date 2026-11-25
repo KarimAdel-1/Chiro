@@ -52,7 +52,7 @@ test.afterEach(async () => {
 });
 
 async function launch(extra: Record<string, string> = {}) {
-  const dir = await mkdtemp(join(tmpdir(), "kivra-cap-"));
+  const dir = await mkdtemp(join(tmpdir(), "kiviro-cap-"));
   const wav = join(dir, "tone.wav");
   await writeFile(wav, toneWav());
   const { ELECTRON_RUN_AS_NODE: _drop, ...env } = process.env;
@@ -60,12 +60,12 @@ async function launch(extra: Record<string, string> = {}) {
     args: [join(dirname(fileURLToPath(import.meta.url)), "..", "..")],
     env: {
       ...(env as Record<string, string>),
-      KIVRA_API_URL: api.url,
-      KIVRA_REALTIME_URL: api.realtimeUrl,
-      KIVRA_USER_DATA: join(dir, "profile"),
-      KIVRA_E2E_FOLLOW_SIGN_IN: "1",
-      KIVRA_FAKE_MEDIA: "1",
-      KIVRA_FAKE_AUDIO_FILE: wav,
+      KIVIRO_API_URL: api.url,
+      KIVIRO_REALTIME_URL: api.realtimeUrl,
+      KIVIRO_USER_DATA: join(dir, "profile"),
+      KIVIRO_E2E_FOLLOW_SIGN_IN: "1",
+      KIVIRO_FAKE_MEDIA: "1",
+      KIVIRO_FAKE_AUDIO_FILE: wav,
       ...extra,
     },
   });
@@ -88,7 +88,7 @@ const protectedNow = (app: Awaited<ReturnType<typeof launch>>["app"]) =>
   );
 
 test("a failed screen-share self-check blocks Start until acknowledged", async () => {
-  const { app, page } = await launch({ KIVRA_E2E_PROTECTION: "fail" });
+  const { app, page } = await launch({ KIVIRO_E2E_PROTECTION: "fail" });
   const start = page.getByRole("button", { name: "Start", exact: true });
   await page.getByRole("button", { name: "The candidate agreed" }).click();
   await expect(page.getByText(/can.t hide its window from screen sharing/)).toBeVisible();
@@ -104,7 +104,7 @@ test("a failed screen-share self-check blocks Start until acknowledged", async (
 });
 
 test("in person: audio check, consent, live transcript, End", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "kivra-cap-"));
+  const dir = await mkdtemp(join(tmpdir(), "kiviro-cap-"));
   const wav = join(dir, "tone.wav");
   await writeFile(wav, toneWav());
   const { ELECTRON_RUN_AS_NODE: _drop, ...env } = process.env;
@@ -112,12 +112,12 @@ test("in person: audio check, consent, live transcript, End", async () => {
     args: [join(dirname(fileURLToPath(import.meta.url)), "..", "..")],
     env: {
       ...(env as Record<string, string>),
-      KIVRA_API_URL: api.url,
-      KIVRA_REALTIME_URL: api.realtimeUrl,
-      KIVRA_USER_DATA: join(dir, "profile"),
-      KIVRA_E2E_FOLLOW_SIGN_IN: "1",
-      KIVRA_FAKE_MEDIA: "1",
-      KIVRA_FAKE_AUDIO_FILE: wav,
+      KIVIRO_API_URL: api.url,
+      KIVIRO_REALTIME_URL: api.realtimeUrl,
+      KIVIRO_USER_DATA: join(dir, "profile"),
+      KIVIRO_E2E_FOLLOW_SIGN_IN: "1",
+      KIVIRO_FAKE_MEDIA: "1",
+      KIVIRO_FAKE_AUDIO_FILE: wav,
     },
   });
   const errors: string[] = [];

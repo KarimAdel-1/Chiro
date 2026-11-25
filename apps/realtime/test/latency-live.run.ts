@@ -165,7 +165,7 @@ const dbOf = (b: Buffer) => {
 
 /** The candidate's answers as 24 kHz PCM, synthesised once and cached outside the repo. */
 async function answerAudio(text: string): Promise<Buffer> {
-  const dir = join(tmpdir(), "kivra-latency-audio");
+  const dir = join(tmpdir(), "kiviro-latency-audio");
   await mkdir(dir, { recursive: true });
   const file = join(
     dir,
@@ -243,9 +243,9 @@ afterAll(async () => {
   await server?.stop();
   await database.close();
   if (LIVE) {
-    await writeFile(join(tmpdir(), "kivra-latency-report.json"), JSON.stringify(report, null, 2));
+    await writeFile(join(tmpdir(), "kiviro-latency-report.json"), JSON.stringify(report, null, 2));
     console.warn(
-      `report: ${join(tmpdir(), "kivra-latency-report.json")}\n${JSON.stringify(report, null, 2)}`,
+      `report: ${join(tmpdir(), "kiviro-latency-report.json")}\n${JSON.stringify(report, null, 2)}`,
     );
   }
 });

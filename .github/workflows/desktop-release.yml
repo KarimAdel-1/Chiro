@@ -30,7 +30,7 @@ jobs:
       - run: pnpm --filter @ii/desktop build:win
       - uses: actions/upload-artifact@v4
         with:
-          name: kivra-windows-installer
+          name: kiviro-windows-installer
           path: |
             apps/desktop/release/*.exe
             apps/desktop/release/*.sha256
@@ -49,7 +49,7 @@ jobs:
               exit 1
             fi
           else
-            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Kivra desktop $TAG" \
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Kiviro desktop $TAG" \
               --notes "Windows installer (unsigned, per-user). Check the SHA-256 file before installing."
           fi
           gh release upload "$TAG" apps/desktop/release/*.exe apps/desktop/release/*.sha256 --clobber

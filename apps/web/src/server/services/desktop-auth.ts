@@ -17,7 +17,7 @@ import { getBetterAuth } from "../auth/better-auth";
 
 /**
  * Desktop sign-in (spec 06 D1, Req 1): the app opens the system browser with a PKCE S256
- * challenge; the signed-in web app returns a one-time code to `kivra://auth`; the app exchanges
+ * challenge; the signed-in web app returns a one-time code to `kiviro://auth`; the app exchanges
  * code + verifier for an ordinary Better Auth session token, used with the `bearer` plugin.
  * Desktop sessions are revocable and listed with the user's other sessions.
  */
@@ -40,7 +40,7 @@ export async function createDesktopCode(
   return code;
 }
 
-/** The app version from a `KivraDesktop/<version>` user agent, for the audit (no other detail). */
+/** The app version from a `KiviroDesktop/<version>` user agent, for the audit (no other detail). */
 export function desktopVersion(userAgent: string | null): string | null {
   if (!userAgent?.startsWith(DESKTOP_USER_AGENT_PREFIX)) return null;
   return userAgent.slice(DESKTOP_USER_AGENT_PREFIX.length).split(/\s/)[0]!.slice(0, 32) || null;
@@ -139,7 +139,7 @@ export async function getDesktopPresence(
 
 /**
  * Sign the desktop app out from the web (spec 06 Req 1.6, 1.7): revokes every unexpired
- * `KivraDesktop/` session of this user. A capture in progress then follows D24 (live text stops
+ * `KiviroDesktop/` session of this user. A capture in progress then follows D24 (live text stops
  * at once, recording within 5 minutes). Audited as `desktop.token_revoked` with a count only.
  */
 export async function revokeAllDesktopSessions(

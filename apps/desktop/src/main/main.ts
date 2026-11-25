@@ -45,18 +45,18 @@ import { TokenStore } from "./token-store";
 const dev = !app.isPackaged;
 // The servers come from the build (build.mjs); only a development run may override them, so a
 // local environment variable can't send a packaged app's sign-in or token elsewhere.
-const API_URL = (dev && process.env.KIVRA_API_URL) || __KIVRA_API_URL__;
-const REALTIME_URL = (dev && process.env.KIVRA_REALTIME_URL) || __KIVRA_REALTIME_URL__;
+const API_URL = (dev && process.env.KIVIRO_API_URL) || __KIVIRO_API_URL__;
+const REALTIME_URL = (dev && process.env.KIVIRO_REALTIME_URL) || __KIVIRO_REALTIME_URL__;
 // Tests point the app at a throwaway profile; packaged builds always use the real one.
-if (dev && process.env.KIVRA_USER_DATA) app.setPath("userData", process.env.KIVRA_USER_DATA);
+if (dev && process.env.KIVIRO_USER_DATA) app.setPath("userData", process.env.KIVIRO_USER_DATA);
 // Tests only: Chromium's synthetic microphone (a tone) instead of a real device.
-if (dev && process.env.KIVRA_FAKE_MEDIA === "1") {
+if (dev && process.env.KIVIRO_FAKE_MEDIA === "1") {
   app.commandLine.appendSwitch("use-fake-device-for-media-stream");
   app.commandLine.appendSwitch("use-fake-ui-for-media-stream");
-  if (process.env.KIVRA_FAKE_AUDIO_FILE)
+  if (process.env.KIVIRO_FAKE_AUDIO_FILE)
     app.commandLine.appendSwitch(
       "use-file-for-fake-audio-capture",
-      process.env.KIVRA_FAKE_AUDIO_FILE,
+      process.env.KIVIRO_FAKE_AUDIO_FILE,
     );
 }
 
@@ -86,13 +86,13 @@ const TYPES: Record<string, string> = {
 protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
-app.userAgentFallback = `KivraDesktop/${app.getVersion()}`;
+app.userAgentFallback = `KiviroDesktop/${app.getVersion()}`;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
 if (process.defaultApp && process.argv[1])
-  app.setAsDefaultProtocolClient("kivra", process.execPath, [process.argv[1]]);
-else app.setAsDefaultProtocolClient("kivra");
+  app.setAsDefaultProtocolClient("kiviro", process.execPath, [process.argv[1]]);
+else app.setAsDefaultProtocolClient("kiviro");
 
 let win: BrowserWindow | null = null;
 let captureWin: BrowserWindow | null = null;
@@ -113,7 +113,7 @@ const keyCipher = {
   encrypt: (s: string) => safeStorage.encryptString(s),
   decrypt: (b: Buffer) => safeStorage.decryptString(b),
 };
-// %APPDATA%/Kivra/sessions/<sessionId>/<channel>/ (design "Local store and upload").
+// %APPDATA%/Kiviro/sessions/<sessionId>/<channel>/ (design "Local store and upload").
 const SESSIONS_DIR = join(app.getPath("userData"), "sessions");
 const RECEIPTS_DIR = join(app.getPath("userData"), "receipts");
 
@@ -123,11 +123,11 @@ const controller = new DesktopController({
   tokens,
   prefs,
   openExternal: async (url) => {
-    if (dev && process.env.KIVRA_E2E_FOLLOW_SIGN_IN === "1") return followRedirect(url);
+    if (dev && process.env.KIVIRO_E2E_FOLLOW_SIGN_IN === "1") return followRedirect(url);
     // Dev and tests only: hand the sign-in URL to the test, which signs in with its own browser
-    // and delivers the kivra:// callback the way Windows does (second-instance argv).
-    if (dev && process.env.KIVRA_E2E_SIGN_IN_URL_FILE)
-      return writeFile(process.env.KIVRA_E2E_SIGN_IN_URL_FILE, url);
+    // and delivers the kiviro:// callback the way Windows does (second-instance argv).
+    if (dev && process.env.KIVIRO_E2E_SIGN_IN_URL_FILE)
+      return writeFile(process.env.KIVIRO_E2E_SIGN_IN_URL_FILE, url);
     await shell.openExternal(url);
   },
   emitAuth: (state) => {
@@ -178,7 +178,7 @@ const capture = new CaptureController({
       workspaceId,
       sessionId,
       getToken: () => tokens.get(),
-      userAgent: `KivraDesktop/${app.getVersion()}`,
+      userAgent: `KiviroDesktop/${app.getVersion()}`,
       events: { onMessage, onState },
     }),
   stt: ({ mint, onPartial, onFinal, onState }) =>
@@ -267,7 +267,7 @@ async function followRedirect(url: string) {
   if (location) await controller.handleProtocolUrl(location);
 }
 
-/** An "Open in Kivra" link from the web app, until the signed-in renderer takes it. */
+/** An "Open in Kiviro" link from the web app, until the signed-in renderer takes it. */
 let pendingOpen: OpenInterview | null = null;
 
 function handleLink(url: string) {
@@ -286,7 +286,7 @@ function handleLink(url: string) {
 }
 
 function handleArgv(argv: string[]) {
-  const url = argv.find((a) => a.startsWith("kivra://"));
+  const url = argv.find((a) => a.startsWith("kiviro://"));
   if (url) handleLink(url);
 }
 
@@ -329,7 +329,7 @@ function registerIpc() {
       return r;
     },
     "capture:protectionCheck": async () => {
-      if (dev && process.env.KIVRA_E2E_PROTECTION === "fail") return { protected: false };
+      if (dev && process.env.KIVIRO_E2E_PROTECTION === "fail") return { protected: false };
       const w = win;
       if (!w) return { protected: false };
       // The check compares the window's screen area, so the window must be on top: another
@@ -490,7 +490,7 @@ function createWindow() {
     height: 820,
     minWidth: 420,
     minHeight: 560,
-    title: "Kivra",
+    title: "Kiviro",
     backgroundColor: "#f4f4f1",
     show: false,
     autoHideMenuBar: true,

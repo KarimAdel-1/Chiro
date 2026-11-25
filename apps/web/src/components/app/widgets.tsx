@@ -355,7 +355,7 @@ function SignOutDesktop() {
 
 /**
  * Spec 06 Req 27.2: the download link (when one is configured) and whether the desktop app is
- * signed in for this user, from their latest `KivraDesktop/` session. It never claims a device.
+ * signed in for this user, from their latest `KiviroDesktop/` session. It never claims a device.
  */
 export function DesktopAppCard({
   downloadUrl,
@@ -393,10 +393,10 @@ export function DesktopAppCard({
       {presence ? (
         // Installed and signed in: open it (it starts, or comes to the front if it's running).
         <a
-          href="kivra://open"
+          href="kiviro://open"
           className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
         >
-          <Icon name="desktop" className="h-4 w-4" /> Open Kivra
+          <Icon name="desktop" className="h-4 w-4" /> Open Kiviro
         </a>
       ) : downloadUrl ? (
         <a
@@ -419,8 +419,8 @@ export function DesktopAppCard({
         <>
           <p className="mt-2 text-[11.5px] text-subtle">
             Already installed?{" "}
-            <a href="kivra://open" className="font-medium text-ink underline underline-offset-2">
-              Open Kivra
+            <a href="kiviro://open" className="font-medium text-ink underline underline-offset-2">
+              Open Kiviro
             </a>
           </p>
           <p className="mt-2 text-[11.5px] leading-relaxed text-subtle">

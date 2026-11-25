@@ -213,8 +213,8 @@ function Row({
               href={`${briefing}/launch`}
               target="_blank"
               rel="noopener"
-              title="Opens the Kivra desktop app in a new tab"
-              aria-label={`Start in the Kivra app: ${i.candidateName} (opens a new tab)`}
+              title="Opens the Kiviro desktop app in a new tab"
+              aria-label={`Start in the Kiviro app: ${i.candidateName} (opens a new tab)`}
               className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white hover:bg-[#26262c]"
             >
               <Icon name="desktop" className="h-4 w-4" /> Start

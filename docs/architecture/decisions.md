@@ -126,7 +126,7 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 ## ADR-017 — Licence exceptions: GSAP and the Geist font · Accepted
 
 **Date:** 10 November 2026.
-**GSAP** (`gsap`, ScrollTrigger) is used on the public site at the product owner's explicit request, for Lenis-driven smooth scrolling and scroll-scrubbed effects. Its licence is GSAP's "Standard no-charge licence": free for commercial use, but **not** an OSI open-source licence, and it forbids use in tools that compete with Webflow's visual animation builder. Kivra is not such a tool, so the restriction doesn't apply. Recorded as a deliberate exception to ADR-014; the CI licence check must allow-list `gsap` by name. Keep GSAP to the public site; the product UI uses Motion (MIT).
+**GSAP** (`gsap`, ScrollTrigger) is used on the public site at the product owner's explicit request, for Lenis-driven smooth scrolling and scroll-scrubbed effects. Its licence is GSAP's "Standard no-charge licence": free for commercial use, but **not** an OSI open-source licence, and it forbids use in tools that compete with Webflow's visual animation builder. Kiviro is not such a tool, so the restriction doesn't apply. Recorded as a deliberate exception to ADR-014; the CI licence check must allow-list `gsap` by name. Keep GSAP to the public site; the product UI uses Motion (MIT).
 **Geist** (`geist`, SIL Open Font License 1.1) is the typeface. OFL-1.1 is permitted for **fonts only** (it's the standard licence for open fonts).
 
 ## ADR-018 — Design system and motion policy · Accepted
@@ -228,7 +228,7 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 **Decision:**
 
 - Agents draft every verdict, rating and the draft score, from all available sources (rubric, requirements, CV, transcript, question bank, company policy). The interviewer confirms: accept, or change with a reason.
-- The score the hiring team sees is computed in code from **confirmed** ratings (agents.md §3). Kivra doesn't rank candidates or name a preferred one; users may sort.
+- The score the hiring team sees is computed in code from **confirmed** ratings (agents.md §3). Kiviro doesn't rank candidates or name a preferred one; users may sort.
 - To keep confirmation quick but real: each rating shows its quotes and the rubric anchor it matched; "Accept all" is available once every rating has been opened at least once, and opens are recorded (FR-611). "What a good answer includes" and term explanations help interviewers judge answers outside their own expertise (FR-407, FR-522, FR-523).
   **Why:** EU AI Act (AI in hiring is high-risk and requires human oversight), GDPR Article 22 (decisions based solely on automated processing) and bias-audit rules such as NYC Local Law 144; an LLM-produced number isn't reproducible; and human-confirmed, explainable scoring is the product's main trust message.
 

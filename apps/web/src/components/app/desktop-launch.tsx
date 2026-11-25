@@ -9,8 +9,8 @@ import { LocalDateTime } from "./local-time";
 
 /**
  * The launch tab for an interview (the Zoom/Teams pattern; page structure after Jitsi Meet's
- * deep-linking page, no code taken): it asks the browser to open the Kivra desktop app at this
- * interview, which records and runs the copilot beside the call. "Open Kivra" tries again, the
+ * deep-linking page, no code taken): it asks the browser to open the Kiviro desktop app at this
+ * interview, which records and runs the copilot beside the call. "Open Kiviro" tries again, the
  * download link covers a computer without the app, and the tab can be closed afterwards.
  */
 export function DesktopLaunch({
@@ -55,10 +55,10 @@ export function DesktopLaunch({
           <Icon name="desktop" className="h-6 w-6" />
         </motion.span>
         <h1 className="mt-5 text-[24px] leading-tight font-normal tracking-[-0.03em]">
-          Opening Kivra for this interview
+          Opening Kiviro for this interview
         </h1>
         <p className="mt-2 text-[14px] leading-relaxed text-muted">
-          Your browser asks to open the Kivra app: choose <strong>Open Kivra</strong>. The app
+          Your browser asks to open the Kiviro app: choose <strong>Open Kiviro</strong>. The app
           records the interview and runs the copilot beside your video call.
         </p>
         <div className="mt-5 rounded-2xl bg-white/80 px-4 py-3 text-left text-[13px]">
@@ -73,7 +73,7 @@ export function DesktopLaunch({
             href={link}
             className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[13.5px] font-medium text-white"
           >
-            Open Kivra
+            Open Kiviro
           </a>
           {downloadUrl ? (
             <a
@@ -91,10 +91,10 @@ export function DesktopLaunch({
         ) : null}
         <p className="mt-4 text-[12.5px] text-subtle" role="status" aria-live="polite">
           {left
-            ? "Kivra should be open now. You can close this tab."
+            ? "Kiviro should be open now. You can close this tab."
             : maybeMissing
               ? downloadUrl
-                ? "Nothing happened? The app may not be installed yet: download it, then choose Open Kivra again."
+                ? "Nothing happened? The app may not be installed yet: download it, then choose Open Kiviro again."
                 : "Nothing happened? The app may not be installed yet. Ask your workspace owner for the download link."
               : "Waiting for your browser…"}
         </p>

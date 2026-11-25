@@ -1,9 +1,9 @@
 /** Public site configuration. Nothing secret belongs here: it ships to the browser. */
 export const site = {
-  name: "Kivra",
+  name: "Kiviro",
   tagline: "The interview copilot for fair, evidence-based hiring.",
   description:
-    "Kivra prepares every interview from the CV and the role, suggests the next best question while you talk, and turns the conversation into an evidence-backed scorecard, with people making every decision.",
+    "Kiviro prepares every interview from the CV and the role, suggests the next best question while you talk, and turns the conversation into an evidence-backed scorecard, with people making every decision.",
   /** Set NEXT_PUBLIC_CONTACT_EMAIL to show a contact address. Unset: the contact page offers sign-up instead. */
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || null,
 };

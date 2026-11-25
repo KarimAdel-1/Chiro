@@ -2,7 +2,7 @@
 
 **Status:** accepted 10 November 2026 (ADR-019, ADR-020). Part of the product spec (`spec.md` §6–§7).
 
-**Principle:** Kivra is a tool that helps a hiring team work faster and more consistently. **The interviewer and hiring team make every decision.** Agents prepare, observe, draft and check; they never decide, reject, shortlist, hire or move a candidate.
+**Principle:** Kiviro is a tool that helps a hiring team work faster and more consistently. **The interviewer and hiring team make every decision.** Agents prepare, observe, draft and check; they never decide, reject, shortlist, hire or move a candidate.
 
 ---
 

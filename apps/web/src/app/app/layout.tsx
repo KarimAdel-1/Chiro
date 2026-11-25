@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: { default: "App", template: "%s · Kivra" },
+  title: { default: "App", template: "%s · Kiviro" },
   robots: { index: false, follow: false },
 };
 

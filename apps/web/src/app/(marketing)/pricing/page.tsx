@@ -9,7 +9,7 @@ import { ButtonLink, cx } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "Kivra is free during early access. Plans for teams and agencies follow.",
+  description: "Kiviro is free during early access. Plans for teams and agencies follow.",
 };
 
 const PLANS = [

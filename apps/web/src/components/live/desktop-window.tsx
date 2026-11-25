@@ -35,7 +35,7 @@ export function DesktopLiveWindow({ compact }: { compact: boolean }) {
     <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
       <div className="flex h-11 shrink-0 items-center gap-2.5 border-b border-line/70 bg-canvas pl-4">
         <LogoMark className="h-5 w-5" />
-        <span className="text-[13px] font-semibold tracking-[-0.03em]">Kivra</span>
+        <span className="text-[13px] font-semibold tracking-[-0.03em]">Kiviro</span>
         {compact ? null : (
           <span className="truncate text-[12.5px] text-subtle">
             Maya Okafor · Technical round · Senior Backend Engineer

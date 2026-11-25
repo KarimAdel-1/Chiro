@@ -21,32 +21,32 @@ type Bridge = {
 };
 
 describe("preload bridge", () => {
-  let kivra: Bridge;
+  let kiviro: Bridge;
   beforeEach(async () => {
     await import("../src/preload/preload");
-    kivra = exposed.kivra as Bridge;
+    kiviro = exposed.kiviro as Bridge;
     invoke.mockClear();
   });
 
   it("exposes only invoke and on, and no token or Node API", () => {
-    expect(Object.keys(exposed)).toEqual(["kivra"]);
-    expect(Object.keys(kivra).sort()).toEqual(["invoke", "on"]);
+    expect(Object.keys(exposed)).toEqual(["kiviro"]);
+    expect(Object.keys(kiviro).sort()).toEqual(["invoke", "on"]);
   });
 
   it("never forwards unknown channels or malformed payloads", async () => {
-    expect((await kivra.invoke("shell:open", {})).error?.code).toBe("UNKNOWN_CHANNEL");
-    expect((await kivra.invoke("interviews:briefing", { interviewId: "x" })).error?.code).toBe(
+    expect((await kiviro.invoke("shell:open", {})).error?.code).toBe("UNKNOWN_CHANNEL");
+    expect((await kiviro.invoke("interviews:briefing", { interviewId: "x" })).error?.code).toBe(
       "INVALID_PAYLOAD",
     );
     expect(invoke).not.toHaveBeenCalled();
-    expect((await kivra.invoke("auth:state")).ok).toBe(true);
+    expect((await kiviro.invoke("auth:state")).ok).toBe(true);
     expect(invoke).toHaveBeenCalledWith("auth:state", {});
   });
 
   it("drops events that don't match their schema and refuses unknown events", () => {
     const seen: unknown[] = [];
-    kivra.on("event:auth", (d) => seen.push(d));
-    expect(kivra.on("event:anything", () => {})).toBeTypeOf("function");
+    kiviro.on("event:auth", (d) => seen.push(d));
+    expect(kiviro.on("event:anything", () => {})).toBeTypeOf("function");
     expect(listeners.has("event:anything")).toBe(false);
     const fire = listeners.get("event:auth")!;
     fire({}, { signedIn: true, token: "secret" });

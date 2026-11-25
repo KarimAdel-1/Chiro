@@ -3,7 +3,7 @@ import { LegalDoc } from "@/components/marketing/legal-doc";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "How Kivra handles personal data.",
+  description: "How Kiviro handles personal data.",
 };
 
 export default function PrivacyPage() {
@@ -18,7 +18,7 @@ export default function PrivacyPage() {
           title: "Who this covers",
           body: (
             <p>
-              <strong>Customers and their team members</strong> who use Kivra, and{" "}
+              <strong>Customers and their team members</strong> who use Kiviro, and{" "}
               <strong>candidates</strong> whose information our customers process with it. For
               candidate data, our customer is the controller and we act as their processor.
             </p>

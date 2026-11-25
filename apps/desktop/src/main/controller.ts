@@ -57,7 +57,7 @@ export class DesktopController {
     return { started: true };
   }
 
-  /** `kivra://auth?code=…&state=…` from the OS. Returns false for links it refuses. */
+  /** `kiviro://auth?code=…&state=…` from the OS. Returns false for links it refuses. */
   async handleProtocolUrl(url: string): Promise<boolean> {
     const parsed = parseAuthCallback(url, this.pending?.state ?? null);
     if (!parsed.ok || !this.pending) return false;

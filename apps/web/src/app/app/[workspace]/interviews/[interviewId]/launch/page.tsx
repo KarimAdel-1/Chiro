@@ -7,11 +7,11 @@ import { getEnv } from "@/server/env";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getInterviewDetail } from "@/server/services/interviews";
 
-export const metadata: Metadata = { title: "Open in Kivra" };
+export const metadata: Metadata = { title: "Open in Kiviro" };
 
 /**
  * The launch tab (opened from "Start" in a new tab): asks the browser to open the desktop app at
- * this interview with `kivra://interview/<id>?workspace=<id>`. The app checks access itself.
+ * this interview with `kiviro://interview/<id>?workspace=<id>`. The app checks access itself.
  */
 export default async function LaunchPage({
   params,
@@ -31,7 +31,7 @@ export default async function LaunchPage({
   });
   return (
     <DesktopLaunch
-      link={`kivra://interview/${interviewId}?workspace=${workspace.workspaceId}`}
+      link={`kiviro://interview/${interviewId}?workspace=${workspace.workspaceId}`}
       downloadUrl={getEnv().DESKTOP_DOWNLOAD_URL ?? null}
       backHref={`/app/${slug}/interviews/${interviewId}`}
       interview={{

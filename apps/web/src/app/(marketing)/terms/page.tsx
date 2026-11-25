@@ -3,7 +3,7 @@ import { LegalDoc } from "@/components/marketing/legal-doc";
 
 export const metadata: Metadata = {
   title: "Terms of service",
-  description: "The terms for using Kivra during early access.",
+  description: "The terms for using Kiviro during early access.",
 };
 
 export default function TermsPage() {

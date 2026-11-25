@@ -108,7 +108,7 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>
   .box { display: inline-block; width: 14px; height: 14px; border: 1px solid #6b7280; border-radius: 3px; margin-right: 6px; font-size: 11px; line-height: 14px; text-align: center; }
   .box.done { background: #2e7d32; border-color: #2e7d32; color: #fff; }
   strong { color: #fff; }
-</style></head><body><header><h1>${esc(title)}</h1><div class="sub">Kivra · Kiroween 2026 · ${new Date().toISOString().slice(0, 10)}</div></header>
+</style></head><body><header><h1>${esc(title)}</h1><div class="sub">Kiviro · Kiroween 2026 · ${new Date().toISOString().slice(0, 10)}</div></header>
 <main>${files.map(section).join("\n")}</main></body></html>`;
 
 const outDir = join(ROOT, "docs", "kiro", "media");

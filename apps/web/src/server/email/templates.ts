@@ -5,7 +5,7 @@ import type { EmailMessage } from "./mailer";
  * are user input. Plain-text versions are always included.
  */
 
-const PRODUCT = "Kivra";
+const PRODUCT = "Kiviro";
 
 export function escapeHtml(value: string): string {
   return value

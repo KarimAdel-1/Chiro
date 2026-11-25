@@ -1,12 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
-// 128 px copy of the master artwork (kivra-mark.png, 481 px): sharp for a 28 px mark on 4×
+// 128 px copy of the master artwork (kiviro-mark.png, 481 px): sharp for a 28 px mark on 4×
 // screens. Images aren't optimized at runtime (next.config.ts `images.unoptimized`, ADR-021),
 // so the file is pre-sized instead of shipping the 166 KB master on every page.
-import mark from "@/assets/kivra-mark-128.png";
+import mark from "@/assets/kiviro-mark-128.png";
 import { cx } from "./ui";
 
-/** Brand mark: the Kivra ribbon "K" (transparent PNG cut from the master artwork). */
+/** Brand mark: the Kiviro ribbon "K" (transparent PNG cut from the master artwork). */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <Image
@@ -31,7 +31,7 @@ export function Logo({ href = "/", className }: { href?: string; className?: str
       )}
     >
       <LogoMark />
-      <span>Kivra</span>
+      <span>Kiviro</span>
     </Link>
   );
 }

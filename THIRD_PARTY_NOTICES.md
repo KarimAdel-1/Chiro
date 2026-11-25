@@ -1,6 +1,6 @@
 # Third-party notices
 
-Kivra is MIT-licensed ([LICENSE](LICENSE)). It depends on open-source packages under their own licences; `pnpm licenses list --prod` lists them all. The licence policy is [ADR-014](docs/architecture/decisions.md), and the packages below need attribution or are named exceptions to it ([ADR-017](docs/architecture/decisions.md), [ADR-021](docs/architecture/decisions.md)).
+Kiviro is MIT-licensed ([LICENSE](LICENSE)). It depends on open-source packages under their own licences; `pnpm licenses list --prod` lists them all. The licence policy is [ADR-014](docs/architecture/decisions.md), and the packages below need attribution or are named exceptions to it ([ADR-017](docs/architecture/decisions.md), [ADR-021](docs/architecture/decisions.md)).
 
 ## caniuse-lite
 

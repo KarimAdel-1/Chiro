@@ -50,7 +50,7 @@ function Float({
 
 const chip = "rounded-[16px] border border-white/90 bg-white/90 px-3 py-2.5 backdrop-blur-xl";
 
-/** The Kivra mark at the centre, with the moments that matter to us floating around it. */
+/** The Kiviro mark at the centre, with the moments that matter to us floating around it. */
 export function AboutHeroVisual() {
   return (
     <div

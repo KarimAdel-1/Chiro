@@ -292,8 +292,8 @@ export function Live({
       {cap?.failure ? (
         <Notice>
           {cap.failure === "system_unavailable"
-            ? "Kivra lost the call's audio. Check that the call plays through this computer's default output."
-            : "Kivra lost the microphone. Check the device; the rest of the session is kept."}{" "}
+            ? "Kiviro lost the call's audio. Check that the call plays through this computer's default output."
+            : "Kiviro lost the microphone. Check the device; the rest of the session is kept."}{" "}
           <button
             type="button"
             onClick={() => void call("capture:restart").catch(() => undefined)}
