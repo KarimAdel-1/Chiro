@@ -11,6 +11,10 @@ import type { AssessmentView } from "./views/assessments";
  */
 export type ReportPdfModel = {
   title: string;
+  /** The round's name without "interview", for the title in the UI language. */
+  kind: string;
+  /** No overall score: the UI says "Insufficient evidence" in its language. */
+  insufficient: boolean;
   candidateName: string;
   roleTitle: string;
   date: string;
@@ -65,6 +69,7 @@ export function reportPdfModel(
     !approved && a.scores.confirmed?.score == null ? (a.scores.draft ?? score) : score;
   return {
     title: `${kind} Interview Evaluation Report`.trim(),
+    kind,
     candidateName: ctx.candidateName,
     roleTitle: ctx.roleTitle,
     date: ddmmyyyy(ctx.date),
@@ -92,6 +97,7 @@ export function reportPdfModel(
                 : RATING_LABELS[level ?? "not_assessed"],
       };
     }),
+    insufficient: shownScore?.score == null,
     overall:
       shownScore?.score == null
         ? "Insufficient evidence"

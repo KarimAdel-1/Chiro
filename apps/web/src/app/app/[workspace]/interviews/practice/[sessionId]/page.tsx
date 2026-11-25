@@ -1,6 +1,7 @@
 import { listCompetencies, listRequirements } from "@ii/database";
 import { can, isDomainError } from "@ii/shared";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { PageIntro } from "@/components/app/kit";
 import { PermissionDenied } from "@/components/app/permission-denied";
@@ -9,7 +10,9 @@ import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { realtimeUrl } from "@/server/realtime-url";
 import { getPracticeSessionView, requireOwnPractice } from "@/server/services/practice";
 
-export const metadata: Metadata = { title: "Practice interview" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("practice"))("title") };
+}
 export const dynamic = "force-dynamic";
 
 /** One practice interview (spec 06 Req 31–33): only the user who started it can open it. */
@@ -20,6 +23,7 @@ export default async function PracticeSessionPage({
 }) {
   const { workspace: slug, sessionId } = await params;
   const { user, workspace } = await requireWorkspace(slug);
+  const t = await getTranslations("practice");
   if (!can(workspace.role, "practice.run")) return <PermissionDenied what="practice interviews" />;
   const data = await withPageWorkspace(workspace, user, async (scope) => {
     const view = await getPracticeSessionView(scope, sessionId);
@@ -55,12 +59,12 @@ export default async function PracticeSessionPage({
     <div className="flex flex-col gap-4">
       <PageIntro
         crumbs={[
-          { label: "Interviews", href: `/app/${slug}/interviews` },
-          { label: "Practice interview", href: `/app/${slug}/interviews/practice` },
+          { label: t("interviews"), href: `/app/${slug}/interviews` },
+          { label: t("title"), href: `/app/${slug}/interviews/practice` },
           { label: data.view.persona.name },
         ]}
-        title="Practice interview"
-        subtitle={`${data.view.roleTitle} · nothing here touches real candidates`}
+        title={t("title")}
+        subtitle={`${data.view.roleTitle} · ${t("noReal")}`}
       />
       <PracticeLive
         workspaceId={workspace.workspaceId}
@@ -68,7 +72,7 @@ export default async function PracticeSessionPage({
         realtimeUrl={realtimeUrl()}
         initial={data.view}
         targets={data.targets}
-        you={user.name || "You"}
+        you={user.name || t("you")}
       />
     </div>
   );

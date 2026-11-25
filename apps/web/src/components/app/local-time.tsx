@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -44,16 +45,19 @@ export function dayOffset(date: Date, now: Date, timeZone?: string): number {
   return Math.round((b - a) / DAY_MS);
 }
 
-export function formatTime(iso: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+/** The UI language for date formatting: English keeps the browser's own region format. */
+const fmtLocale = (locale?: string) => (!locale || locale === "en" ? undefined : locale);
+
+export function formatTime(iso: string, timeZone?: string, locale?: string): string {
+  return new Intl.DateTimeFormat(fmtLocale(locale), {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(iso));
 }
 
-export function formatDay(iso: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+export function formatDay(iso: string, timeZone?: string, locale?: string): string {
+  return new Intl.DateTimeFormat(fmtLocale(locale), {
     timeZone,
     weekday: "short",
     day: "numeric",
@@ -62,12 +66,13 @@ export function formatDay(iso: string, timeZone?: string): string {
 }
 
 /** "Today", "Tomorrow", "Yesterday" or a weekday with its date. */
-export function dayLabel(iso: string, now: Date, timeZone?: string): string {
+export function dayLabel(iso: string, now: Date, timeZone?: string, locale?: string): string {
   const d = dayOffset(new Date(iso), now, timeZone);
-  if (d === 0) return "Today";
-  if (d === 1) return "Tomorrow";
-  if (d === -1) return "Yesterday";
-  return new Intl.DateTimeFormat(undefined, {
+  if (d >= -1 && d <= 1) {
+    const s = new Intl.RelativeTimeFormat(locale ?? "en", { numeric: "auto" }).format(d, "day");
+    return s.charAt(0).toLocaleUpperCase(locale ?? "en") + s.slice(1);
+  }
+  return new Intl.DateTimeFormat(fmtLocale(locale), {
     timeZone,
     weekday: "long",
     day: "numeric",
@@ -86,14 +91,15 @@ export function LocalDateTime({
   className?: string;
 }) {
   const tz = useTimeZone();
+  const locale = useLocale();
   const now = new Date();
-  const day = dayLabel(iso, now, tz);
+  const day = dayLabel(iso, now, tz, locale);
   const text =
     part === "time"
-      ? formatTime(iso, tz)
+      ? formatTime(iso, tz, locale)
       : part === "day"
         ? day
-        : `${day.length > 12 ? formatDay(iso, tz) : day}, ${formatTime(iso, tz)}`;
+        : `${day.length > 12 ? formatDay(iso, tz, locale) : day}, ${formatTime(iso, tz, locale)}`;
   return (
     <time dateTime={iso} className={className} suppressHydrationWarning>
       {text}

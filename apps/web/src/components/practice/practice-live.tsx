@@ -3,6 +3,7 @@
 import {
   CoveragePanel,
   LiveIcon,
+  LiveStringsProvider,
   PersonaCard,
   Pill,
   StatusDot,
@@ -11,6 +12,7 @@ import {
   TranscriptPanel,
   Voice,
   type CoverageRowView,
+  type LiveStrings,
   type SuggestionAction,
   type TranscriptLine,
 } from "@ii/ui/live";
@@ -23,18 +25,19 @@ import type {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMessages, useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { Panel } from "../app/kit";
 import { cx } from "../ui";
 import { BrowserStt, PcmPlayer } from "./audio";
 import { useLiveSocket } from "./use-live-socket";
 
-const SPOT_LABELS: Record<string, string> = {
-  vague_answer: "A vague answer",
-  cv_contradiction: "Contradicts the CV",
-  self_contradiction: "Contradicts an earlier answer",
-  unknown_requirement: "Doesn't know a must-have",
-};
+const SPOT_KINDS = new Set([
+  "vague_answer",
+  "cv_contradiction",
+  "self_contradiction",
+  "unknown_requirement",
+]);
 
 type Targets = { id: string; label: string; must: boolean; type: "requirement" | "competency" }[];
 
@@ -58,6 +61,9 @@ export function PracticeLive({
   targets: Targets;
   you: string;
 }) {
+  const t = useTranslations("practiceRoom");
+  const tp = useTranslations("practice");
+  const liveStrings = useMessages().live as unknown as Partial<LiveStrings>;
   const router = useRouter();
   const [ended, setEnded] = useState(initial.status !== "in_progress");
   const [lines, setLines] = useState<TranscriptLine[]>(() =>
@@ -102,12 +108,7 @@ export function PracticeLive({
         case "session.joined":
           setCoverage(m.coverage);
           setSuggestions(m.suggestions);
-          if (m.copilot !== "live")
-            setStatus(
-              m.copilot === "ai_off"
-                ? "AI is off: plan questions only."
-                : "Showing plan questions.",
-            );
+          if (m.copilot !== "live") setStatus(m.copilot === "ai_off" ? t("aiOff") : t("planOnly"));
           return;
         case "transcript.updated":
           setLines((cur) => {
@@ -139,7 +140,7 @@ export function PracticeLive({
               atMs: elapsed * 1000,
               text: m.text,
               live: true,
-              note: m.scripted ? "Scripted" : undefined,
+              note: m.scripted ? t("scripted") : undefined,
             },
           ]);
           return;
@@ -188,7 +189,7 @@ export function PracticeLive({
           return;
       }
     },
-    [initial.persona.name, you, elapsed],
+    [initial.persona.name, you, elapsed, t],
   );
 
   const socket = useLiveSocket({
@@ -243,11 +244,7 @@ export function PracticeLive({
       },
       onError: (why) => {
         setMic("unavailable");
-        setStatus(
-          why === "mic"
-            ? "No microphone: type your questions instead."
-            : "Live transcription is unavailable: type your questions.",
-        );
+        setStatus(why === "mic" ? t("noMic") : t("noStt"));
       },
     });
     stt.current = s;
@@ -367,29 +364,29 @@ export function PracticeLive({
         e.preventDefault();
         ask();
       }}
-      className="flex items-center gap-2 rounded-full border border-line/70 bg-white p-1.5 pl-4"
+      className="flex items-center gap-2 rounded-full border border-line/70 bg-white p-1.5 ps-4"
     >
       {speaking ? (
         <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted">
           <Voice />
-          <span className="truncate">{initial.persona.name} is answering · your mic is paused</span>
+          <span className="truncate">{t("answering", { name: initial.persona.name })}</span>
         </span>
       ) : answering ? (
         <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted">
           <StatusDot tone="amber" pulse />
-          <span className="truncate">{initial.persona.name} is thinking…</span>
+          <span className="truncate">{t("thinking", { name: initial.persona.name })}</span>
         </span>
       ) : (
         <>
           <label className="sr-only" htmlFor="practice-question">
-            Your question
+            {t("yourQuestion")}
           </label>
           <input
             id="practice-question"
             value={text}
             onChange={(e) => setText(e.target.value)}
             disabled={ended}
-            placeholder={mic === "on" ? "Speak, or type a question…" : "Type your question…"}
+            placeholder={mic === "on" ? t("speakOrType") : t("type")}
             className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-subtle sm:text-[14px]"
           />
         </>
@@ -398,7 +395,7 @@ export function PracticeLive({
         <button
           type="submit"
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-white"
-          aria-label="Ask"
+          aria-label={t("ask")}
         >
           <LiveIcon name="send" className="h-[18px] w-[18px]" />
         </button>
@@ -408,8 +405,8 @@ export function PracticeLive({
           onClick={mic === "on" ? () => (stt.current?.stop(), setMic("off")) : startMic}
           disabled={ended || mic === "starting" || mic === "unavailable" || mic === "demo"}
           aria-pressed={mic === "on"}
-          aria-label={mic === "on" ? "Turn the microphone off" : "Speak your questions"}
-          title={mic === "demo" ? "Demo mode: type your questions" : undefined}
+          aria-label={mic === "on" ? t("micOff") : t("micOn")}
+          title={mic === "demo" ? t("demo") : undefined}
           className={cx(
             "flex h-10 w-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40",
             mic === "on" ? "bg-ink text-white" : "bg-accent-soft text-accent",
@@ -422,7 +419,7 @@ export function PracticeLive({
   );
 
   return (
-    <>
+    <LiveStringsProvider value={liveStrings}>
       <Panel className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3.5">
         <span className="flex items-center gap-2 text-[13px]">
           <StatusDot
@@ -431,12 +428,12 @@ export function PracticeLive({
           />
           <span className="font-medium">
             {ended
-              ? "Practice ended"
+              ? t("ended")
               : socket.state === "open"
-                ? "Practice in progress"
+                ? t("inProgress")
                 : socket.state === "refused"
-                  ? "Can't join this practice"
-                  : "Connecting…"}
+                  ? t("refused")
+                  : t("connecting")}
           </span>
         </span>
         {!ended ? (
@@ -445,28 +442,26 @@ export function PracticeLive({
           </span>
         ) : null}
         <Pill tone="violet" className="hidden sm:inline-flex">
-          Simulated candidate
+          {tp("persona")}
         </Pill>
         <span className="hidden text-[12.5px] text-subtle md:inline">
-          {mic === "demo"
-            ? "Demo mode: type your questions"
-            : "Your voice is transcribed, never recorded"}
+          {mic === "demo" ? t("demo") : tp("privacy")}
         </span>
-        <div className="ml-auto">
+        <div className="ms-auto">
           {!ended ? (
             <button
               type="button"
               onClick={end}
               className="flex h-9 items-center rounded-full bg-ink px-4 text-[12.5px] font-medium text-white hover:bg-[#26262c]"
             >
-              End practice
+              {t("end")}
             </button>
           ) : (
             <a
               href={`/app/${slug}/interviews/practice`}
               className="flex h-9 items-center rounded-full border border-line/70 bg-white px-4 text-[12.5px] text-ink hover:bg-surface"
             >
-              New practice
+              {t("new")}
             </a>
           )}
         </div>
@@ -476,18 +471,14 @@ export function PracticeLive({
         <Panel className="p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-[15px] font-medium">Your practice review is on its way.</p>
-              <p className="mt-1 text-[13px] text-muted">
-                Answer verdicts, ratings and a draft report on the simulated candidate, in a minute
-                or so. This practice and its transcript are visible only to you and are deleted
-                after a few days.
-              </p>
+              <p className="text-[15px] font-medium">{t("reviewComing")}</p>
+              <p className="mt-1 text-[13px] text-muted">{t("reviewBody")}</p>
             </div>
             <Link
               href={`/app/${slug}/interviews/practice/${initial.id}/review`}
               className="inline-flex h-10 items-center rounded-full bg-ink px-4 text-[13px] font-medium text-white"
             >
-              Open the practice review
+              {t("openReview")}
             </Link>
           </div>
         </Panel>
@@ -503,15 +494,15 @@ export function PracticeLive({
             role={initial.roleTitle}
             seniority={initial.persona.seniority}
             background={initial.persona.background}
-            weakSpots={initial.weakSpots.map((w) => SPOT_LABELS[w.kind] ?? w.kind)}
+            weakSpots={initial.weakSpots.map((w) =>
+              SPOT_KINDS.has(w.kind) ? tp(`spots.${w.kind}.label`) : w.kind,
+            )}
           />
           <CoveragePanel rows={rows} onSet={ended ? undefined : setCoverageBy} />
         </div>
         <TranscriptPanel
-          title="Conversation"
-          subtitle={
-            ended ? "Transcript of this practice" : "Live · ask your first question to begin"
-          }
+          title={t("conversation")}
+          subtitle={ended ? t("transcript") : t("liveHint")}
           live={!ended}
           className="order-1 h-[60dvh] lg:order-none lg:h-[calc(100dvh-280px)] lg:min-h-[620px]"
           lines={shownLines}
@@ -532,6 +523,6 @@ export function PracticeLive({
           {inputBar}
         </div>
       ) : null}
-    </>
+    </LiveStringsProvider>
   );
 }

@@ -177,6 +177,8 @@ export type Interview = {
   liveLabel?: "In progress" | "Syncing";
   /** Spec 06: why the session failed, in plain words, when `failed`. */
   failedReason?: string;
+  /** The failure code behind `failedReason`, so the board can show it in the viewer's language. */
+  failureCode?: string | null;
 };
 
 /** Spec 06: the latest session's state, from the page load or the dashboard socket. */
@@ -210,6 +212,7 @@ export function withSessionState(row: Interview, s: SessionState): Interview | n
     liveLabel:
       s.status === "in_progress" ? "In progress" : s.status === "syncing" ? "Syncing" : undefined,
     failedReason: s.status === "failed" ? failureMessage(s.failureCode) : undefined,
+    failureCode: s.status === "failed" ? (s.failureCode ?? null) : undefined,
   };
 }
 

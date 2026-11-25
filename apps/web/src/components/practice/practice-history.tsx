@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Panel, PanelHeader, Pill } from "@/components/app/kit";
 import { LocalDateTime } from "@/components/app/local-time";
 
@@ -24,13 +25,11 @@ export function PracticeHistory({
   slug: string;
   sessions: PracticeHistoryItem[];
 }) {
+  const t = useTranslations("practiceHistory");
   if (!sessions.length) return null;
   return (
     <Panel className="p-5 sm:p-6">
-      <PanelHeader
-        title="Your practice sessions"
-        subtitle="Only you can see these. They're deleted after the workspace's practice retention."
-      />
+      <PanelHeader title={t("title")} subtitle={t("subtitle")} />
       <ul className="mt-4 grid gap-2">
         {sessions.map((s) => {
           const running = s.status === "in_progress";
@@ -42,16 +41,24 @@ export function PracticeHistory({
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">
-                    {s.personaName ?? "Simulated candidate"}
-                    <span className="font-normal text-subtle"> · Simulated candidate</span>
+                    {s.personaName ?? t("persona")}
+                    <span className="font-normal text-subtle"> · {t("persona")}</span>
                   </span>
                   <span className="block truncate text-[12.5px] text-muted">
-                    {s.roleTitle ?? "Role"} · <LocalDateTime iso={s.startedAt} />
-                    {s.durationMs ? ` · ${Math.max(1, Math.round(s.durationMs / 60_000))} min` : ""}
+                    {s.roleTitle ?? t("role")} · <LocalDateTime iso={s.startedAt} />
+                    {s.durationMs
+                      ? ` · ${t("minutes", { n: Math.max(1, Math.round(s.durationMs / 60_000)) })}`
+                      : ""}
                   </span>
                 </span>
-                {running ? <Pill tone="violet">In progress</Pill> : <Pill tone="grey">Ended</Pill>}
-                <span className="text-[12.5px] font-medium">{running ? "Resume" : "Open"}</span>
+                {running ? (
+                  <Pill tone="violet">{t("inProgress")}</Pill>
+                ) : (
+                  <Pill tone="grey">{t("ended")}</Pill>
+                )}
+                <span className="text-[12.5px] font-medium">
+                  {running ? t("resume") : t("open")}
+                </span>
               </Link>
             </li>
           );

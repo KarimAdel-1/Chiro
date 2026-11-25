@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CoverageItem, LiveSourceRef, SuggestionOut } from "@ii/validation";
 import { Avatar, cx, LiveIcon, Panel, PanelHeader, Pill, Voice, type Tone } from "./primitives";
+import { fill, LIVE_STRINGS_EN, useLiveStrings, type LiveStrings } from "./strings";
 import { TermField, type ExplainTerm } from "./term";
 
 /**
@@ -40,6 +41,7 @@ function LineText({
   line: TranscriptLine;
   onEdit?: (id: string, text: string) => void;
 }) {
+  const t = useLiveStrings();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(line.text);
   const editable = !!onEdit && !line.live && STORED.test(line.id);
@@ -55,7 +57,7 @@ function LineText({
         }}
       >
         <textarea
-          aria-label="Edit this line"
+          aria-label={t.editLine}
           autoFocus
           rows={2}
           maxLength={4000}
@@ -72,14 +74,14 @@ function LineText({
         />
         <span className="flex gap-2 text-[12px]">
           <button type="submit" className="rounded-full bg-ink px-3 py-1 font-medium text-white">
-            Save
+            {t.save}
           </button>
           <button
             type="button"
             onClick={() => setEditing(false)}
             className="rounded-full px-3 py-1 text-muted hover:text-ink"
           >
-            Cancel
+            {t.cancel}
           </button>
         </span>
       </form>
@@ -97,9 +99,9 @@ function LineText({
             setDraft(line.text);
             setEditing(true);
           }}
-          className="ml-2 align-baseline text-[11.5px] text-subtle underline-offset-2 hover:text-ink hover:underline"
+          className="ms-2 align-baseline text-[11.5px] text-subtle underline-offset-2 hover:text-ink hover:underline"
         >
-          Edit
+          {t.edit}
         </button>
       ) : null}
     </p>
@@ -108,8 +110,8 @@ function LineText({
 
 export function TranscriptPanel({
   lines,
-  title = "Transcript",
-  subtitle = "Live · what you see is what the copilot reads",
+  title: titleProp,
+  subtitle: subtitleProp,
   footer,
   className,
   live = true,
@@ -127,6 +129,9 @@ export function TranscriptPanel({
   /** Correct a stored line's text. */
   onEdit?: (id: string, text: string) => void;
 }) {
+  const t = useLiveStrings();
+  const title = titleProp ?? t.transcript;
+  const subtitle = subtitleProp ?? t.transcriptSubtitle;
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
@@ -139,7 +144,7 @@ export function TranscriptPanel({
         action={
           live ? (
             <Pill tone="green" className="shrink-0">
-              Live
+              {t.live}
             </Pill>
           ) : undefined
         }
@@ -147,10 +152,10 @@ export function TranscriptPanel({
       <ol
         ref={list}
         aria-live="polite"
-        className="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1 [scrollbar-width:thin]"
+        className="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pe-1 [scrollbar-width:thin]"
       >
         {lines.length === 0 ? (
-          <li className="text-[13px] text-subtle">Nothing said yet.</li>
+          <li className="text-[13px] text-subtle">{t.nothingSaid}</li>
         ) : (
           lines.map((l) => (
             <motion.li
@@ -166,22 +171,22 @@ export function TranscriptPanel({
                   <span className="font-medium text-ink">{l.name}</span>
                   <span>
                     {l.pending
-                      ? "Speaker?"
+                      ? t.speakerUnknown
                       : l.who === "candidate"
-                        ? "Candidate"
+                        ? t.candidate
                         : l.who === "interviewer"
-                          ? "Interviewer"
-                          : "Other"}
+                          ? t.interviewer
+                          : t.other}
                   </span>
                   <span className="tabular-nums">{mmss(l.atMs)}</span>
                   {l.note ? <span>{l.note}</span> : null}
-                  {l.live ? <Voice className="ml-1" /> : null}
+                  {l.live ? <Voice className="ms-1" /> : null}
                   {onSpeaker && !l.live && STORED.test(l.id) ? (
-                    <span className="flex gap-1" role="group" aria-label="Who said this">
+                    <span className="flex gap-1" role="group" aria-label={t.whoSaid}>
                       {(
                         [
-                          ["interviewer", "You"],
-                          ["candidate", "Candidate"],
+                          ["interviewer", t.you],
+                          ["candidate", t.candidate],
                         ] as const
                       ).map(([who, label]) => (
                         <button
@@ -215,12 +220,12 @@ export function TranscriptPanel({
 
 /* ----------------------------------------------------------------------------- suggestions */
 
-const KIND: Record<SuggestionOut["type"], { label: string; tone: Tone }> = {
-  follow_up: { label: "Follow-up", tone: "blue" },
-  verify_claim: { label: "Check a claim", tone: "amber" },
-  cover_gap: { label: "Requirement gap", tone: "violet" },
-  consistency: { label: "To clarify", tone: "red" },
-  planned: { label: "From your plan", tone: "grey" },
+const KIND: Record<SuggestionOut["type"], { label: keyof LiveStrings; tone: Tone }> = {
+  follow_up: { label: "kindFollowUp", tone: "blue" },
+  verify_claim: { label: "kindVerifyClaim", tone: "amber" },
+  cover_gap: { label: "kindCoverGap", tone: "violet" },
+  consistency: { label: "kindConsistency", tone: "red" },
+  planned: { label: "kindPlanned", tone: "grey" },
 };
 
 export type SourceLabels = {
@@ -229,22 +234,30 @@ export type SourceLabels = {
   planItem?: (id: string) => string | undefined;
 };
 
-export function sourceLabel(s: LiveSourceRef, labels: SourceLabels): string {
+export function sourceLabel(
+  s: LiveSourceRef,
+  labels: SourceLabels,
+  t: LiveStrings = LIVE_STRINGS_EN,
+): string {
   switch (s.kind) {
     case "requirement":
-      return `Requirement: ${labels.requirement?.(s.requirementId) ?? "role requirement"}`;
+      return fill(t.srcRequirement, {
+        label: labels.requirement?.(s.requirementId) ?? t.srcRequirementDefault,
+      });
     case "competency":
-      return `Competency: ${labels.competency?.(s.competencyId) ?? "rubric"}`;
+      return fill(t.srcCompetency, {
+        label: labels.competency?.(s.competencyId) ?? t.srcCompetencyDefault,
+      });
     case "plan_item":
-      return `Plan: ${labels.planItem?.(s.planItemId) ?? "planned question"}`;
+      return fill(t.srcPlan, { label: labels.planItem?.(s.planItemId) ?? t.srcPlanDefault });
     case "cv":
-      return `CV: ${s.quote}`;
+      return fill(t.srcCv, { quote: s.quote });
     case "transcript":
-      return `Said at ${mmss(s.atMs)}: “${s.quote}”`;
+      return fill(t.srcTranscript, { at: mmss(s.atMs), quote: s.quote });
     case "kb_chunk":
-      return `Question bank: ${s.quote}`;
+      return fill(t.srcBank, { quote: s.quote });
     case "previous_report":
-      return "Earlier round";
+      return t.srcPrevious;
   }
 }
 
@@ -276,7 +289,8 @@ function SuggestionCard({
   labels: SourceLabels;
   onAction?: (id: string, action: SuggestionAction) => void;
 }) {
-  const kind = KIND[s.type];
+  const t = useLiveStrings();
+  const kind = { label: t[KIND[s.type].label], tone: KIND[s.type].tone };
   const done = s.status === "asked" || s.status === "dismissed";
   return (
     <motion.article
@@ -297,13 +311,13 @@ function SuggestionCard({
         <Pill tone={kind.tone}>{kind.label}</Pill>
         <span className="text-[11.5px] text-subtle">
           {s.status === "pinned"
-            ? "Pinned"
+            ? t.pinned
             : s.status === "asked"
-              ? "Asked"
+              ? t.asked
               : s.status === "dismissed"
-                ? "Dismissed"
+                ? t.dismissed
                 : s.origin === "fallback_plan" || s.origin === "fallback_requirement"
-                  ? "From plan"
+                  ? t.fromPlan
                   : ""}
         </span>
       </div>
@@ -317,20 +331,20 @@ function SuggestionCard({
       <p dir="auto" className="mt-1.5 text-[12.5px] leading-[1.5] text-muted">
         {s.why}
       </p>
-      <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Sources">
+      <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label={t.sources}>
         {s.sources.map((src, i) => (
           <li
             key={i}
             className="max-w-full truncate rounded-full border border-line bg-white px-2.5 py-1 text-[12px] text-muted"
           >
-            {sourceLabel(src, labels)}
+            {sourceLabel(src, labels, t)}
           </li>
         ))}
       </ul>
       {open ? (
         s.keyPoints.length ? (
           <div className="mt-3 rounded-[14px] bg-surface/70 p-3">
-            <p className="text-[12px] font-medium text-ink">What a good answer includes</p>
+            <p className="text-[12px] font-medium text-ink">{t.goodAnswer}</p>
             <ul className="mt-1.5 space-y-1">
               {s.keyPoints.map((k) => (
                 <li key={k.text} className="flex gap-2 text-[12.5px] leading-[1.45] text-muted">
@@ -340,11 +354,11 @@ function SuggestionCard({
               ))}
             </ul>
             {s.keyPoints.length < 3 ? (
-              <p className="mt-1.5 text-[11.5px] text-subtle">Limited guidance</p>
+              <p className="mt-1.5 text-[11.5px] text-subtle">{t.limitedGuidance}</p>
             ) : null}
           </div>
         ) : s.type !== "consistency" ? (
-          <p className="mt-3 text-[11.5px] text-subtle">Limited guidance</p>
+          <p className="mt-3 text-[11.5px] text-subtle">{t.limitedGuidance}</p>
         ) : null
       ) : null}
       {onAction && !done ? (
@@ -356,7 +370,7 @@ function SuggestionCard({
             className="flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-white hover:bg-[#26262c] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           >
             <LiveIcon name="check" className="h-3.5 w-3.5" />
-            Asked
+            {t.asked}
           </button>
           {s.status !== "pinned" ? (
             <button
@@ -365,7 +379,7 @@ function SuggestionCard({
               aria-keyshortcuts="P"
               className="flex h-8 items-center rounded-full border border-line/70 px-3 text-[12.5px] text-ink hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
-              Pin
+              {t.pin}
             </button>
           ) : null}
           <button
@@ -374,7 +388,7 @@ function SuggestionCard({
             aria-keyshortcuts="D"
             className="flex h-8 items-center rounded-full px-3 text-[12.5px] text-subtle hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           >
-            Dismiss
+            {t.dismiss}
           </button>
         </div>
       ) : null}
@@ -404,6 +418,7 @@ export function SuggestionsPanel({
   compact?: boolean;
   className?: string;
 }) {
+  const t = useLiveStrings();
   const visible = items.filter((s) => s.status !== "dismissed").slice(-8);
   const openIndex = visible.findIndex((x) => x.status === "shown" || x.status === "pinned");
   const list = useRef<HTMLDivElement>(null);
@@ -433,10 +448,10 @@ export function SuggestionsPanel({
     return () => window.removeEventListener("keydown", onKey);
   }, [shortcuts]);
   return (
-    <Panel className={cx("flex min-h-0 flex-col p-5", className)} label="Suggested next questions">
+    <Panel className={cx("flex min-h-0 flex-col p-5", className)} label={t.suggestionsTitle}>
       <PanelHeader
-        title="Suggested next questions"
-        subtitle="After the candidate's last answer · checked before you see them"
+        title={t.suggestionsTitle}
+        subtitle={t.suggestionsSubtitle}
         action={
           <span
             aria-hidden="true"
@@ -453,10 +468,10 @@ export function SuggestionsPanel({
       ) : null}
       <div
         ref={list}
-        className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 [scrollbar-width:thin]"
+        className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pe-1 [scrollbar-width:thin]"
       >
         {visible.length === 0 ? (
-          <p className="text-[13px] text-subtle">Suggestions appear after the candidate answers.</p>
+          <p className="text-[13px] text-subtle">{t.suggestionsEmpty}</p>
         ) : (
           visible.map((s, i) => (
             <SuggestionCard
@@ -471,10 +486,9 @@ export function SuggestionsPanel({
       </div>
       {onAction && shortcuts && visible.length > 0 && !compact ? (
         <p className="mt-3 hidden text-[11.5px] text-subtle md:block">
-          Keys: <kbd className="font-sans font-medium text-muted">A</kbd> asked ·{" "}
-          <kbd className="font-sans font-medium text-muted">P</kbd> pin ·{" "}
-          <kbd className="font-sans font-medium text-muted">D</kbd> dismiss, on the open or focused
-          question
+          {t.keysLabel} <kbd className="font-sans font-medium text-muted">A</kbd> {t.keyAsked} ·{" "}
+          <kbd className="font-sans font-medium text-muted">P</kbd> {t.keyPin} ·{" "}
+          <kbd className="font-sans font-medium text-muted">D</kbd> {t.keyDismiss}
         </p>
       ) : null}
       {onExplain && !compact ? <TermField onExplain={onExplain} className="mt-3" /> : null}
@@ -514,13 +528,16 @@ export function CoveragePanel({
   onSet?: (row: CoverageRowView, state: "covered" | "not_covered" | "auto") => void;
   className?: string;
 }) {
+  const t = useLiveStrings();
   const covered = rows.filter((r) => r.level === "covered").length;
+  const levelLabel = (l: CoverageItem["level"]) =>
+    l === "covered" ? t.covered : l === "touched" ? t.touched : t.notYet;
   return (
-    <Panel className={cx("p-5", className)} label="Coverage">
+    <Panel className={cx("p-5", className)} label={t.coverage}>
       <PanelHeader
-        title="Coverage"
+        title={t.coverage}
         subtitle={
-          rows.length ? `${covered} of ${rows.length} covered` : "No requirements on this role yet"
+          rows.length ? fill(t.coveredOf, { covered, total: rows.length }) : t.noRequirements
         }
         action={
           rows.length ? (
@@ -538,7 +555,7 @@ export function CoveragePanel({
                 <span className="truncate text-ink">{r.label}</span>
                 {r.must ? (
                   <span className="shrink-0 rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-[10.5px] text-muted">
-                    Must
+                    {t.must}
                   </span>
                 ) : null}
               </span>
@@ -556,27 +573,13 @@ export function CoveragePanel({
                     )
                   }
                   className="shrink-0 rounded-full px-1.5 text-[12px] text-subtle hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-                  title={
-                    r.source === "manual"
-                      ? "Set by you · click to go back to automatic"
-                      : "Click to set it yourself"
-                  }
+                  title={r.source === "manual" ? t.setByYou : t.setYourself}
                 >
-                  {r.level === "covered"
-                    ? "Covered"
-                    : r.level === "touched"
-                      ? "Touched"
-                      : "Not yet"}
-                  {r.source === "manual" ? " · you" : ""}
+                  {levelLabel(r.level)}
+                  {r.source === "manual" ? t.byYou : ""}
                 </button>
               ) : (
-                <span className="shrink-0 text-[12px] text-subtle">
-                  {r.level === "covered"
-                    ? "Covered"
-                    : r.level === "touched"
-                      ? "Touched"
-                      : "Not yet"}
-                </span>
+                <span className="shrink-0 text-[12px] text-subtle">{levelLabel(r.level)}</span>
               )}
             </div>
             <CoverageBar level={r.level} />
@@ -612,8 +615,9 @@ export function PersonaCard({
   weakSpots: string[];
   className?: string;
 }) {
+  const t = useLiveStrings();
   return (
-    <Panel className={cx("p-5", className)} label="Simulated candidate">
+    <Panel className={cx("p-5", className)} label={t.persona}>
       <div className="flex items-center gap-3">
         <Avatar name={name} size={46} tone={1} />
         <div className="min-w-0">
@@ -624,12 +628,12 @@ export function PersonaCard({
         </div>
       </div>
       <Pill tone="violet" className="mt-3">
-        Simulated candidate
+        {t.persona}
       </Pill>
       <p className="mt-3 text-[13px] leading-[1.55] text-muted">{background}</p>
       {weakSpots.length ? (
         <>
-          <p className="mt-4 text-[12px] font-medium text-ink">Weak spots in this practice</p>
+          <p className="mt-4 text-[12px] font-medium text-ink">{t.weakSpots}</p>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {weakSpots.map((w) => (
               <li

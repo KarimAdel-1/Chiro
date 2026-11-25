@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cx, LiveIcon } from "./primitives";
+import { fill, useLiveStrings } from "./strings";
 
 /**
  * Term explanations (spec 06 Req 22): the interviewer selects a term in a question, a key point
@@ -48,14 +49,15 @@ function useExplain(onExplain: ExplainTerm) {
 }
 
 function AnswerText({ answer }: { answer: Answer }) {
+  const t = useLiveStrings();
   return (
     <p className="text-[12.5px] leading-[1.5] text-muted" role="status" aria-live="polite">
       <span className="font-medium text-ink">{answer.term}</span>
       {": "}
       {answer.text === undefined
-        ? "Explaining…"
+        ? t.explaining
         : answer.text === null
-          ? "No explanation available"
+          ? t.noExplanation
           : answer.text.replace(new RegExp(`^${escapeRe(answer.term)}\\s*:\\s*`, "i"), "")}
     </p>
   );
@@ -75,6 +77,7 @@ export function TermLayer({
   children: ReactNode;
   className?: string;
 }) {
+  const t = useLiveStrings();
   const root = useRef<HTMLDivElement>(null);
   const [pick, setPick] = useState<{ term: string; x: number; y: number } | null>(null);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
@@ -131,13 +134,13 @@ export function TermLayer({
           className="fixed z-50 flex h-8 max-w-[300px] items-center gap-1.5 truncate rounded-full bg-ink px-3 text-[12.5px] font-medium text-white focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
           <LiveIcon name="spark" className="h-3.5 w-3.5 shrink-0" />
-          Explain “{pick.term}”
+          {fill(t.explainQuoted, { term: pick.term })}
         </button>
       ) : null}
       {answer && at ? (
         <div
           role="dialog"
-          aria-label={`Explanation of ${answer.term}`}
+          aria-label={fill(t.explanationOf, { term: answer.term })}
           style={{ left: at.x, top: at.y, width: POPOVER_W }}
           className="fixed z-50 rounded-[16px] border border-line/70 bg-white p-3.5"
         >
@@ -148,7 +151,7 @@ export function TermLayer({
             <button
               type="button"
               onClick={close}
-              aria-label="Close the explanation"
+              aria-label={t.closeExplanation}
               className="-m-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-subtle hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
               <LiveIcon name="close" className="h-3.5 w-3.5" />
@@ -168,6 +171,7 @@ export function TermField({
   onExplain: ExplainTerm;
   className?: string;
 }) {
+  const t = useLiveStrings();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const { answer, run, close } = useExplain(onExplain);
@@ -177,11 +181,11 @@ export function TermField({
         type="button"
         onClick={() => setOpen(true)}
         className={cx(
-          "-ml-2 self-start rounded-full px-2 py-1 text-[12px] text-subtle underline-offset-2 hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none",
+          "-ms-2 self-start rounded-full px-2 py-1 text-[12px] text-subtle underline-offset-2 hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none",
           className,
         )}
       >
-        Explain a term
+        {t.explainTerm}
       </button>
     );
   return (
@@ -195,7 +199,7 @@ export function TermField({
         }}
       >
         <input
-          aria-label="Term to explain"
+          aria-label={t.termToExplain}
           autoFocus
           maxLength={TERM_MAX}
           value={draft}
@@ -206,14 +210,14 @@ export function TermField({
               close();
             }
           }}
-          placeholder="For example: idempotency"
+          placeholder={t.termPlaceholder}
           className="h-9 min-w-0 flex-1 rounded-full border border-line bg-white px-3.5 text-[13px] focus:ring-2 focus:ring-accent/30 focus:outline-none"
         />
         <button
           type="submit"
           className="h-9 shrink-0 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
-          Explain
+          {t.explain}
         </button>
         <button
           type="button"
@@ -223,7 +227,7 @@ export function TermField({
           }}
           className="h-9 shrink-0 rounded-full px-2.5 text-[12.5px] text-subtle hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
-          Close
+          {t.close}
         </button>
       </form>
       {answer ? <AnswerText answer={answer} /> : null}

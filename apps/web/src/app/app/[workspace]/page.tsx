@@ -2,6 +2,7 @@ import { listAssessmentStates, listLatestSessions, stageCountsByRole } from "@ii
 import { can } from "@ii/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { AskCopilot } from "@/components/app/ask-copilot";
 import {
   BigStat,
@@ -37,6 +38,7 @@ export default async function DashboardPage({
   const { user, workspace } = await requireWorkspace(slug);
   const base = `/app/${workspace.slug}`;
   const firstName = user.name?.split(" ")[0];
+  const t = await getTranslations("dashboard");
 
   // Real roles and applications (the dashboard used sample data before the engine existed).
   const pipeline = can(workspace.role, "roles.read")
@@ -52,8 +54,8 @@ export default async function DashboardPage({
   const openRoles = pipeline.roles.map((r) => ({
     id: r.id,
     title: r.title,
-    type: r.employmentType ?? "Role",
-    team: r.team ?? "No team",
+    type: r.employmentType ?? t("role"),
+    team: r.team ?? t("noTeam"),
   }));
   /** Applications of a role in these stage keys (hired: any stage of kind "hired"). */
   const count = (roleId: string | null, stages: string[]) =>
@@ -122,11 +124,19 @@ export default async function DashboardPage({
     null;
 
   const columns = [
-    { label: "Applied", short: "Applied", stages: ["applied", "screening"] },
-    { label: "Interviewing", short: "Interview", stages: ["interview"] },
-    { label: "Assessment", short: "Assess.", stages: ["assessment"] },
-    { label: "Offer sent", short: "Offer", stages: ["offer"] },
-    { label: "Hired", short: "Hired", stages: ["hired"] },
+    {
+      label: t("stages.applied"),
+      short: t("stages.appliedShort"),
+      stages: ["applied", "screening"],
+    },
+    {
+      label: t("stages.interviewing"),
+      short: t("stages.interviewingShort"),
+      stages: ["interview"],
+    },
+    { label: t("stages.assessment"), short: t("stages.assessmentShort"), stages: ["assessment"] },
+    { label: t("stages.offer"), short: t("stages.offerShort"), stages: ["offer"] },
+    { label: t("stages.hired"), short: t("stages.hiredShort"), stages: ["hired"] },
   ];
 
   // Real to-dos only: reviews waiting for a person, and the next interview to prepare.
@@ -135,8 +145,8 @@ export default async function DashboardPage({
     .slice(0, 3)
     .map((i) => ({
       who: i.candidateName,
-      what: `Review the ${i.kind.toLowerCase()} interview`,
-      meta: <>Report · needs review</>,
+      what: t("todo.review", { round: i.kind }),
+      meta: <>{t("todo.reviewMeta")}</>,
       href: i.reviewHref ?? `${base}/interviews/${i.id}`,
       icon: "reports" as const,
     }));
@@ -146,7 +156,7 @@ export default async function DashboardPage({
       ? [
           {
             who: next.candidateName,
-            what: `Prepare the ${next.roundLabel.toLowerCase()} interview`,
+            what: t("todo.prepare", { round: next.roundLabel }),
             meta: (
               <>
                 {next.prepStatus ? `${prepLabel(next.prepStatus)} · ` : ""}
@@ -164,13 +174,18 @@ export default async function DashboardPage({
     <Columns
       intro={
         <PageIntro
-          title={firstName ? `Hi, ${firstName}!` : "Hi there!"}
-          subtitle="Let's make hiring fair and fast today."
+          title={firstName ? t("hi", { name: firstName }) : t("hiThere")}
+          subtitle={t("subtitle")}
           stats={
             <>
-              <BigStat value={openRoles.length} pad={2} label="Open roles" icon="roles" />
-              <BigStat value={applicants} label="Applicants" icon="candidates" delay={0.1} />
-              <BigStat value={awaiting} pad={2} label="Awaiting review" icon="eye" />
+              <BigStat value={openRoles.length} pad={2} label={t("stats.openRoles")} icon="roles" />
+              <BigStat
+                value={applicants}
+                label={t("stats.applicants")}
+                icon="candidates"
+                delay={0.1}
+              />
+              <BigStat value={awaiting} pad={2} label={t("stats.awaiting")} icon="eye" />
             </>
           }
         />
@@ -189,14 +204,14 @@ export default async function DashboardPage({
     >
       <Panel className="p-5 sm:p-6">
         <PanelHeader
-          title="Hiring stages"
-          subtitle="Candidates per role and stage"
-          action={<RoundButton icon="arrowUpRight" label="Open roles" href={`${base}/roles`} />}
+          title={t("stages.title")}
+          subtitle={t("stages.subtitle")}
+          action={
+            <RoundButton icon="arrowUpRight" label={t("stages.open")} href={`${base}/roles`} />
+          }
         />
         {openRoles.length === 0 ? (
-          <p className="mt-4 text-[13px] text-subtle">
-            No open roles yet. Open a role to see its candidates by stage here.
-          </p>
+          <p className="mt-4 text-[13px] text-subtle">{t("stages.empty")}</p>
         ) : null}
         <ul className="mt-4 space-y-2 md:hidden">
           {openRoles.map((r) => (
@@ -252,7 +267,7 @@ export default async function DashboardPage({
         >
           <div className="min-w-[760px] rounded-[20px] bg-white/70 p-3">
             <div className="grid grid-cols-[1.6fr_repeat(5,1fr)] px-3 pt-1 pb-3 text-[12.5px] text-subtle">
-              <span>Role</span>
+              <span>{t("stages.role")}</span>
               {columns.map((c) => (
                 <span key={c.label}>{c.label}</span>
               ))}
@@ -293,24 +308,32 @@ export default async function DashboardPage({
 
       <div className="contents md:grid md:grid-cols-2 md:gap-4 xl:grid-cols-3">
         <PipelineMix
-          title="Pipeline"
+          title={t("pipeline.title")}
           items={[
-            { label: "Applications", value: applicants, tone: "bg-[#ff8a7a]" },
-            { label: "In interviews", value: count(null, ["interview"]), tone: "bg-[#7fd6a6]" },
-            { label: "Assessment", value: count(null, ["assessment"]), tone: "bg-[#f5d84a]" },
-            { label: "Offers", value: count(null, ["offer"]), tone: "bg-[#8fc2ff]" },
+            { label: t("pipeline.applications"), value: applicants, tone: "bg-[#ff8a7a]" },
+            {
+              label: t("pipeline.interviews"),
+              value: count(null, ["interview"]),
+              tone: "bg-[#7fd6a6]",
+            },
+            {
+              label: t("pipeline.assessment"),
+              value: count(null, ["assessment"]),
+              tone: "bg-[#f5d84a]",
+            },
+            { label: t("pipeline.offers"), value: count(null, ["offer"]), tone: "bg-[#8fc2ff]" },
           ]}
         />
         <Panel className="-order-4 p-5 md:order-last md:col-span-2 xl:order-none xl:col-span-1">
           <PanelHeader
-            title="Needs your attention"
-            subtitle="Drafts wait for a person to confirm"
+            title={t("todo.title")}
+            subtitle={t("todo.subtitle")}
             action={
-              <RoundButton icon="arrowUpRight" label="Open reports" href={`${base}/reports`} />
+              <RoundButton icon="arrowUpRight" label={t("todo.open")} href={`${base}/reports`} />
             }
           />
           {todo.length === 0 ? (
-            <p className="mt-4 text-[13px] text-subtle">Nothing waiting for you right now.</p>
+            <p className="mt-4 text-[13px] text-subtle">{t("todo.empty")}</p>
           ) : null}
           <ul className="mt-4 space-y-1">
             {todo.map((t) => (
@@ -335,10 +358,10 @@ export default async function DashboardPage({
           </ul>
         </Panel>
         <GaugeCard
-          title="Hiring ratio"
-          subtitle="Hired out of all applicants"
+          title={t("ratio.title")}
+          subtitle={t("ratio.subtitle")}
           value={applicants ? Math.round((hired / applicants) * 100) : 0}
-          label="% hired"
+          label={t("ratio.label")}
           href={`${base}/reports`}
         />
       </div>

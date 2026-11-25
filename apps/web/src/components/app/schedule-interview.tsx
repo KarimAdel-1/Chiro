@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type {
   InterviewView,
@@ -62,6 +63,8 @@ export function ScheduleInterviewDialog({
   interview?: InterviewView;
   onDone?: () => void;
 }) {
+  const t = useTranslations("schedule");
+  const c = useTranslations("common");
   const router = useRouter();
   const editing = Boolean(interview);
   const firstRound = options.roundTypes[0];
@@ -103,7 +106,7 @@ export function ScheduleInterviewDialog({
     const at = new Date(when);
     if (Number.isNaN(at.getTime())) {
       setPending(false);
-      return setFields({ scheduledAt: "Choose a date and time" });
+      return setFields({ scheduledAt: t("chooseDate") });
     }
     const body = {
       roundType,
@@ -140,7 +143,7 @@ export function ScheduleInterviewDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={editing ? "Reschedule interview" : "Schedule interview"}
+      title={editing ? t("reschedule") : t("title")}
       description={
         chosen
           ? `${chosen.candidateName} · ${chosen.roleTitle}`
@@ -150,12 +153,12 @@ export function ScheduleInterviewDialog({
       }
       footer={
         <>
-          <SecondaryButton onClick={onClose}>Cancel</SecondaryButton>
+          <SecondaryButton onClick={onClose}>{c("cancel")}</SecondaryButton>
           <PrimaryButton
             onClick={submit}
             disabled={pending || !roundType || (!editing && !applicationId)}
           >
-            {pending ? "Saving…" : editing ? "Save" : "Schedule"}
+            {pending ? c("saving") : editing ? c("save") : t("submit")}
           </PrimaryButton>
         </>
       }
@@ -164,12 +167,12 @@ export function ScheduleInterviewDialog({
         {error ? <FormError>{error}</FormError> : null}
         {!editing && applications.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-line p-4 text-[13px] text-subtle">
-            No open applications. Apply a candidate to a role first.
+            {t("noApplications")}
           </p>
         ) : null}
         {!editing && applications.length > 1 ? (
           <SelectInput
-            label="Candidate and role"
+            label={t("candidateRole")}
             value={applicationId}
             error={fields.applicationId}
             onChange={(e) => setApplicationId(e.target.value)}
@@ -183,7 +186,7 @@ export function ScheduleInterviewDialog({
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectInput
-            label="Round"
+            label={t("round")}
             value={roundType}
             error={fields.roundType}
             onChange={(e) => pickRound(e.target.value)}
@@ -195,7 +198,7 @@ export function ScheduleInterviewDialog({
             ))}
           </SelectInput>
           <TextInput
-            label="Planned duration (minutes)"
+            label={t("duration")}
             type="number"
             inputMode="numeric"
             min={10}
@@ -210,17 +213,17 @@ export function ScheduleInterviewDialog({
           />
         </div>
         <TextInput
-          label="Date and time"
+          label={t("dateTime")}
           type="datetime-local"
           value={when}
           error={fields.scheduledAt}
-          hint="In your time zone."
+          hint={t("timeZoneHint")}
           onChange={(e) => setWhen(e.target.value)}
         />
         <fieldset>
-          <legend className="text-[12.5px] font-medium">Interviewers</legend>
+          <legend className="text-[12.5px] font-medium">{t("interviewers")}</legend>
           {options.interviewers.length === 0 ? (
-            <p className="mt-2 text-[12.5px] text-subtle">No members can interview yet.</p>
+            <p className="mt-2 text-[12.5px] text-subtle">{t("noInterviewers")}</p>
           ) : (
             <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
               {options.interviewers.map((m) => {
@@ -249,14 +252,12 @@ export function ScheduleInterviewDialog({
           {fields.interviewerIds ? (
             <p className="mt-1.5 text-[12px] text-danger">{fields.interviewerIds}</p>
           ) : (
-            <p className="mt-1.5 text-[12px] text-subtle">
-              Hiring managers can&apos;t be assigned. Plans are for the interviewers.
-            </p>
+            <p className="mt-1.5 text-[12px] text-subtle">{t("hmHint")}</p>
           )}
         </fieldset>
         <TextArea
-          label="Note (optional)"
-          hint="Only people who can see this interview read it."
+          label={t("note")}
+          hint={t("noteHint")}
           maxLength={1000}
           rows={3}
           value={note}
@@ -274,7 +275,7 @@ export function ScheduleInterviewButton({
   options,
   applications,
   currentUserId,
-  label = "Schedule interview",
+  label,
   variant = "primary",
   className,
   initialOpen = false,
@@ -289,12 +290,13 @@ export function ScheduleInterviewButton({
   /** Open the form on first render (linked from the top bar). */
   initialOpen?: boolean;
 }) {
+  const t = useTranslations("schedule");
   const [open, setOpen] = useState(initialOpen);
   const Button = variant === "primary" ? PrimaryButton : SecondaryButton;
   return (
     <>
       <Button className={className} onClick={() => setOpen(true)}>
-        <Icon name="calendar" className="h-4 w-4" /> {label}
+        <Icon name="calendar" className="h-4 w-4" /> {label ?? t("title")}
       </Button>
       {open ? (
         <ScheduleInterviewDialog

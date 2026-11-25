@@ -1,5 +1,6 @@
 import { can } from "@ii/shared";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { InterviewBoard } from "@/components/app/interview-board";
 import { InterviewSchedule } from "@/components/app/interview-schedule";
@@ -25,7 +26,9 @@ import {
 } from "@/server/services/interviews";
 import { getPlan } from "@/server/services/plans";
 
-export const metadata: Metadata = { title: "Interviews" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("interviews"))("title") };
+}
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -41,6 +44,7 @@ export default async function InterviewsPage({
   // `?schedule=1` (the top bar's "Schedule interview") opens the form straight away.
   const openSchedule = (await searchParams).schedule === "1";
   const { user, workspace } = await requireWorkspace(slug);
+  const t = await getTranslations("interviews");
   if (!can(workspace.role, "interviews.read")) return <PermissionDenied what="interviews" />;
   const base = `/app/${slug}`;
   const role = workspace.role;
@@ -104,8 +108,8 @@ export default async function InterviewsPage({
   const board = toBoardInterviews(data.views, data.sessions);
   const inDays = (from: number, to: number) =>
     data.views.filter((v) => {
-      const t = Date.parse(v.scheduledAt);
-      return v.status === "scheduled" && t >= from && t < to;
+      const at = Date.parse(v.scheduledAt);
+      return v.status === "scheduled" && at >= from && at < to;
     }).length;
   const startOfToday = new Date(now);
   startOfToday.setHours(0, 0, 0, 0);
@@ -121,8 +125,8 @@ export default async function InterviewsPage({
   );
   const claims = data.plan?.plan.claims ?? [];
   const gaps = (data.plan?.plan.gaps ?? []).flatMap((g) => {
-    const t = requirements.get(g.requirementId);
-    return t ? [t] : [];
+    const text = requirements.get(g.requirementId);
+    return text ? [text] : [];
   });
 
   return (
@@ -142,7 +146,7 @@ export default async function InterviewsPage({
                   id: v.id,
                   scheduledAt: v.scheduledAt,
                   kind: v.roundLabel,
-                  title: `${v.roundLabel} with ${v.candidateName}`,
+                  title: t("roundWith", { round: v.roundLabel, name: v.candidateName }),
                   href: `${base}/interviews/${v.id}`,
                 }))}
             />
@@ -151,13 +155,13 @@ export default async function InterviewsPage({
       }
     >
       <PageIntro
-        title="Interviews"
-        subtitle="Prepare, run with the desktop copilot, then review."
+        title={t("title")}
+        subtitle={t("subtitle")}
         stats={
           <>
-            <BigStat value={today} pad={2} label="Today" icon="calendar" />
-            <BigStat value={week} pad={2} label="This week" icon="interviews" />
-            <BigStat value={toReview} pad={2} label="To review" icon="eye" />
+            <BigStat value={today} pad={2} label={t("today")} icon="calendar" />
+            <BigStat value={week} pad={2} label={t("thisWeek")} icon="interviews" />
+            <BigStat value={toReview} pad={2} label={t("toReview")} icon="eye" />
           </>
         }
       />
@@ -169,7 +173,7 @@ export default async function InterviewsPage({
             className="flex h-10 items-center gap-2 rounded-full border border-line/70 bg-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-surface"
           >
             <Icon name="spark" className="h-4 w-4" />
-            Practice interview
+            {t("practice")}
           </Link>
         ) : null}
         {data.options ? (
@@ -192,15 +196,15 @@ export default async function InterviewsPage({
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-[12px] text-accent-strong">
                   <span className="h-2 w-2 animate-pulse-soft rounded-full bg-accent" />
-                  Next up · <LocalDateTime iso={next.scheduledAt} />
+                  {t("nextUp")} · <LocalDateTime iso={next.scheduledAt} />
                 </p>
                 <h2 className="mt-1 text-[22px] font-normal tracking-[-0.02em]">
-                  {next.roundLabel} with {next.candidateName}
+                  {t("roundWith", { round: next.roundLabel, name: next.candidateName })}
                 </h2>
                 <p className="text-[13px] text-muted">
-                  {next.roleTitle} · {next.plannedDurationMin} min
+                  {next.roleTitle} · {t("minutes", { n: next.plannedDurationMin })}
                   {next.interviewers.length === 0 && canManage ? (
-                    <span className="text-warning"> · No interviewer assigned</span>
+                    <span className="text-warning"> · {t("noInterviewer")}</span>
                   ) : null}
                 </p>
               </div>
@@ -210,24 +214,24 @@ export default async function InterviewsPage({
                 href={`${base}/interviews/${next.id}`}
                 className="flex h-10 items-center rounded-full border border-line bg-white px-4 text-[13px] font-medium hover:bg-surface"
               >
-                Open briefing
+                {t("openBriefing")}
               </Link>
               <button
                 type="button"
                 disabled
-                title="Available in the desktop app"
+                title={t("inDesktop")}
                 className="flex h-10 cursor-not-allowed items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white opacity-50"
               >
                 <Icon name="desktop" className="h-4 w-4 shrink-0" />
-                <span className="whitespace-nowrap sm:hidden">Desktop app</span>
-                <span className="hidden whitespace-nowrap sm:inline">Start in desktop app</span>
+                <span className="whitespace-nowrap sm:hidden">{t("desktopApp")}</span>
+                <span className="hidden whitespace-nowrap sm:inline">{t("startInDesktop")}</span>
               </button>
             </div>
           </div>
           {readPlan ? (
             <div className="mt-6 grid gap-3 md:grid-cols-2">
               <div className="min-w-0 rounded-2xl bg-white/80 p-4">
-                <p className="text-[12px] text-subtle">Claims to verify</p>
+                <p className="text-[12px] text-subtle">{t("claims")}</p>
                 {claims.length ? (
                   <ul className="mt-2 space-y-1.5 text-[13px] leading-relaxed">
                     {claims.slice(0, 2).map((c) => (
@@ -237,13 +241,13 @@ export default async function InterviewsPage({
                 ) : (
                   <p className="mt-2 text-[13px] text-subtle">
                     {data.plan?.plan.profileId === null && data.plan.plan.generatedAt
-                      ? "No CV analysis."
-                      : "None yet. They appear once the plan is ready."}
+                      ? t("noCvAnalysis")
+                      : t("claimsPending")}
                   </p>
                 )}
               </div>
               <div className="min-w-0 rounded-2xl bg-white/80 p-4">
-                <p className="text-[12px] text-subtle">Gaps to explore</p>
+                <p className="text-[12px] text-subtle">{t("gaps")}</p>
                 {gaps.length ? (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {gaps.slice(0, 4).map((g) => (
@@ -254,25 +258,23 @@ export default async function InterviewsPage({
                   </div>
                 ) : (
                   <p className="mt-2 text-[13px] text-subtle">
-                    {data.plan?.plan.generatedAt ? "No gaps found in the CV." : "None yet."}
+                    {data.plan?.plan.generatedAt ? t("noGaps") : t("noneYet")}
                   </p>
                 )}
               </div>
             </div>
           ) : (
             <p className="mt-6 rounded-2xl bg-white/80 p-4 text-[13px] text-subtle">
-              The plan is for interviewers.
+              {t("planForInterviewers")}
             </p>
           )}
         </Panel>
       ) : (
         <Panel className="p-5 sm:p-6">
-          <p className="text-[12px] text-subtle">Next up</p>
-          <p className="mt-1 text-[15px]">No upcoming interviews.</p>
+          <p className="text-[12px] text-subtle">{t("nextUpLabel")}</p>
+          <p className="mt-1 text-[15px]">{t("noUpcoming")}</p>
           <p className="mt-1 text-[13px] text-subtle">
-            {canManage
-              ? "Schedule one from here or from a candidate's profile."
-              : "Interviews assigned to you appear here."}
+            {canManage ? t("scheduleHint") : t("assignedHint")}
           </p>
         </Panel>
       )}

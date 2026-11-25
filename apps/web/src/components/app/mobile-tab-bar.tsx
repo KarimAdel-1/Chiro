@@ -3,6 +3,7 @@
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Icon, type IconName } from "../icons";
 import { cx } from "../ui";
 
@@ -14,13 +15,14 @@ type Tab = { href: string; label: string; icon: IconName };
  */
 export function MobileTabBar({ base }: { base: string }) {
   const pathname = usePathname();
+  const tr = useTranslations("shell");
   const left: Tab[] = [
-    { href: base, label: "Home", icon: "home" },
-    { href: `${base}/candidates`, label: "Candidates", icon: "candidates" },
+    { href: base, label: tr("nav.home"), icon: "home" },
+    { href: `${base}/candidates`, label: tr("nav.candidates"), icon: "candidates" },
   ];
   const right: Tab[] = [
-    { href: `${base}/interviews`, label: "Interviews", icon: "interviews" },
-    { href: `${base}/reports`, label: "Reports", icon: "reports" },
+    { href: `${base}/interviews`, label: tr("nav.interviews"), icon: "interviews" },
+    { href: `${base}/reports`, label: tr("nav.reports"), icon: "reports" },
   ];
   const isActive = (href: string) =>
     href === base ? pathname === base : pathname.startsWith(href);
@@ -59,7 +61,7 @@ export function MobileTabBar({ base }: { base: string }) {
 
   return (
     <nav
-      aria-label="Workspace"
+      aria-label={tr("workspaceNav")}
       className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 md:hidden"
     >
       <div className="grid h-[68px] grid-cols-5 rounded-[28px] border border-white bg-white/85 px-1 backdrop-blur-xl">
@@ -77,7 +79,7 @@ export function MobileTabBar({ base }: { base: string }) {
           >
             <Icon name="spark" className="h-5 w-5" />
           </span>
-          Copilot
+          {tr("nav.copilot")}
         </Link>
         {right.map(item)}
       </div>

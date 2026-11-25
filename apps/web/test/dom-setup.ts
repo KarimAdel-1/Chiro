@@ -1,4 +1,17 @@
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
+
+// Components read their words with next-intl; tests render them in English without a provider.
+vi.mock("next-intl", async (importOriginal) => {
+  const real = await importOriginal<typeof import("next-intl")>();
+  const messages = (await import("../messages/en.json")).default;
+  return {
+    ...real,
+    useTranslations: (namespace?: string) =>
+      real.createTranslator({ locale: "en", messages, namespace: namespace as never }),
+    useLocale: () => "en",
+    useMessages: () => messages,
+  };
+});
 
 /**
  * Component tests (spec 03 task 6.6) run in jsdom: a file opts in with

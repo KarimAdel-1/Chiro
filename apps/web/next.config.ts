@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 
 // The monorepo keeps one .env at the root. Load it for local runs; it never overrides variables
 // that are already set, so real environments (Docker, CI) win.
@@ -78,4 +79,5 @@ const config: NextConfig = {
   },
 };
 
-export default config;
+// The app screens' languages (next-intl; the request config reads the language cookie).
+export default createNextIntlPlugin("./src/i18n/request.ts")(config);

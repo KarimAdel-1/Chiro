@@ -1,6 +1,7 @@
 import { getCaptureSettings, listSessionNotes, listSessionsForInterview } from "@ii/database";
 import { can, isDomainError } from "@ii/shared";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -17,24 +18,23 @@ import { Avatar } from "@/components/marketing/animated/kit";
 import { aiEnabled } from "@/server/ai";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getInterviewDetail, getScheduleOptions } from "@/server/services/interviews";
-import { failureMessage } from "@/lib/views/interviews";
 import { getSessionView } from "@/server/services/live-sessions";
 import { getPlan } from "@/server/services/plans";
 import { getSessionAssessment } from "@/server/services/assessments";
 
 type Params = Promise<{ workspace: string; interviewId: string }>;
 
-const STATUS: Record<
-  string,
-  { label: string; tone: "grey" | "violet" | "green" | "red" | "blue" }
-> = {
-  scheduled: { label: "Scheduled", tone: "blue" },
-  in_progress: { label: "In progress", tone: "violet" },
-  syncing: { label: "Syncing", tone: "violet" },
-  completed: { label: "Completed", tone: "green" },
-  failed: { label: "Failed", tone: "red" },
-  cancelled: { label: "Cancelled", tone: "grey" },
+/** Labels: `interview.status.<key>`. */
+const STATUS: Record<string, { tone: "grey" | "violet" | "green" | "red" | "blue" }> = {
+  scheduled: { tone: "blue" },
+  in_progress: { tone: "violet" },
+  syncing: { tone: "violet" },
+  completed: { tone: "green" },
+  failed: { tone: "red" },
+  cancelled: { tone: "grey" },
 };
+const statusKey = (s: string) => (s in STATUS ? s : "scheduled");
+const FAILURE_KEYS = new Set(["UPLOAD_FAILED", "UPLOAD_ABANDONED", "CHECKSUM_MISMATCH"]);
 
 /**
  * Interview prep page (spec 05 Req 10.4, D3, D9): the briefing header for everyone who can see
@@ -107,7 +107,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const data = await load(workspace, interviewId);
   return {
     title: data.denied
-      ? "Interview"
+      ? (await getTranslations("interview"))("title")
       : `${data.detail.interview.roundLabel} · ${data.detail.context.candidateName}`,
   };
 }
@@ -115,6 +115,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 export default async function InterviewPrepPage({ params }: { params: Params }) {
   const { workspace: slug, interviewId } = await params;
   const data = await load(slug, interviewId);
+  const t = await getTranslations("interview");
+  const tb = await getTranslations("board");
   if (data.denied) return <PermissionDenied what="interviews" />;
   const { workspace, detail, plan, options, notice, session, assessment } = data;
   const { interview: i, context } = detail;
@@ -122,7 +124,7 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
   const role = workspace.role;
   const canManage = can(role, "interviews.manage");
   const cancelled = i.status === "cancelled";
-  const status = STATUS[i.status] ?? STATUS.scheduled!;
+  const status = STATUS[statusKey(i.status)]!;
   // Owners and recruiters can open the candidate; interviewers only through this page (D9).
   const candidateHref = can(role, "candidates.read") ? `${base}/candidates/${i.candidateId}` : null;
 
@@ -131,13 +133,13 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
       <div className="flex items-center gap-2 text-[13px]">
         <RoundButton
           icon="arrowRight"
-          label="Back"
+          label={t("back")}
           href={`${base}/interviews`}
           className="rotate-180"
         />
-        <span className="ml-2 min-w-0 truncate text-subtle">
+        <span className="ms-2 min-w-0 truncate text-subtle">
           <Link href={`${base}/interviews`} className="hover:text-ink">
-            Interviews
+            {t("interviews")}
           </Link>{" "}
           / <span className="text-ink">{context.candidateName}</span>
         </span>
@@ -148,17 +150,20 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
           <Avatar name={context.candidateName} size={60} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Pill tone={status.tone}>{status.label}</Pill>
+              <Pill tone={status.tone}>{t(`status.${statusKey(i.status)}`)}</Pill>
             </div>
             <h1 className="mt-2 text-[24px] leading-tight font-normal tracking-[-0.03em] sm:text-[30px]">
-              {i.roundLabel} with{" "}
-              {candidateHref ? (
-                <Link href={candidateHref} className="hover:underline">
-                  {context.candidateName}
-                </Link>
-              ) : (
-                context.candidateName
-              )}
+              {t.rich("roundWith", {
+                round: i.roundLabel,
+                name: () =>
+                  candidateHref ? (
+                    <Link href={candidateHref} className="hover:underline">
+                      {context.candidateName}
+                    </Link>
+                  ) : (
+                    context.candidateName
+                  ),
+              })}
             </h1>
             <p className="mt-1.5 text-[13px] text-muted">{context.roleTitle}</p>
           </div>
@@ -166,17 +171,17 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
 
         <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 text-[13px] sm:grid-cols-4 sm:gap-x-10">
           <div className="min-w-0">
-            <dt className="text-[12px] text-subtle">When</dt>
+            <dt className="text-[12px] text-subtle">{t("when")}</dt>
             <dd className="mt-1 font-medium">
               <LocalDateTime iso={i.scheduledAt} />
             </dd>
           </div>
           <div>
-            <dt className="text-[12px] text-subtle">Planned duration</dt>
-            <dd className="mt-1 font-medium">{i.plannedDurationMin} min</dd>
+            <dt className="text-[12px] text-subtle">{t("duration")}</dt>
+            <dd className="mt-1 font-medium">{tb("minutes", { n: i.plannedDurationMin })}</dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-[12px] text-subtle">Interviewers</dt>
+            <dt className="text-[12px] text-subtle">{t("interviewers")}</dt>
             <dd
               className={
                 i.interviewers.length ? "mt-1 font-medium" : "mt-1 font-medium text-warning"
@@ -185,13 +190,13 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
               {i.interviewers.length
                 ? i.interviewers.map((p) => p.name).join(", ")
                 : canManage
-                  ? "No interviewer assigned"
+                  ? tb("noInterviewer")
                   : "—"}
             </dd>
           </div>
           <div>
-            <dt className="text-[12px] text-subtle">Rubric</dt>
-            <dd className="mt-1 font-medium">Version {context.rubricVersion}</dd>
+            <dt className="text-[12px] text-subtle">{t("rubric")}</dt>
+            <dd className="mt-1 font-medium">{t("version", { v: context.rubricVersion })}</dd>
           </div>
         </dl>
         {i.note ? (
@@ -211,23 +216,19 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
                   className="flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-[#26262c]"
                 >
                   <Icon name="desktop" className="h-4 w-4" />
-                  {i.status === "in_progress" ? "Open in Kiviro" : "Start in Kiviro"}
+                  {i.status === "in_progress" ? t("openInKiviro") : t("startInKiviro")}
                 </a>
               ) : null}
-              <span className="text-[12px] text-subtle">
-                Opens the Kiviro app in a new tab; it records beside your call
-              </span>
+              <span className="text-[12px] text-subtle">{t("opensApp")}</span>
               {notice ? <CopyNoticeLine line={notice.line} version={notice.version} /> : null}
             </span>
           ) : cancelled ? (
-            <p className="text-[13px] text-subtle">
-              This interview was cancelled. Its plan stays here for reference.
-            </p>
+            <p className="text-[13px] text-subtle">{t("cancelled")}</p>
           ) : notice ? (
             <CopyNoticeLine line={notice.line} version={notice.version} />
           ) : null}
           {options ? (
-            <span className="flex flex-wrap gap-2 sm:ml-auto">
+            <span className="flex flex-wrap gap-2 sm:ms-auto">
               <InterviewActions
                 workspaceId={workspace.workspaceId}
                 interview={i}
@@ -241,64 +242,67 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
       {session ? (
         <Panel className="scroll-mt-24 p-5 sm:p-6" id="session">
           <PanelHeader
-            title="Session"
+            title={t("session")}
             subtitle={
               session.view.captureMode === "video_call"
-                ? "Video call"
+                ? tb("videoCall")
                 : session.view.captureMode === "in_person"
-                  ? "In person"
+                  ? tb("inPerson")
                   : undefined
             }
             action={
-              <Pill tone={(STATUS[session.view.status] ?? STATUS.scheduled!).tone}>
-                {(STATUS[session.view.status] ?? STATUS.scheduled!).label}
+              <Pill tone={STATUS[statusKey(session.view.status)]!.tone}>
+                {t(`status.${statusKey(session.view.status)}`)}
               </Pill>
             }
           />
           <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 text-[13px] sm:grid-cols-4">
             <div>
-              <dt className="text-[12px] text-subtle">Started</dt>
+              <dt className="text-[12px] text-subtle">{t("started")}</dt>
               <dd className="mt-1 font-medium">
                 <LocalDateTime iso={session.view.startedAt} />
               </dd>
             </div>
             <div>
-              <dt className="text-[12px] text-subtle">Length</dt>
+              <dt className="text-[12px] text-subtle">{t("length")}</dt>
               <dd className="mt-1 font-medium">
                 {session.view.durationMs !== null
-                  ? `${Math.max(1, Math.round(session.view.durationMs / 60_000))} min`
+                  ? tb("minutes", { n: Math.max(1, Math.round(session.view.durationMs / 60_000)) })
                   : "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-[12px] text-subtle">Questions asked</dt>
+              <dt className="text-[12px] text-subtle">{t("questionsAsked")}</dt>
               <dd className="mt-1 font-medium">{session.view.questionsAsked ?? 0}</dd>
             </div>
             <div>
-              <dt className="text-[12px] text-subtle">Flags and notes</dt>
+              <dt className="text-[12px] text-subtle">{t("flagsNotes")}</dt>
               <dd className="mt-1 font-medium">
-                {session.flags} {session.flags === 1 ? "flag" : "flags"} · {session.notes}{" "}
-                {session.notes === 1 ? "note" : "notes"}
+                {t("flags", { n: session.flags })} · {t("notes", { n: session.notes })}
               </dd>
             </div>
           </dl>
           {session.view.consent ? (
             <p className="mt-5 rounded-2xl bg-white/80 p-4 text-[13px] leading-relaxed text-muted">
-              {session.view.consent.recordedBy}{" "}
-              {session.view.consent.mode === "explicit_agreement"
-                ? "recorded the candidate's agreement"
-                : "confirmed the candidate was told"}{" "}
-              on <LocalDateTime iso={session.view.consent.recordedAt} />, notice version{" "}
-              {session.view.consent.noticeVersion}.{" "}
-              {session.view.recordingEnabled
-                ? "Recorded and transcribed."
-                : "Transcribed, not recorded."}
+              {t.rich(
+                session.view.consent.mode === "explicit_agreement"
+                  ? "consentAgreed"
+                  : "consentTold",
+                {
+                  who: session.view.consent.recordedBy,
+                  v: session.view.consent.noticeVersion,
+                  when: () => <LocalDateTime iso={session.view.consent!.recordedAt} />,
+                },
+              )}{" "}
+              {session.view.recordingEnabled ? t("recorded") : t("notRecorded")}
             </p>
           ) : null}
           {session.view.status === "failed" ? (
             <p className="mt-4 text-[13px] text-danger">
-              {failureMessage(session.view.failureCode)} The interviewer can retry the upload from
-              the desktop app on the computer that recorded it.
+              {tb(
+                `failure.${FAILURE_KEYS.has(session.view.failureCode ?? "") ? session.view.failureCode : "default"}`,
+              )}{" "}
+              {t("retryHint")}
             </p>
           ) : null}
           {session.view.status === "in_progress" || session.view.status === "syncing" ? (
@@ -308,7 +312,7 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
               rel="noopener"
               className="mt-4 inline-flex h-10 items-center gap-2 rounded-full border border-line px-4 text-[13px] font-medium hover:bg-surface"
             >
-              <Icon name="desktop" className="h-4 w-4" /> Open in desktop app
+              <Icon name="desktop" className="h-4 w-4" /> {t("openInDesktop")}
             </a>
           ) : null}
           {can(role, "recordings.play") &&
@@ -344,10 +348,8 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
         />
       ) : (
         <Panel className="p-5 sm:p-6">
-          <PanelHeader title="Interview plan" />
-          <p className="mt-3 text-[13px] text-subtle">
-            The plan is for interviewers. You see when the interview is and who runs it.
-          </p>
+          <PanelHeader title={t("plan")} />
+          <p className="mt-3 text-[13px] text-subtle">{t("planForInterviewers")}</p>
         </Panel>
       )}
     </div>

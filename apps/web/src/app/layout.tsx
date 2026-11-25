@@ -1,5 +1,7 @@
 import { GeistSans } from "geist/font/sans";
+import localFont from "next/font/local";
 import type { Metadata, Viewport } from "next";
+import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { MotionPreferenceProvider } from "@/components/motion/motion-preference";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
@@ -19,13 +21,28 @@ export const metadata: Metadata = {
   },
 };
 
+/**
+ * Arabic text (the app screens in Arabic, and Arabic AI text anywhere): IBM Plex Sans Arabic, a
+ * sans designed to sit beside Latin grotesques like Geist; the report PDF uses it too. In the
+ * font stack after Geist, so Latin keeps Geist and only Arabic letters fall through to it.
+ */
+const plexArabic = localFont({
+  variable: "--font-plex-arabic",
+  display: "swap",
+  src: [
+    { path: "../assets/fonts/IBMPlexSansArabic-Regular.ttf", weight: "400" },
+    { path: "../assets/fonts/IBMPlexSansArabic-Medium.ttf", weight: "500" },
+    { path: "../assets/fonts/IBMPlexSansArabic-SemiBold.ttf", weight: "600" },
+  ],
+});
+
 export const viewport: Viewport = {
   themeColor: "#f4f4f1",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={GeistSans.variable}>
+    <html lang="en" className={`${GeistSans.variable} ${plexArabic.variable}`}>
       <body className="min-h-dvh antialiased" suppressHydrationWarning>
         <a
           href="#main"
@@ -33,9 +50,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           Skip to content
         </a>
-        <MotionPreferenceProvider>
-          <SmoothScroll>{children}</SmoothScroll>
-        </MotionPreferenceProvider>
+        {/* The app screens' language and its messages (the marketing site stays English). */}
+        <NextIntlClientProvider>
+          <MotionPreferenceProvider>
+            <SmoothScroll>{children}</SmoothScroll>
+          </MotionPreferenceProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

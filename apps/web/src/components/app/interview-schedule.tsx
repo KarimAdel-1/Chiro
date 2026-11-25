@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { dayOffset, formatTime, useTimeZone } from "./local-time";
 import { ScheduleWidget } from "./widgets";
 
@@ -25,10 +26,11 @@ export function InterviewSchedule({
   href?: string;
 }) {
   const tz = useTimeZone();
+  const locale = useLocale();
   const now = new Date();
   const days = Array.from({ length: 6 }, (_, i) => {
     const d = new Date(now.getTime() + (i - 2) * 86_400_000);
-    const parts = new Intl.DateTimeFormat("en-GB", {
+    const parts = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {
       timeZone: tz,
       weekday: "short",
       day: "numeric",
@@ -41,7 +43,7 @@ export function InterviewSchedule({
   });
   const items = entries.map((e) => ({
     dayOffset: dayOffset(new Date(e.scheduledAt), now, tz),
-    time: formatTime(e.scheduledAt, tz),
+    time: formatTime(e.scheduledAt, tz, locale),
     kind: e.kind,
     title: e.title,
     href: e.href,

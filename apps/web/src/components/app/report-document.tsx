@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import { useTranslations } from "next-intl";
 import type { ReportPdfModel } from "@/lib/report-pdf-model";
 import { Icon } from "../icons";
 import { LogoMark } from "../logo";
@@ -59,6 +60,7 @@ export function ReportDocument({
   /** A reviewer's note above the document (the checker's flags, a draft label). */
   notice?: React.ReactNode;
 }) {
+  const t = useTranslations("report");
   return (
     <article className="rounded-[24px] border border-white/90 bg-white/80 p-5 backdrop-blur-xl sm:p-8">
       <header className="flex items-center justify-between gap-3">
@@ -72,8 +74,8 @@ export function ReportDocument({
               m.approved ? "bg-success-soft text-success" : "bg-accent-soft text-accent-strong",
             )}
           >
-            {m.approved ? "Approved" : "Draft"}
-            <span className="hidden sm:inline"> · Interview report</span>
+            {m.approved ? t("approved") : t("draft")}
+            <span className="hidden sm:inline"> · {t("badge")}</span>
           </span>
           {pdfHref ? (
             <a
@@ -82,14 +84,14 @@ export function ReportDocument({
               className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-medium whitespace-nowrap text-white hover:bg-[#26262c]"
             >
               <Icon name="arrowRight" className="h-3.5 w-3.5 rotate-90" />
-              Download PDF
+              {t("download")}
             </a>
           ) : null}
         </span>
       </header>
       <motion.div
         aria-hidden="true"
-        className="mt-4 h-1 origin-left rounded-full bg-[linear-gradient(90deg,#ffd66e,#ff8fd6_30%,#9a86ff_60%,#a9bcff)]"
+        className="mt-4 h-1 origin-left rounded-full rtl:origin-right bg-[linear-gradient(90deg,#ffd66e,#ff8fd6_30%,#9a86ff_60%,#a9bcff)]"
         initial={{ scaleX: 0 }}
         animate={{ scaleX: 1 }}
         transition={{ duration: 0.8, ease: EASE_OUT }}
@@ -99,13 +101,13 @@ export function ReportDocument({
 
       <div className="mt-5 rounded-[20px] bg-canvas p-5 sm:p-6">
         <h2 className="text-[22px] leading-tight font-medium tracking-[-0.03em] sm:text-[26px]">
-          {m.title}
+          {m.kind ? t("titleKind", { kind: m.kind }) : t("title")}
         </h2>
         <dl className="mt-4 grid gap-2.5 sm:grid-cols-[1fr_1fr_0.6fr]">
           {[
-            ["Candidate", m.candidateName],
-            ["Job role", m.roleTitle],
-            ["Date", m.date],
+            [t("candidate"), m.candidateName],
+            [t("jobRole"), m.roleTitle],
+            [t("date"), m.date],
           ].map(([k, v]) => (
             <div key={k} className="rounded-2xl bg-white px-3.5 py-3">
               <dt className="text-[10.5px] tracking-[0.06em] text-subtle uppercase">{k}</dt>
@@ -115,24 +117,24 @@ export function ReportDocument({
         </dl>
       </div>
 
-      <Section n={1} title="Overview">
+      <Section n={1} title={t("overview")}>
         <p>{m.overview}</p>
       </Section>
-      <Section n={2} title="Assessment Summary">
-        <p>{m.summary || "No summary."}</p>
+      <Section n={2} title={t("summary")}>
+        <p dir="auto">{m.summary || t("noSummary")}</p>
       </Section>
-      <Section n={3} title="Strengths">
-        <Bullets items={m.strengths} tone="bg-success" empty="None recorded." />
+      <Section n={3} title={t("strengths")}>
+        <Bullets items={m.strengths} tone="bg-success" empty={t("none")} />
       </Section>
-      <Section n={4} title="Areas of Improvement">
-        <Bullets items={m.improvements} tone="bg-warning" empty="None recorded." />
+      <Section n={4} title={t("improvements")}>
+        <Bullets items={m.improvements} tone="bg-warning" empty={t("none")} />
       </Section>
-      <Section n={5} title="Scoring Criteria">
+      <Section n={5} title={t("scoring")}>
         <div className="overflow-hidden rounded-2xl border border-line">
           <div className="grid grid-cols-[1fr_auto_1.4fr] gap-3 sm:grid-cols-[1.1fr_0.55fr_1.6fr] bg-canvas px-4 py-2.5 text-[10.5px] tracking-[0.05em] text-subtle uppercase">
-            <span>Area</span>
-            <span className="text-center whitespace-nowrap">Score /10</span>
-            <span>Comments</span>
+            <span>{t("area")}</span>
+            <span className="text-center whitespace-nowrap">{t("scoreOf10")}</span>
+            <span>{t("comments")}</span>
           </div>
           {m.scores.map((r) => (
             <div
@@ -148,7 +150,7 @@ export function ReportDocument({
                       ? "border border-dashed border-accent/40 text-accent-strong"
                       : "bg-accent-soft text-accent-strong",
                   )}
-                  title={r.proposed ? "Proposed, not confirmed yet" : undefined}
+                  title={r.proposed ? t("proposedTitle") : undefined}
                 >
                   {r.score}
                 </span>
@@ -158,39 +160,37 @@ export function ReportDocument({
           ))}
         </div>
         {m.scores.some((r) => r.proposed) ? (
-          <p className="mt-2 text-[11.5px] text-subtle">
-            Dashed scores are proposals until the interviewer confirms them.
-          </p>
+          <p className="mt-2 text-[11.5px] text-subtle">{t("dashed")}</p>
         ) : null}
       </Section>
-      <Section n={6} title="Final Verdict">
+      <Section n={6} title={t("verdict")}>
         <div className="rounded-[20px] bg-accent-soft p-5">
           <p className="flex flex-wrap items-end gap-x-2.5">
             <span className="text-[34px] leading-none font-semibold tracking-[-0.04em] text-accent-strong">
-              {m.overall}
+              {m.insufficient ? t("insufficient") : m.overall}
             </span>
-            <span className="mb-1 text-[12px] text-accent-strong">Overall score</span>
+            <span className="mb-1 text-[12px] text-accent-strong">{t("overall")}</span>
           </p>
           <p className="mt-4 text-[10.5px] tracking-[0.06em] text-subtle uppercase">
-            Recommendation
+            {t("recommendation")}
           </p>
           <p dir="auto" className="mt-1 text-[13.5px] leading-relaxed text-ink">
-            {m.verdict ?? "The evidence was too thin for a recommendation."}
+            {m.verdict ?? t("tooThin")}
           </p>
           {m.flags.map((f) => (
             <p
               key={f}
               className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-[12.5px] text-danger"
             >
-              Knock-out not met: {f}. A flag for review; nobody is rejected automatically.
+              {t("knockOut", { label: f })}
             </p>
           ))}
         </div>
       </Section>
 
       <footer className="mt-8 border-t border-line pt-3 text-[11.5px] text-subtle">
-        {m.approvedBy ? `Approved by ${m.approvedBy} · ` : ""}Report version {m.version} · Written
-        by AI from the interview; ratings confirmed by the interviewer
+        {m.approvedBy ? `${t("approvedBy", { name: m.approvedBy })} · ` : ""}
+        {t("footer", { v: m.version })}
       </footer>
     </article>
   );

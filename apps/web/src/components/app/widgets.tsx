@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { Icon } from "../icons";
 import { CountUp } from "../motion/count-up";
@@ -86,7 +87,7 @@ export function GaugeCard({
       <PanelHeader
         title={title}
         subtitle={subtitle}
-        action={<RoundButton icon="more" label={`${title} options`} href={href} />}
+        action={<RoundButton icon="more" label={title} href={href} />}
       />
       <div className="mt-6">
         <Gauge value={value} max={max} display={display} decimals={decimals} label={label} />
@@ -119,7 +120,7 @@ export function PipelineMix({
   const total = items.reduce((a, i) => a + i.value, 0);
   return (
     <section className="rounded-[24px] border border-white/90 bg-white/70 p-5 backdrop-blur-xl">
-      <PanelHeader title={title} action={<RoundButton icon="more" label={`${title} options`} />} />
+      <PanelHeader title={title} action={<RoundButton icon="more" label={title} />} />
       <div className="mt-6 flex gap-1.5">
         {items.map((i, idx) => (
           <motion.span
@@ -168,6 +169,7 @@ export function ScheduleWidget({
   kinds: string[];
   href?: string;
 }) {
+  const t = useTranslations("widgets");
   const [day, setDay] = useState(0);
   const [kind, setKind] = useState<string | null>(null);
   const list = items
@@ -177,8 +179,8 @@ export function ScheduleWidget({
   return (
     <section className="rounded-[24px] border border-white/90 bg-white/70 p-5 backdrop-blur-xl">
       <PanelHeader
-        title="Schedule"
-        action={<RoundButton icon="arrowUpRight" label="Open interviews" href={href} />}
+        title={t("schedule")}
+        action={<RoundButton icon="arrowUpRight" label={t("openInterviews")} href={href} />}
       />
       <div className="mt-5 grid grid-cols-6 gap-1 text-center">
         {days.map((d) => {
@@ -233,14 +235,14 @@ export function ScheduleWidget({
               kind === k ? "border-ink text-ink" : "border-transparent text-subtle hover:text-ink",
             )}
           >
-            {k ?? "All"}
+            {k ?? t("all")}
           </button>
         ))}
       </div>
 
       <ul className="mt-2 min-h-[132px]">
         {list.length === 0 ? (
-          <li className="py-6 text-center text-[12.5px] text-subtle">Nothing scheduled.</li>
+          <li className="py-6 text-center text-[12.5px] text-subtle">{t("nothingScheduled")}</li>
         ) : (
           list.map((i, idx) => (
             <motion.li
@@ -274,8 +276,8 @@ export function RatioCard({
   value,
   current,
   previous,
-  currentLabel = "This week",
-  previousLabel = "Last week",
+  currentLabel,
+  previousLabel,
   href,
 }: {
   title: string;
@@ -287,6 +289,7 @@ export function RatioCard({
   previousLabel?: string;
   href?: string;
 }) {
+  const t = useTranslations("widgets");
   const max = Math.max(current, previous);
   return (
     <section className="rounded-[24px] border border-white/90 bg-white/70 p-5 backdrop-blur-xl">
@@ -301,8 +304,8 @@ export function RatioCard({
       </p>
       <div className="mt-6 grid grid-cols-2 gap-3 text-[11px] text-subtle">
         {[
-          { label: currentLabel, v: current, on: true },
-          { label: previousLabel, v: previous, on: false },
+          { label: currentLabel ?? t("thisWeek"), v: current, on: true },
+          { label: previousLabel ?? t("lastWeek"), v: previous, on: false },
         ].map((b) => (
           <div key={b.label}>
             <p className="mb-2 flex justify-between">
@@ -334,6 +337,7 @@ export function RatioCard({
 
 /** Revokes the desktop app's sessions for this user (spec 06 Req 1.7). */
 function SignOutDesktop() {
+  const t = useTranslations("desktopCard");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (
@@ -348,7 +352,7 @@ function SignOutDesktop() {
       }}
       className="w-fit text-muted underline-offset-2 hover:text-ink hover:underline disabled:opacity-50"
     >
-      {busy ? "Signing out…" : "Sign out the desktop app"}
+      {busy ? t("signingOut") : t("signOut")}
     </button>
   );
 }
@@ -364,22 +368,20 @@ export function DesktopAppCard({
   downloadUrl: string | null;
   presence: { version: string | null; lastActiveAt: string } | null;
 }) {
+  const t = useTranslations("desktopCard");
   return (
     <section className="relative isolate overflow-hidden rounded-[24px] border border-white/90 bg-white/70 p-5 backdrop-blur-xl">
       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white">
         <Icon name="desktop" className="h-[18px] w-[18px]" />
       </span>
-      <h2 className="mt-5 text-[17px] font-medium tracking-[-0.01em]">Desktop copilot</h2>
-      <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-        Runs beside any video call or in the room. Opens your briefing, records after the candidate
-        is told, and syncs the session here.
-      </p>
+      <h2 className="mt-5 text-[17px] font-medium tracking-[-0.01em]">{t("title")}</h2>
+      <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{t("body")}</p>
       {presence ? (
         <div className="mt-4 grid gap-2 text-[12px]">
           <span className="flex items-center gap-2 text-success">
             <span className="h-2 w-2 rounded-full bg-success" />
             <span>
-              Desktop app signed in, last active <LocalDateTime iso={presence.lastActiveAt} />
+              {t("signedIn")} <LocalDateTime iso={presence.lastActiveAt} />
             </span>
           </span>
           <SignOutDesktop />
@@ -387,7 +389,7 @@ export function DesktopAppCard({
       ) : (
         <div className="mt-4 flex items-center gap-2 text-[12px] text-subtle">
           <span className="h-2 w-2 rounded-full bg-line-strong" />
-          Not signed in yet
+          {t("notSignedIn")}
         </div>
       )}
       {presence ? (
@@ -396,40 +398,37 @@ export function DesktopAppCard({
           href="kiviro://open"
           className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
         >
-          <Icon name="desktop" className="h-4 w-4" /> Open Kiviro
+          <Icon name="desktop" className="h-4 w-4" /> {t("open")}
         </a>
       ) : downloadUrl ? (
         <a
           href={downloadUrl}
           className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
         >
-          <Icon name="arrowDown" className="h-4 w-4" /> Download for Windows
+          <Icon name="arrowDown" className="h-4 w-4" /> {t("download")}
         </a>
       ) : null}
       {presence ? (
         downloadUrl ? (
           <p className="mt-2 text-[11.5px] text-subtle">
-            Not on this computer?{" "}
+            {t("notHere")}{" "}
             <a href={downloadUrl} className="font-medium text-ink underline underline-offset-2">
-              Download for Windows
+              {t("download")}
             </a>
           </p>
         ) : null
       ) : downloadUrl ? (
         <>
           <p className="mt-2 text-[11.5px] text-subtle">
-            Already installed?{" "}
+            {t("installed")}{" "}
             <a href="kiviro://open" className="font-medium text-ink underline underline-offset-2">
-              Open Kiviro
+              {t("open")}
             </a>
           </p>
-          <p className="mt-2 text-[11.5px] leading-relaxed text-subtle">
-            Windows 10 or 11, installs for you only (no admin rights). The build isn&apos;t signed
-            yet: if Windows SmartScreen appears, choose More info, then Run anyway.
-          </p>
+          <p className="mt-2 text-[11.5px] leading-relaxed text-subtle">{t("windowsNote")}</p>
         </>
       ) : (
-        <p className="mt-5 text-[12px] text-subtle">The Windows download is coming soon.</p>
+        <p className="mt-5 text-[12px] text-subtle">{t("soon")}</p>
       )}
     </section>
   );

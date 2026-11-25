@@ -1,14 +1,14 @@
 "use client";
 
-import { LEVEL_POINTS, RATING_LABELS, RATING_LEVELS, type RatingLevel } from "@ii/shared";
+import { LEVEL_POINTS, RATING_LEVELS, type RatingLevel } from "@ii/shared";
 import type { AnswerVerdict } from "@ii/validation";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { reportPdfModel } from "@/lib/report-pdf-model";
 import {
-  ASSESSMENT_FAILURES,
   type AssessmentPayload,
   type AssessmentView,
   type RatingView,
@@ -28,32 +28,37 @@ import { ScoreRing } from "./score-ring";
  * Hiring managers get the read-only view of the approved report (D7).
  */
 
-const VERDICT: Record<AnswerVerdict, { label: string; tone: Tone }> = {
-  correct: { label: "Correct", tone: "green" },
-  partially_correct: { label: "Partially correct", tone: "amber" },
-  incorrect: { label: "Incorrect", tone: "red" },
-  unclear: { label: "Unclear", tone: "grey" },
-  not_applicable: { label: "Not applicable", tone: "blue" },
+/** Labels come from the `review` messages: `verdict.<key>`, `policy.<key>`, `cv.<key>`. */
+const VERDICT: Record<AnswerVerdict, { tone: Tone }> = {
+  correct: { tone: "green" },
+  partially_correct: { tone: "amber" },
+  incorrect: { tone: "red" },
+  unclear: { tone: "grey" },
+  not_applicable: { tone: "blue" },
 };
 
-const SOURCE: Record<string, string> = {
-  bank: "Key points from your question bank",
-  plan: "Key points from the interview plan",
-  suggestion: "Key points from the live suggestion",
-  rubric: "Judged against the role's requirements",
+const SOURCES = new Set(["bank", "plan", "suggestion", "rubric"]);
+
+const POLICY: Record<string, { tone: Tone }> = {
+  met: { tone: "green" },
+  not_met: { tone: "red" },
+  unknown: { tone: "grey" },
 };
 
-const POLICY: Record<string, { label: string; tone: Tone }> = {
-  met: { label: "Met", tone: "green" },
-  not_met: { label: "Not met", tone: "red" },
-  unknown: { label: "Unknown", tone: "grey" },
+const CV: Record<string, { tone: Tone }> = {
+  supported: { tone: "green" },
+  contradicted: { tone: "amber" },
+  not_discussed: { tone: "grey" },
 };
 
-const CV: Record<string, { label: string; tone: Tone }> = {
-  supported: { label: "Supported", tone: "green" },
-  contradicted: { label: "To clarify", tone: "amber" },
-  not_discussed: { label: "Not discussed", tone: "grey" },
-};
+const FAILURE_CODES = new Set([
+  "ASSESSMENT_NO_TRANSCRIPT",
+  "ASSESSMENT_NO_SPEAKERS",
+  "ASSESSMENT_NO_RUBRIC",
+  "ASSESSMENT_NOT_COMPLETED",
+  "BUDGET_EXCEEDED",
+  "SAFETY_CHECK_UNAVAILABLE",
+]);
 
 const mmss = (ms: number | null) => {
   if (ms === null) return "";
@@ -82,6 +87,7 @@ export function AssessmentReview({
   header: ReviewHeader;
   initial: AssessmentPayload;
 }) {
+  const t = useTranslations("review");
   const [payload, setPayload] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -153,13 +159,13 @@ export function AssessmentReview({
           className="flex h-9 w-9 items-center justify-center rounded-full border border-line/70 bg-white"
         >
           <Icon name="arrowRight" className="h-4 w-4 rotate-180" />
-          <span className="sr-only">Back to {header.backLabel}</span>
+          <span className="sr-only">{t("backTo", { label: header.backLabel })}</span>
         </Link>
-        <span className="ml-2 text-subtle">
+        <span className="ms-2 text-subtle">
           <Link href={header.backHref} className="hover:text-ink">
             {header.backLabel}
           </Link>{" "}
-          / <span className="text-ink">Review</span>
+          / <span className="text-ink">{t("crumb")}</span>
         </span>
       </div>
 
@@ -171,22 +177,22 @@ export function AssessmentReview({
               <h1 className="text-[22px] leading-tight font-normal tracking-[-0.03em] sm:text-[26px]">
                 {header.candidateName}
               </h1>
-              {a?.practice ? <Pill tone="violet">Practice · Simulated candidate</Pill> : null}
+              {a?.practice ? <Pill tone="violet">{t("practiceBadge")}</Pill> : null}
               {a ? (
                 <Pill
                   tone={approved ? "green" : a.report?.status === "needs_review" ? "amber" : "grey"}
                 >
                   {approved
-                    ? "Approved"
+                    ? t("approved")
                     : a.report?.status === "needs_review"
-                      ? "Needs review"
-                      : "Draft"}
+                      ? t("needsReview")
+                      : t("draft")}
                 </Pill>
               ) : null}
             </div>
             <p className="text-[13px] text-muted">
               {header.roleTitle}
-              {header.roundLabel ? ` · ${header.roundLabel}` : ""} · Interview review
+              {header.roundLabel ? ` · ${header.roundLabel}` : ""} · {t("interviewReview")}
             </p>
           </div>
           {a && review ? (
@@ -198,7 +204,7 @@ export function AssessmentReview({
                   onClick={() => void start(false)}
                   className="h-11 rounded-full border border-line bg-white px-4 text-[13px] font-medium hover:bg-surface"
                 >
-                  Re-run analysis
+                  {t("rerun")}
                 </button>
               ) : null}
               {!a.practice ? (
@@ -221,9 +227,7 @@ export function AssessmentReview({
           </p>
         ) : null}
         {a && !approved && review ? (
-          <p className="mt-3 text-[11.5px] text-subtle">
-            Drafted by AI. Every verdict, rating and sentence is a suggestion until you confirm it.
-          </p>
+          <p className="mt-3 text-[11.5px] text-subtle">{t("draftedByAi")}</p>
         ) : null}
         <AnimatePresence>
           {confirmRerun ? (
@@ -234,20 +238,20 @@ export function AssessmentReview({
               className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-[#fff3df] px-4 py-3 text-[13px] text-[#8a5300]"
               role="alert"
             >
-              Re-running replaces this review, including your changes.
+              {t("rerunWarning")}
               <button
                 type="button"
                 onClick={() => void start(true)}
                 className="h-9 rounded-full bg-ink px-4 font-medium text-white"
               >
-                Discard my review and re-run
+                {t("discardRerun")}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmRerun(false)}
                 className="h-9 px-2 underline"
               >
-                Keep my review
+                {t("keep")}
               </button>
             </motion.div>
           ) : null}
@@ -265,9 +269,7 @@ export function AssessmentReview({
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
             {running ? (
-              <Panel className="p-4 text-[13px] text-muted">
-                A new analysis is running; this review stays until it finishes.
-              </Panel>
+              <Panel className="p-4 text-[13px] text-muted">{t("newRunning")}</Panel>
             ) : null}
             <AnswersPanel
               a={a}
@@ -326,10 +328,7 @@ export function AssessmentReview({
             <CvPanel a={a} />
             {a.clarify.length ? (
               <Panel className="p-5 sm:p-6">
-                <PanelHeader
-                  title="Points to clarify"
-                  subtitle="For the next round, both sides quoted."
-                />
+                <PanelHeader title={t("clarify")} subtitle={t("clarifySub")} />
                 <ul className="mt-4 space-y-2.5 text-[12.5px] leading-relaxed text-muted">
                   {a.clarify.map((c, i) => (
                     <li key={i} className="flex gap-2">
@@ -341,24 +340,25 @@ export function AssessmentReview({
               </Panel>
             ) : null}
             <Panel className="p-5 sm:p-6">
-              <PanelHeader title="About this review" />
+              <PanelHeader title={t("about")} />
               <ul className="mt-3 space-y-1.5 text-[12.5px] text-muted">
                 {a.consent ? (
                   <li>
-                    Consent:{" "}
-                    {a.consent.consentMode === "explicit_agreement"
-                      ? "the candidate agreed"
-                      : "the candidate was told"}
-                    {a.consent.noticeVersion ? `, notice version ${a.consent.noticeVersion}` : ""}.
+                    {t("consent")}{" "}
+                    {a.consent.consentMode === "explicit_agreement" ? t("agreed") : t("told")}
+                    {a.consent.noticeVersion
+                      ? t("noticeVersion", { v: a.consent.noticeVersion })
+                      : ""}
+                    .
                   </li>
                 ) : null}
-                <li>Policy version {a.policyVersion}.</li>
+                <li>{t("policyVersion", { v: a.policyVersion })}</li>
                 {a.limitations.map((l) => (
                   <li key={l}>{l}</li>
                 ))}
                 {review && Object.keys(a.counts).length ? (
                   <li className="text-subtle">
-                    Left out by the checks:{" "}
+                    {t("leftOut")}{" "}
                     {Object.entries(a.counts)
                       .map(([k, n]) => `${n} ${k.toLowerCase().replaceAll("_", " ")}`)
                       .join(", ")}
@@ -373,7 +373,7 @@ export function AssessmentReview({
 
       {a && review && !a.practice ? (
         <div className="fixed inset-x-3 bottom-[calc(max(12px,env(safe-area-inset-bottom))+78px)] z-30 md:hidden">
-          <div className="flex items-center gap-3 rounded-[22px] border border-white bg-white/90 p-2.5 pl-3 backdrop-blur-xl">
+          <div className="flex items-center gap-3 rounded-[22px] border border-white bg-white/90 p-2.5 ps-3 backdrop-blur-xl">
             <ScoreRing
               key={a.scores.confirmed?.score ?? "none"}
               value={a.scores.confirmed?.score ?? null}
@@ -381,9 +381,9 @@ export function AssessmentReview({
               stroke={5}
             />
             <div className="min-w-0 flex-1 text-[12px] leading-tight">
-              <p className="font-medium text-ink">Confirmed score</p>
+              <p className="font-medium text-ink">{t("confirmedScore")}</p>
               <p className="mt-0.5 truncate text-subtle">
-                {confirmedCount} of {ratings.length} ratings confirmed
+                {t("confirmedOf", { n: confirmedCount, total: ratings.length })}
               </p>
             </div>
             <ApproveAction
@@ -412,6 +412,7 @@ function StatePanel({
   busy: boolean;
   onStart: () => void;
 }) {
+  const t = useTranslations("review");
   const s = payload.state;
   return (
     <Panel className="p-6 sm:p-8">
@@ -422,13 +423,15 @@ function StatePanel({
             animate={{ rotate: 360 }}
             transition={{ repeat: Infinity, duration: 0.9, ease: "linear" }}
           />
-          Analysing the interview. This usually takes a minute.
+          {t("analysing")}
         </div>
       ) : s === "failed" ? (
         <div className="grid gap-3 text-[14px]">
           <p>
-            The analysis didn't finish.{" "}
-            {ASSESSMENT_FAILURES[payload.errorCode ?? ""] ?? "Try again."}
+            {t("didntFinish")}{" "}
+            {FAILURE_CODES.has(payload.errorCode ?? "")
+              ? t(`failure.${payload.errorCode}`)
+              : t("tryAgainDot")}
           </p>
           {payload.canStart ? (
             <button
@@ -437,13 +440,13 @@ function StatePanel({
               onClick={onStart}
               className="h-10 w-fit rounded-full bg-ink px-5 text-[13px] font-medium text-white"
             >
-              Try again
+              {t("tryAgain")}
             </button>
           ) : null}
         </div>
       ) : s === "none" ? (
         <div className="grid gap-3 text-[14px]">
-          <p>No analysis yet.</p>
+          <p>{t("noAnalysis")}</p>
           {payload.canStart ? (
             <button
               type="button"
@@ -451,18 +454,14 @@ function StatePanel({
               onClick={onStart}
               className="h-10 w-fit rounded-full bg-ink px-5 text-[13px] font-medium text-white"
             >
-              Run analysis
+              {t("run")}
             </button>
           ) : (
-            <p className="text-[13px] text-subtle">
-              It starts on its own when the interview has synced.
-            </p>
+            <p className="text-[13px] text-subtle">{t("startsOwn")}</p>
           )}
         </div>
       ) : (
-        <p className="text-[14px] text-muted">
-          The report appears here once the interviewer approves it.
-        </p>
+        <p className="text-[14px] text-muted">{t("appearsOnApproval")}</p>
       )}
     </Panel>
   );
@@ -479,20 +478,21 @@ function AnswersPanel({
   transcriptHref: string | null;
   onVerdict: (id: string, v: AnswerVerdict | null) => void;
 }) {
+  const t = useTranslations("review");
   const reviewed = a.answers.filter((x) => x.human).length;
   return (
     <Panel className="p-5 sm:p-6">
       <PanelHeader
-        title="Answer review"
-        subtitle="Drafted per question with the quote. Accept or change each verdict."
+        title={t("answers")}
+        subtitle={t("answersSub")}
         action={
           <Pill tone="grey" dot={false}>
-            {reviewed}/{a.answers.length} reviewed
+            {t("reviewedOf", { n: reviewed, total: a.answers.length })}
           </Pill>
         }
       />
       {a.answers.length === 0 ? (
-        <p className="mt-4 text-[13px] text-subtle">No question and answer pairs were found.</p>
+        <p className="mt-4 text-[13px] text-subtle">{t("noPairs")}</p>
       ) : null}
       <ul className="mt-5 grid gap-3">
         {a.answers.map((x) => (
@@ -502,22 +502,22 @@ function AnswersPanel({
                 {x.question}
               </p>
               <Pill tone={VERDICT[x.verdict].tone}>
-                {x.failed && !x.human ? "Not evaluated" : VERDICT[x.verdict].label}
-                {x.human && x.ai && x.human.verdict !== x.ai.verdict ? " · changed" : ""}
+                {x.failed && !x.human ? t("notEvaluated") : t(`verdict.${x.verdict}`)}
+                {x.human && x.ai && x.human.verdict !== x.ai.verdict ? ` · ${t("changed")}` : ""}
               </Pill>
             </div>
             {x.quote ? (
-              <blockquote className="mt-3 border-l-2 border-accent/50 pl-3 text-[13px] leading-relaxed text-muted">
+              <blockquote className="mt-3 border-s-2 border-accent/50 ps-3 text-[13px] leading-relaxed text-muted">
                 &ldquo;{x.quote}&rdquo;
                 {transcriptHref ? (
                   <Link
                     href={`${transcriptHref}#session`}
-                    className="ml-2 text-[11.5px] text-subtle tabular-nums hover:text-ink"
+                    className="ms-2 text-[11.5px] text-subtle tabular-nums hover:text-ink"
                   >
                     {mmss(x.atMs)}
                   </Link>
                 ) : (
-                  <span className="ml-2 text-[11.5px] text-subtle tabular-nums">
+                  <span className="ms-2 text-[11.5px] text-subtle tabular-nums">
                     {mmss(x.atMs)}
                   </span>
                 )}
@@ -540,9 +540,9 @@ function AnswersPanel({
               </div>
             ) : null}
             <p className="mt-2 text-[11.5px] text-subtle">
-              {SOURCE[x.keyPointSource]}
-              {x.ai ? ` · confidence ${x.ai.confidence}` : ""}
-              {x.human?.by ? ` · reviewed by ${x.human.by}` : ""}
+              {SOURCES.has(x.keyPointSource) ? t(`source.${x.keyPointSource}`) : ""}
+              {x.ai ? ` · ${t("confidence", { v: x.ai.confidence })}` : ""}
+              {x.human?.by ? ` · ${t("reviewedBy", { name: x.human.by })}` : ""}
             </p>
             {editable && x.ai ? (
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -557,9 +557,9 @@ function AnswersPanel({
                   )}
                 >
                   <Icon name="check" className="h-3.5 w-3.5" />
-                  {x.human?.verdict === x.ai.verdict ? "Accepted" : "Accept"}
+                  {x.human?.verdict === x.ai.verdict ? t("accepted") : t("accept")}
                 </button>
-                <span className="px-1 text-[11.5px] text-subtle">or change to</span>
+                <span className="px-1 text-[11.5px] text-subtle">{t("orChange")}</span>
                 {(Object.keys(VERDICT) as AnswerVerdict[])
                   .filter((v) => v !== x.verdict)
                   .map((v) => (
@@ -569,7 +569,7 @@ function AnswersPanel({
                       onClick={() => onVerdict(x.id, v)}
                       className="h-8 rounded-full border border-line/70 bg-white/70 px-3 text-[12px] text-muted hover:text-ink"
                     >
-                      {VERDICT[v].label}
+                      {t(`verdict.${v}`)}
                     </button>
                   ))}
               </div>
@@ -598,21 +598,22 @@ function RatingsPanel({
   onConfirm: (r: RatingView, level: RatingLevel, reason?: string) => Promise<unknown>;
   onAcceptAll: () => void;
 }) {
+  const t = useTranslations("review");
   return (
     <Panel className="p-5 sm:p-6">
       <PanelHeader
-        title="Competency ratings"
-        subtitle="Proposed with quotes and the matched rubric anchor. Only confirmed ratings count."
+        title={t("ratings")}
+        subtitle={t("ratingsSub")}
         action={
           editable && a.ratings.some((r) => r.confirmed === null) ? (
             <button
               type="button"
               disabled={unopened > 0 || busy}
               onClick={onAcceptAll}
-              title={unopened ? `Open each rating first (${unopened} left)` : undefined}
+              title={unopened ? t("openEach", { n: unopened }) : undefined}
               className="h-9 rounded-full border border-line bg-white px-3.5 text-[12.5px] font-medium hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {unopened ? `Open each rating first (${unopened} left)` : "Accept all proposals"}
+              {unopened ? t("openEach", { n: unopened }) : t("acceptAll")}
             </button>
           ) : null
         }
@@ -646,6 +647,7 @@ function RatingCard({
   onOpen: (r: RatingView) => void;
   onConfirm: (r: RatingView, level: RatingLevel, reason?: string) => Promise<unknown>;
 }) {
+  const t = useTranslations("review");
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<RatingLevel | null>(null);
   const [reason, setReason] = useState("");
@@ -671,20 +673,23 @@ function RatingCard({
           setOpen((o) => !o);
           onOpen(r);
         }}
-        className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
+        className="flex w-full flex-wrap items-center justify-between gap-2 text-start"
       >
         <span className="text-[14px] font-medium">
-          {r.label} <span className="text-[12px] font-normal text-subtle">· weight {r.weight}</span>
+          {r.label}{" "}
+          <span className="text-[12px] font-normal text-subtle">
+            · {t("weight", { n: r.weight })}
+          </span>
         </span>
         <span className="text-[12px] text-subtle">
           {r.proposed ? (
             <>
-              Proposed:{" "}
-              <span className="font-medium text-accent-strong">{RATING_LABELS[r.proposed]}</span>
+              {t("proposed")}{" "}
+              <span className="font-medium text-accent-strong">{t(`level.${r.proposed}`)}</span>
             </>
           ) : null}
-          {r.failed ? " · analysis failed" : ""}
-          {!r.opened && editable ? " · not opened yet" : ""}
+          {r.failed ? ` · ${t("analysisFailed")}` : ""}
+          {!r.opened && editable ? ` · ${t("notOpened")}` : ""}
         </span>
       </button>
       <AnimatePresence initial={false}>
@@ -701,7 +706,11 @@ function RatingCard({
             ) : null}
             {r.anchorText ? (
               <p className="mt-2 rounded-xl bg-surface/70 px-3 py-2 text-[12px] text-muted">
-                Rubric anchor ({RATING_LABELS[r.anchorLevel as RatingLevel] ?? r.anchorLevel}):{" "}
+                {t("anchor", {
+                  level: (RATING_LEVELS as readonly string[]).includes(r.anchorLevel ?? "")
+                    ? t(`level.${r.anchorLevel}`)
+                    : (r.anchorLevel ?? ""),
+                })}{" "}
                 {r.anchorText}
               </p>
             ) : null}
@@ -719,11 +728,13 @@ function RatingCard({
                     <span className="text-muted">
                       &ldquo;{e.evidence.quote}&rdquo;
                       {e.evidence.kind === "transcript" ? (
-                        <span className="ml-1.5 text-[11px] text-subtle tabular-nums">
+                        <span className="ms-1.5 text-[11px] text-subtle tabular-nums">
                           {mmss(e.evidence.atMs)}
                         </span>
                       ) : null}
-                      <span className="sr-only">{e.supports ? " supports" : " contradicts"}</span>
+                      <span className="sr-only">
+                        {e.supports ? ` ${t("supports")}` : ` ${t("contradicts")}`}
+                      </span>
                     </span>
                   </li>
                 ))}
@@ -767,7 +778,7 @@ function RatingCard({
                   transition={{ type: "spring", stiffness: 420, damping: 34 }}
                 />
               ) : null}
-              <span className="relative">{RATING_LABELS[l]}</span>
+              <span className="relative">{t(`level.${l}`)}</span>
             </button>
           );
         })}
@@ -784,7 +795,7 @@ function RatingCard({
           }}
         >
           <label className="text-[12px] font-medium" htmlFor={`reason-${r.id}`}>
-            Why {RATING_LABELS[pending]} instead of {RATING_LABELS[r.proposed!]}?
+            {t("why", { level: t(`level.${pending}`), proposed: t(`level.${r.proposed!}`) })}
           </label>
           <textarea
             id={`reason-${r.id}`}
@@ -800,26 +811,29 @@ function RatingCard({
               disabled={reason.trim().length < 3 || busy}
               className="h-9 rounded-full bg-ink px-4 text-[12.5px] font-medium text-white disabled:opacity-60"
             >
-              Confirm {RATING_LABELS[pending]}
+              {t("confirmLevel", { level: t(`level.${pending}`) })}
             </button>
             <button
               type="button"
               onClick={() => setPending(null)}
               className="h-9 px-2 text-[12.5px] text-subtle"
             >
-              Cancel
+              {t("cancel")}
             </button>
           </span>
         </form>
       ) : null}
       {value && r.changeReason ? (
-        <p className="mt-2 text-[11.5px] text-subtle">Changed: {r.changeReason}</p>
+        <p className="mt-2 text-[11.5px] text-subtle">
+          {t("changedReason", { reason: r.changeReason })}
+        </p>
       ) : null}
     </li>
   );
 }
 
 function ScorePanel({ a, confirmedCount }: { a: AssessmentView; confirmedCount: number }) {
+  const t = useTranslations("review");
   const c = a.scores.confirmed;
   const d = a.scores.draft;
   const threshold = Math.round((c?.coverageThreshold ?? d?.coverageThreshold ?? 0.6) * 100);
@@ -830,41 +844,38 @@ function ScorePanel({ a, confirmedCount }: { a: AssessmentView; confirmedCount: 
   return (
     <Panel className="p-5 sm:p-6">
       <PanelHeader
-        title="Confirmed score"
-        subtitle={`${confirmedCount} of ${a.ratings.length} ratings confirmed`}
+        title={t("confirmedScore")}
+        subtitle={t("confirmedOf", { n: confirmedCount, total: a.ratings.length })}
       />
       <div className="mt-5 flex items-center gap-5">
         <ScoreRing key={c?.score ?? "none"} value={c?.score ?? null} size={96} stroke={8} />
         <div className="text-[12.5px] text-muted">
           <p>
-            Coverage{" "}
+            {t("coverage")}{" "}
             <span className="font-medium text-ink">{Math.round((c?.coverage ?? 0) * 100)}%</span>
           </p>
-          <p className="mt-0.5">Needed {threshold}%</p>
-          {c && c.score === null ? (
-            <p className="mt-1 text-warning">Insufficient evidence</p>
-          ) : null}
+          <p className="mt-0.5">{t("needed", { n: threshold })}</p>
+          {c && c.score === null ? <p className="mt-1 text-warning">{t("insufficient")}</p> : null}
         </div>
       </div>
       {c?.knockOutFlags.length ? (
         <ul className="mt-4 space-y-1.5">
           {c.knockOutFlags.map((f) => (
             <li key={f.id} className="flex items-center gap-2 text-[12.5px] text-[#b42318]">
-              <Icon name="close" className="h-3.5 w-3.5" /> Knock-out not met: {f.label}
+              <Icon name="close" className="h-3.5 w-3.5" />{" "}
+              {t("knockOutNotMet", { label: f.label })}
             </li>
           ))}
         </ul>
       ) : null}
       {d && a.mode === "review" && a.report?.status !== "approved" ? (
         <div className="mt-5 flex items-center justify-between rounded-2xl border border-dashed border-accent/30 bg-accent-soft/50 px-4 py-3 text-[12.5px]">
-          <span className="text-accent-strong">Draft score from proposals</span>
-          <span className="font-medium tabular-nums">{d.score ?? "Insufficient evidence"}</span>
+          <span className="text-accent-strong">{t("draftScore")}</span>
+          <span className="font-medium tabular-nums">{d.score ?? t("insufficient")}</span>
         </div>
       ) : null}
       {a.mode === "review" ? (
-        <p className="mt-3 text-[11.5px] leading-relaxed text-subtle">
-          Only reviewers see the draft. Lists and comparisons use the confirmed score.
-        </p>
+        <p className="mt-3 text-[11.5px] leading-relaxed text-subtle">{t("draftNote")}</p>
       ) : null}
       <ul className="mt-5 space-y-3">
         {lines.map((l, i) => (
@@ -898,26 +909,24 @@ function PolicyPanel({
   editable: boolean;
   onSet: (id: string, result: "met" | "not_met" | "unknown") => void;
 }) {
+  const t = useTranslations("review");
   if (!a.policyChecks.length) return null;
   return (
     <Panel className="p-5 sm:p-6">
-      <PanelHeader
-        title="Policy checks"
-        subtitle="Must-haves and knock-outs. Flags only: nobody is rejected automatically."
-      />
+      <PanelHeader title={t("policy")} subtitle={t("policySub")} />
       <ul className="mt-4 space-y-3">
         {a.policyChecks.map((p) => (
           <li key={p.id} className="text-[12.5px]">
             <div className="flex items-start justify-between gap-2">
               <span>
                 <span className="text-subtle">
-                  {p.criterion === "must_have" ? "Must-have" : "Knock-out"}:{" "}
+                  {p.criterion === "must_have" ? t("mustHave") : t("knockOut")}:{" "}
                 </span>
                 {p.label}
               </span>
               <Pill tone={POLICY[p.result]!.tone} dot={false}>
-                {POLICY[p.result]!.label}
-                {p.human ? " · you" : ""}
+                {t(`policyResult.${p.result}`)}
+                {p.human ? ` · ${t("you")}` : ""}
               </Pill>
             </div>
             {p.evidence[0] ? (
@@ -926,9 +935,7 @@ function PolicyPanel({
             {p.result === "unknown" &&
             p.evidence.length > 0 &&
             p.evidence.every((e) => e.kind === "cv") ? (
-              <p className="mt-1 text-[11.5px] text-warning">
-                In the CV only; not shown in the interview.
-              </p>
+              <p className="mt-1 text-[11.5px] text-warning">{t("cvOnly")}</p>
             ) : null}
             {editable ? (
               <div className="mt-1.5 flex gap-1">
@@ -944,7 +951,7 @@ function PolicyPanel({
                         : "border border-line/70 bg-white text-muted hover:text-ink",
                     )}
                   >
-                    {POLICY[v]!.label}
+                    {t(`policyResult.${v}`)}
                   </button>
                 ))}
               </div>
@@ -957,6 +964,7 @@ function PolicyPanel({
 }
 
 function CvPanel({ a }: { a: AssessmentView }) {
+  const t = useTranslations("review");
   const [showAll, setShowAll] = useState(false);
   if (!a.cvChecks.length) return null;
   // What the interview said about the CV first; claims it never touched fold into a count.
@@ -966,20 +974,20 @@ function CvPanel({ a }: { a: AssessmentView }) {
   return (
     <Panel className="p-5 sm:p-6">
       <PanelHeader
-        title="CV consistency"
-        subtitle={`${discussed.length} of ${a.cvChecks.length} CV claims came up in the interview`}
+        title={t("cvTitle")}
+        subtitle={t("cvSub", { n: discussed.length, total: a.cvChecks.length })}
       />
       <ul className="mt-4 space-y-3 text-[12.5px]">
         {shown.map((c) => (
           <li key={c.id} className="grid gap-1">
             <span className="flex items-start gap-2.5">
               <Pill tone={CV[c.result]!.tone} dot={false}>
-                {CV[c.result]!.label}
+                {t(`cvResult.${c.result}`)}
               </Pill>
               <span className="text-muted">{c.cvQuote}</span>
             </span>
             {c.note && c.result !== "not_discussed" ? (
-              <span className="pl-1 text-[11.5px] text-subtle">{c.note}</span>
+              <span className="ps-1 text-[11.5px] text-subtle">{c.note}</span>
             ) : null}
           </li>
         ))}
@@ -991,7 +999,7 @@ function CvPanel({ a }: { a: AssessmentView }) {
           onClick={() => setShowAll((v) => !v)}
           className="mt-3 text-[12.5px] font-medium text-ink underline-offset-2 hover:underline"
         >
-          {showAll ? "Show fewer" : `Show the ${quiet.length} not discussed`}
+          {showAll ? t("showFewer") : t("showQuiet", { n: quiet.length })}
         </button>
       ) : null}
     </Panel>
@@ -1008,6 +1016,7 @@ function ReportPanel({
   header: ReviewHeader;
   workspaceId: string;
 }) {
+  const t = useTranslations("review");
   const r = a.report;
   if (!r) return null;
   const m = reportPdfModel(a, {
@@ -1031,8 +1040,8 @@ function ReportPanel({
             role="status"
             className="rounded-2xl bg-warning-soft px-4 py-3 text-[12.5px] text-warning"
           >
-            <p className="font-medium">The checker flagged these lines:</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            <p className="font-medium">{t("flagged")}</p>
+            <ul className="mt-1 list-disc space-y-0.5 ps-4">
               {r.critic!.issues.map((x, i) => (
                 <li key={i}>
                   {x.section} {x.index + 1}: {x.detail}
@@ -1057,6 +1066,7 @@ function ApproveAction({
   onApprove: () => void;
   compact?: boolean;
 }) {
+  const t = useTranslations("review");
   return (
     <AnimatePresence mode="wait">
       {approved ? (
@@ -1069,7 +1079,7 @@ function ApproveAction({
             compact ? "h-10 px-3.5 text-[12.5px]" : "h-11 px-4 text-[13px]",
           )}
         >
-          <Icon name="check" className="h-4 w-4" /> Approved
+          <Icon name="check" className="h-4 w-4" /> {t("approved")}
         </motion.span>
       ) : (
         <motion.button
@@ -1077,13 +1087,13 @@ function ApproveAction({
           type="button"
           disabled={!ready}
           onClick={onApprove}
-          title={ready ? undefined : "Confirm every rating first"}
+          title={ready ? undefined : t("confirmFirst")}
           className={cx(
             "flex shrink-0 items-center gap-2 rounded-full bg-ink font-medium text-white transition-colors hover:bg-[#26262c] disabled:cursor-not-allowed disabled:bg-ink/15 disabled:text-muted",
             compact ? "h-10 px-4 text-[12.5px]" : "h-11 px-5 text-[13px]",
           )}
         >
-          {compact ? "Approve" : "Approve report"} <Icon name="check" className="h-4 w-4" />
+          {compact ? t("approve") : t("approveReport")} <Icon name="check" className="h-4 w-4" />
         </motion.button>
       )}
     </AnimatePresence>

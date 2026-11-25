@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   BOARD_TABS,
   withSessionState,
@@ -37,6 +38,8 @@ export function InterviewBoard({
   realtimeUrl?: string | null;
   workspaceId?: string;
 }) {
+  const tr = useTranslations("board");
+  const locale = useLocale();
   const [interviews, setInterviews] = useState(initial);
   useEffect(() => setInterviews(initial), [initial]);
   const onStatus = useCallback((interviewId: string, s: SessionState) => {
@@ -84,7 +87,7 @@ export function InterviewBoard({
                   transition={{ type: "spring", stiffness: 420, damping: 36 }}
                 />
               ) : null}
-              <span className="relative">{x.label}</span>
+              <span className="relative">{tr(`tabs.${x.id}`)}</span>
               <span
                 className={cx(
                   "relative rounded-full px-1.5 text-[11px] tabular-nums",
@@ -112,7 +115,7 @@ export function InterviewBoard({
             return (
               <section key={d}>
                 <h3 className="px-2 pb-2 text-[12.5px] text-subtle" suppressHydrationWarning>
-                  {dayLabel(rows[0]!.scheduledAt, now, tz)}
+                  {dayLabel(rows[0]!.scheduledAt, now, tz, locale)}
                 </h3>
                 <ul className="grid gap-2">
                   {rows.map((i) => (
@@ -125,10 +128,10 @@ export function InterviewBoard({
           {list.length === 0 ? (
             <p className="py-14 text-center text-[13px] text-subtle">
               {tab === "upcoming"
-                ? "No interviews scheduled."
+                ? tr("empty.upcoming")
                 : tab === "review"
-                  ? "Nothing to review. Interviews appear here after the session."
-                  : "No completed interviews yet."}
+                  ? tr("empty.review")
+                  : tr("empty.done")}
             </p>
           ) : null}
         </motion.div>
@@ -136,6 +139,8 @@ export function InterviewBoard({
     </div>
   );
 }
+
+const FAILURE_KEYS = new Set(["UPLOAD_FAILED", "UPLOAD_ABANDONED", "CHECKSUM_MISMATCH"]);
 
 function Row({
   i,
@@ -148,12 +153,15 @@ function Row({
   tz: string | undefined;
   showUnassigned: boolean;
 }) {
+  const tr = useTranslations("board");
+  const locale = useLocale();
+  const failed = i.failureCode && FAILURE_KEYS.has(i.failureCode) ? i.failureCode : "default";
   const briefing = `${base}/interviews/${i.id}`;
   const who =
     i.interviewers.length > 0
       ? i.interviewers.join(", ")
       : showUnassigned
-        ? "No interviewer assigned"
+        ? tr("noInterviewer")
         : null;
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[20px] bg-white/85 p-3 sm:flex-nowrap sm:pr-4">
@@ -162,9 +170,9 @@ function Row({
           className="text-[20px] leading-none font-light tracking-[-0.03em] tabular-nums"
           suppressHydrationWarning
         >
-          {formatTime(i.scheduledAt, tz)}
+          {formatTime(i.scheduledAt, tz, locale)}
         </p>
-        <p className="mt-1 text-[11px] text-subtle">{i.durationMin} min</p>
+        <p className="mt-1 text-[11px] text-subtle">{tr("minutes", { n: i.durationMin })}</p>
       </div>
       <span className="hidden h-10 w-px bg-line sm:block" />
       <Link href={briefing} className="flex min-w-0 flex-1 items-center gap-3">
@@ -179,7 +187,7 @@ function Row({
       {i.mode ? (
         <span className="hidden items-center gap-1.5 text-[12px] text-muted md:flex">
           <Icon name={i.mode === "In person" ? "team" : "video"} className="h-4 w-4" />
-          {i.mode}
+          {i.mode === "In person" ? tr("inPerson") : tr("videoCall")}
         </span>
       ) : null}
       {who ? (
@@ -201,40 +209,44 @@ function Row({
       <div className="flex w-full shrink-0 items-center gap-2 border-t border-line/60 pt-3 sm:w-auto sm:border-0 sm:pt-0 [&>*]:flex-1 [&>*]:justify-center sm:[&>*]:flex-none">
         {i.status === "scheduled" || i.status === "live" ? (
           <>
-            {i.liveLabel ? <Pill tone="violet">{i.liveLabel}</Pill> : null}
+            {i.liveLabel ? (
+              <Pill tone="violet">
+                {i.liveLabel === "Syncing" ? tr("syncing") : tr("inProgress")}
+              </Pill>
+            ) : null}
             <Link
               href={briefing}
               className="flex h-9 items-center rounded-full border border-line px-3.5 text-[12.5px] font-medium hover:bg-surface"
             >
-              Briefing
+              {tr("briefing")}
             </Link>
             {/* Opens the launch tab, which hands the interview to the desktop app (records there). */}
             <a
               href={`${briefing}/launch`}
               target="_blank"
               rel="noopener"
-              title="Opens the Kiviro desktop app in a new tab"
-              aria-label={`Start in the Kiviro app: ${i.candidateName} (opens a new tab)`}
+              title={tr("startTitle")}
+              aria-label={tr("startLabel", { name: i.candidateName })}
               className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white hover:bg-[#26262c]"
             >
-              <Icon name="desktop" className="h-4 w-4" /> Start
+              <Icon name="desktop" className="h-4 w-4" /> {tr("start")}
             </a>
           </>
         ) : i.status === "awaiting_review" || i.status === "failed" ? (
           <>
             {i.status === "failed" ? (
-              <span title={i.failedReason} className="flex items-center gap-2">
-                <Pill tone="red">Failed</Pill>
+              <span title={tr(`failure.${failed}`)} className="flex items-center gap-2">
+                <Pill tone="red">{tr("failed")}</Pill>
                 {i.failedReason ? (
                   <span className="hidden max-w-[220px] truncate text-[12px] text-muted lg:inline">
-                    {i.failedReason}
+                    {tr(`failure.${failed}`)}
                   </span>
                 ) : null}
               </span>
             ) : null}
             {i.coverage !== undefined ? (
               <Pill tone="violet" dot={false}>
-                Coverage {i.coverage}%
+                {tr("coverage", { n: i.coverage })}
               </Pill>
             ) : null}
             {i.status === "awaiting_review" || i.reviewHref ? (
@@ -242,26 +254,26 @@ function Row({
                 href={i.reviewHref ?? `${briefing}/review`}
                 className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white"
               >
-                Review <Icon name="arrowRight" className="h-3.5 w-3.5" />
+                {tr("review")} <Icon name="arrowRight" className="h-3.5 w-3.5" />
               </Link>
             ) : (
               <Link
                 href={briefing}
                 className="flex h-9 items-center rounded-full border border-line px-3.5 text-[12.5px] font-medium hover:bg-surface"
               >
-                Open
+                {tr("open")}
               </Link>
             )}
           </>
         ) : (
           <>
-            <Pill tone="green">Done</Pill>
+            <Pill tone="green">{tr("done")}</Pill>
             {/* Spec 03: the approved report. */}
             <Link
               href={`${briefing}/review`}
               className="flex h-9 items-center rounded-full border border-line px-3.5 text-[12.5px] font-medium hover:bg-surface"
             >
-              Report
+              {tr("report")}
             </Link>
           </>
         )}
