@@ -35,12 +35,16 @@ export type SttLike = {
   appendPcm(pcm: Int16Array): void;
   commit(span: Commit): void;
   stop(): void;
+  /** Wait for the transcription of committed pieces (End, Req 14.6). */
+  drain?(timeoutMs: number): Promise<void>;
 };
 export type RealtimeLike = {
   connect(): Promise<void>;
   sendSegment(f: Extract<ClientMessage, { type: "segment.final" }>): void;
   send(m: ClientMessage): void;
   close(): void;
+  /** Finals sent and not yet acknowledged. */
+  readonly pendingSegments?: number;
 };
 
 export type StoreLike = {
@@ -621,6 +625,18 @@ export class CaptureController {
     if (live.pausedAt !== null) live.pauses.push({ fromMs: live.pausedAt, toMs: endMs });
     await this.stopCaptureWindow();
     this.ending = null;
+    // Req 14.6: the last words count. Commit a piece cut off by End, wait for the transcription
+    // of everything committed, then for the realtime service to acknowledge the finals.
+    if (!live.accessLost) {
+      for (const ch of Object.keys(live.stt) as Channel[]) {
+        const piece = live.vad[ch].flush();
+        if (piece) live.stt[ch]!.commit(piece);
+      }
+      await Promise.all(Object.values(live.stt).map((s) => s.drain?.(2_500)));
+      const until = Date.now() + 3_000;
+      while ((live.realtime.pendingSegments ?? 0) > 0 && Date.now() < until)
+        await new Promise((r) => setTimeout(r, 100));
+    }
     for (const s of Object.values(live.stt)) s.stop();
     if (!live.accessLost) {
       await this.deps.api
@@ -649,18 +665,18 @@ export class CaptureController {
       appVersion: this.deps.version,
     });
     this.phase = "ended";
-    this.deps.emit("event:capture", { state: "ended", sessionId: live.sessionId });
+    const summary = {
+      durationMs: endMs - live.pauses.reduce((n, p) => n + (p.toMs - p.fromMs), 0),
+      questionsAsked: live.questionsAsked,
+      covered: live.coverage.filter((c) => c.level === "covered").length,
+      recording: live.recording,
+    };
+    // With the summary, so the screen can show End & sync when the app ended the session itself
+    // (maximum length, lost access), not only when End was pressed.
+    this.deps.emit("event:capture", { state: "ended", sessionId: live.sessionId, summary });
     // Uploads wait for the same user after lost access (D24); the upload loop checks that.
     this.deps.recording.upload(live.store);
-    return {
-      sessionId: live.sessionId,
-      summary: {
-        durationMs: endMs - live.pauses.reduce((n, p) => n + (p.toMs - p.fromMs), 0),
-        questionsAsked: live.questionsAsked,
-        covered: live.coverage.filter((c) => c.level === "covered").length,
-        recording: live.recording,
-      },
-    };
+    return { sessionId: live.sessionId, summary };
   }
 
   get isLive(): boolean {

@@ -305,6 +305,13 @@ app.on("open-url", (e, url) => {
 function registerIpc() {
   const handlers = {
     ...controller.handlers(),
+    // No workspace switch during a session: capture keeps its workspace, but the screen would
+    // leave the live view with no way back.
+    "workspace:select": async (args) => {
+      if (capture.isLive)
+        throw new ApiError(409, "SESSION_IN_PROGRESS", "End the interview before switching.");
+      return controller.handlers()["workspace:select"]!(args);
+    },
     "open:take": async () => {
       const open = pendingOpen;
       pendingOpen = null;

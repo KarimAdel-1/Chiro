@@ -831,3 +831,22 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **How:** one fixed instruction added after each prompt's input for non-English roles, so the prompt templates, their evals and the cached prefix don't change.
 - **What went wrong and how it was fixed:** the first Arabic PDF used Noto Sans Arabic. Letters joined, but the PDF engine dropped some dots, cut off the first letter of a line, and overlapped a sentence that mixed Arabic and English. Laying Arabic paragraphs out right to left fixed the order and alignment, and IBM Plex Sans Arabic fixed the dots (`docs/kiro/media/adr-029-arabic-report-pdf.jpg`).
 - **Verification:** the eval runner gained `--language`. On the real models, the question writer, the answer guide and the answer evaluator wrote Spanish and Arabic and passed every threshold (about $0.10). Both safety checks blocked every protected question in Spanish, French, Arabic and German and allowed the job-related ones ($0.005). Unit tests for the language line, the localised fallback question and the Arabic PDF; the role API stores the language and refuses unknown codes.
+
+### 2026-11-19 to 25 · Engineering review by role, and the fixes it led to
+
+- **What happened:** ten review roles (architecture, backend, frontend, AI, security, QA, DevOps, performance, product and UX, and an adversarial reviewer who checked everyone else's findings against the code) read the whole repository and reported about 100 findings with file and line evidence. The adversarial pass confirmed most of the serious ones, downgraded a few and found one more.
+- **Fixed:**
+  - A dropped idle database connection crashed the web, worker and realtime processes.
+  - Non-Latin text broke the copilot's duplicate and contradiction checks, so Arabic interviews lost almost every suggestion.
+  - Transcription was fixed to English.
+  - An Arabic candidate name made the PDF download fail.
+  - Live sessions now survive web-app and database blips, a silent stretch no longer ends an interview, a restart can't reset the session budget, and runs left by a crash are closed (D37).
+  - The last words before End are kept.
+  - The desktop app follows a session that ends on its own and refuses a workspace switch mid-interview.
+  - Approved reviews are frozen.
+  - The installed desktop app signed in at a domain we don't own; servers are now set at build time (D38).
+- **Correction to the 19 Nov latency entry:** the 3.86 s p90 counts the first list of any kind. Half the turns showed plan questions first, at the fallback time, and the model's own suggestions arrived later, more so late in the interview, because the "already shown" list in the prompt keeps growing. Capping that list is still open.
+- **Still open, with reasons:**
+  - The classifier prompt's sentence about the blocklist isn't true outside English. It needs new prompt versions and a paid eval run.
+  - Hiring managers see the AI's verdicts after approval (a product decision).
+  - Production deployment, backups, the CI production build, and the sample-data dashboard and "Ask Copilot" screens.

@@ -34,6 +34,8 @@ type CaptureEvent = {
   stt?: string;
   warning?: string;
   failure?: string;
+  sessionId?: string;
+  summary?: EndSummary;
 };
 type Action = { t: "server"; m: ServerMessage } | { t: "transcript"; e: TranscriptEvent };
 
@@ -63,6 +65,8 @@ export function Live({
   );
   const [cap, setCap] = useState<CaptureEvent | null>(null);
   const [ending, setEnding] = useState(false);
+  /** Set once End & sync is shown, so pressing End and the "ended" event don't both navigate. */
+  const left = useRef(false);
   /** Term explanations waiting for their `term.explanation` (Req 22). */
   const terms = useRef(new Map<string, (text: string | null) => void>());
 
@@ -77,7 +81,10 @@ export function Live({
         dispatch({ t: "server", m });
       }),
       subscribe<TranscriptEvent>("event:transcript", (e) => dispatch({ t: "transcript", e })),
-      subscribe<CaptureEvent>("event:capture", setCap),
+      // Keep the clock when an event has no time (the "ended" one).
+      subscribe<CaptureEvent>("event:capture", (e) =>
+        setCap((prev) => ({ ...e, elapsedMs: e.elapsedMs ?? prev?.elapsedMs })),
+      ),
     ];
     return () => offs.forEach((o) => o());
   }, []);
@@ -136,13 +143,23 @@ export function Live({
     transcript_only: "Transcript only",
     paused: "Paused",
     offline: "Live suggestions paused",
+    ended: "Ended",
   };
+
+  // The app can end the session itself (maximum length, lost access): show End & sync then too.
+  useEffect(() => {
+    if (cap?.state !== "ended" || !cap.sessionId || left.current) return;
+    left.current = true;
+    onEnded({ sessionId: cap.sessionId, summary: cap.summary });
+  }, [cap, onEnded]);
 
   async function togglePause() {
     await call(paused ? "capture:resume" : "capture:pause").catch(() => undefined);
   }
 
   async function end() {
+    if (left.current) return;
+    left.current = true;
     setEnding(true);
     const r = await call<{ sessionId: string | null; summary?: EndSummary }>("capture:end").catch(
       () => ({ sessionId: null }),

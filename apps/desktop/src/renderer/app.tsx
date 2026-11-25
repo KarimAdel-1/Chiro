@@ -75,7 +75,9 @@ export function App() {
         {auth.workspaces.length > 1 ? (
           <select
             aria-label="Workspace"
-            className="ml-2 h-9 rounded-full border border-line/70 bg-white px-3 text-[12.5px]"
+            // No switching during a session (setup or live): finish the interview first.
+            disabled={route.name === "live" || route.name === "setup"}
+            className="ml-2 h-9 rounded-full border border-line/70 bg-white px-3 text-[12.5px] disabled:opacity-60"
             value={auth.workspaceId ?? ""}
             onChange={(e) =>
               void call<AuthStateView>("workspace:select", { workspaceId: e.target.value }).then(

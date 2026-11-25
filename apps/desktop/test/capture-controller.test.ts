@@ -262,6 +262,22 @@ describe("start (Req 5.5, 6, 7)", () => {
     expect(t.windowCmds.at(-1)).toEqual({ type: "stop" });
   });
 
+  it("End commits a piece cut off mid-sentence before closing transcription (Req 14.6)", async () => {
+    const t = setup();
+    await t.ctl.start({
+      interviewId: INTERVIEW,
+      consentId: randomUUID(),
+      mode: "video_call",
+      screenShareWarningAcknowledged: null,
+    });
+    const [system] = t.stts as [(typeof t.stts)[0]];
+    for (let i = 0; i < 10; i++) t.ctl.onPcm("system", pcm(-20)); // still talking at End
+    expect(system.commits).toBe(0);
+    await t.ctl.end();
+    expect(system.commits).toBe(1);
+    expect(system.stopped).toBe(true);
+  });
+
   it("in person, labels new pieces with the speaker the interviewer picked", async () => {
     const t = setup();
     await t.ctl.start({

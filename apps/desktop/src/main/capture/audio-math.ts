@@ -50,6 +50,16 @@ export class EnergyVad {
     };
   }
 
+  /** End the current piece now (End pressed mid-sentence): its span, or null if silent. */
+  flush(): Commit | null {
+    if (!this.speaking) return null;
+    this.speaking = false;
+    return {
+      startMs: Math.max(0, Math.round(this.speechStart)),
+      endMs: Math.round(this.lastVoicedAt),
+    };
+  }
+
   /** Milliseconds of silence at `nowMs`; 0 while someone is speaking (D8). */
   silenceMs(nowMs: number): number {
     return this.speaking ? 0 : Math.max(0, Math.round(nowMs - this.lastVoicedAt));

@@ -23,6 +23,8 @@ export interface TranscriptSource {
   appendPcm(pcm: Int16Array): void;
   commit(span: Commit): void;
   close(): void;
+  /** Pieces committed and not yet answered. */
+  readonly pending: number;
 }
 
 /** The provider's realtime transcription over a plain WebSocket (ai-sdk.md). */
@@ -123,6 +125,10 @@ export class FixtureSource implements TranscriptSource {
 
   appendPcm() {}
 
+  get pending(): number {
+    return this.timers.size;
+  }
+
   commit(span: Commit) {
     const text = this.lines.length
       ? this.lines[this.i++ % this.lines.length]!
@@ -215,6 +221,13 @@ export class ChannelStt {
 
   commit(span: Commit) {
     this.source?.commit(span);
+  }
+
+  /** Wait (at most `timeoutMs`) for the provider to answer every committed piece (Req 14.6). */
+  async drain(timeoutMs: number): Promise<void> {
+    const until = Date.now() + timeoutMs;
+    while ((this.source?.pending ?? 0) > 0 && Date.now() < until)
+      await new Promise((r) => setTimeout(r, 100));
   }
 
   stop() {
