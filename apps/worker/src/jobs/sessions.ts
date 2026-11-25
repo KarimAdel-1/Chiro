@@ -125,8 +125,8 @@ export async function processMediaFinalize(deps: Deps, job: Pick<Job<unknown>, "
     { workspaceId },
     { key: asset.storageKey, body: full, contentType: asset.mime },
   );
-  for (let idx = 0; idx < count; idx++)
-    await deps.storage.deleteObject({ workspaceId }, { key: `${prefix}/c${idx}` }).catch(() => {});
+  // Recorded as complete before the chunks go: a crash in between can leave stray chunk
+  // objects, never a recording that can't be finished (the next attempt would find no chunks).
   await withWorkspace(deps.db, ctx, async (s) => {
     await updateMediaAsset(s, asset.id, {
       uploadStatus: "complete",
@@ -140,6 +140,8 @@ export async function processMediaFinalize(deps: Deps, job: Pick<Job<unknown>, "
       metadata: { channel: asset.channel, chunks: count },
     });
   });
+  for (let idx = 0; idx < count; idx++)
+    await deps.storage.deleteObject({ workspaceId }, { key: `${prefix}/c${idx}` }).catch(() => {});
   await deps.enqueueFinalize?.(workspaceId, asset.sessionId);
   return { outcome: "complete" as const };
 }

@@ -41,7 +41,15 @@ jobs:
           TAG: ${{ inputs.tag }}
         shell: bash
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --draft --title "Kivra desktop $TAG" \
+          # Never replace the files of a published release (publishing is a person's decision,
+          # D23), and tag the commit that was built.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" != "true" ]; then
+              echo "Release $TAG is already published; refusing to replace its files." >&2
+              exit 1
+            fi
+          else
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Kivra desktop $TAG" \
               --notes "Windows installer (unsigned, per-user). Check the SHA-256 file before installing."
+          fi
           gh release upload "$TAG" apps/desktop/release/*.exe apps/desktop/release/*.sha256 --clobber

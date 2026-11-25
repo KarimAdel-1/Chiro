@@ -117,7 +117,13 @@ export function renderPack(pack: ContextPack) {
     plan: plan.join("\n") || "(no plan yet)",
     transcript: transcript.join("\n") || "(nothing said yet)",
     summary: pack.summary ?? "",
-    shown: pack.shown.map((q) => `- ${q}`).join("\n") || "(none)",
+    // The prompt lists the latest 40; the duplicate check still sees all of them. A list that
+    // grew all interview long made each turn's uncached input, and its latency, grow.
+    shown:
+      pack.shown
+        .slice(-SHOWN_IN_PROMPT)
+        .map((q) => `- ${q}`)
+        .join("\n") || "(none)",
     rules: pack.rules.map((r) => `- ${r}`).join("\n") || "(none)",
   };
 }
@@ -239,6 +245,8 @@ export function jaccard(a: Set<string>, b: Set<string>): number {
 }
 
 export const DUPLICATE_SIMILARITY = 0.8;
+/** How many earlier questions the suggestion prompt lists (the dedupe check sees all). */
+export const SHOWN_IN_PROMPT = 40;
 
 export function isDuplicate(question: string, shown: readonly string[]): boolean {
   const t = tokenSet(question);

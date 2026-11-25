@@ -12,7 +12,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: interview_intelligence
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432" # this machine only: the dev passwords are public
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -28,7 +28,7 @@ services:
     restart: unless-stopped
     command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
     ports:
-      - "8333:8333"
+      - "127.0.0.1:8333:8333"
     volumes:
       - seaweeddata:/data
       - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro

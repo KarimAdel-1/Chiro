@@ -56,7 +56,9 @@ export function useLiveSocket(opts: {
         const m = parsed.data;
         if ("serverSeq" in m && typeof m.serverSeq === "number") {
           if (m.type !== "session.joined" && m.serverSeq <= lastSeq.current) return; // replayed twice
-          lastSeq.current = Math.max(lastSeq.current, m.serverSeq);
+          // A restarted server counts from 0 again; its joined snapshot carries the full state.
+          lastSeq.current =
+            m.type === "session.joined" ? m.serverSeq : Math.max(lastSeq.current, m.serverSeq);
         }
         handler.current(m);
       };

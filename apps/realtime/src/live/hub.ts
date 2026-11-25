@@ -492,7 +492,10 @@ export class LiveSession {
         return;
       }
       case "term.explain":
-        return this.explainTerm(msg.requestId, msg.term);
+        // In the background: two model calls must not hold up the socket's queue (the
+        // candidate's next transcript piece and its copilot turn wait behind it otherwise).
+        void this.explainTerm(msg.requestId, msg.term).catch((e) => this.fail("term", e));
+        return;
       case "practice.text_turn":
         return this.practiceTextTurn(msg.text);
       case "practice.playback_done": {
