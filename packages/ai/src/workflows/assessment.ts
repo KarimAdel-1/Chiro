@@ -1,3 +1,4 @@
+import { detectLanguage } from "@ii/shared";
 import {
   getApplication,
   getEffectivePolicy,
@@ -283,7 +284,15 @@ async function load(
     applicationId,
     // With its level when set (D17): the report's verdict is judged against the role's level.
     roleTitle: role.seniority ? `${role.title} (${role.seniority} level)` : role.title,
-    language: role.interviewLanguage,
+    // The language the candidate actually spoke (ADR-029), else the role's setting.
+    language:
+      detectLanguage(
+        segments
+          .filter((s) => s.role === "candidate")
+          .map((s) => s.text)
+          .join(" ")
+          .slice(0, 4_000),
+      ) ?? role.interviewLanguage,
     rubricVersionId: roleFacts.rubricVersion.id,
     segments,
     pairs,

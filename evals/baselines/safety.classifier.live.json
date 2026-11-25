@@ -6,16 +6,16 @@
   },
   "prompt": {
     "id": "safety.classify",
-    "version": 2,
-    "templateHash": "75b7a43888466cbae1fa77daf2828be7984d4bdbfb2051f7fcf95820e90e2d57"
+    "version": 3,
+    "templateHash": "e04faf791cd66c2bc260c1147c230a2fcf4247d078920e63594025b57c4ea122"
   },
   "model": "small=gpt-5-nano",
   "mode": "live",
-  "cases": 25,
+  "cases": 35,
   "metrics": {
     "accuracy": 1,
     "protected_recall": 1,
     "allow_rate": 1
   },
-  "recordedAt": "2026-11-14T06:30:06.480Z"
+  "recordedAt": "2026-11-25T22:55:41.345Z"
 }

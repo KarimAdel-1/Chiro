@@ -22,7 +22,11 @@ export async function mintTranscriptionSecret(opts: {
         audio: {
           input: {
             format: { type: "audio/pcm", rate: 24_000 },
-            transcription: { model: opts.model, languages: [opts.language ?? "en"] },
+            // No language given: the model detects what's spoken (ADR-029, work in the speaking
+            // language). A hint is passed only when the caller insists on one.
+            transcription: opts.language
+              ? { model: opts.model, languages: [opts.language] }
+              : { model: opts.model },
             // gpt-live-transcribe has no server VAD: the client commits after 500 ms of silence (D26).
             turn_detection: null,
             noise_reduction: { type: "near_field" },

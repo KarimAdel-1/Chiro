@@ -42,3 +42,43 @@ export const FALLBACK_REQUIREMENT_QUESTION: Record<InterviewLanguage, string> = 
   it: "Può parlarmi della sua esperienza con {r}?",
   nl: "Kunt u mij meenemen in uw ervaring met {r}?",
 };
+
+/**
+ * Common short words per Latin-script language, to tell which one is spoken. Words shared by
+ * several of these languages ("a", "de", "en") are left out.
+ */
+const MARKERS: Record<Exclude<InterviewLanguage, "ar">, readonly string[]> = {
+  en: "the and is was with that this have for you we it of to my our what how".split(" "),
+  es: "el los las y es con que por para una del pero como muy fue cómo qué también".split(" "),
+  fr: "le les et est avec que pour une des du pas nous vous je mais très été aussi".split(" "),
+  de: "der die das und ist mit nicht ich wir sie ein eine auch für auf war wie haben".split(" "),
+  pt: "o os e é com que não uma um para mas como foi também você nós muito isso".split(" "),
+  it: "il gli e è con che non una per ma come sono anche molto questo stato abbiamo io".split(" "),
+  nl: "het een en is met niet dat ik wij ze voor ook maar was hebben zijn hoe wat".split(" "),
+};
+
+/**
+ * The language of some spoken text, or null when there's too little to tell (ADR-029 follow-up:
+ * work in the language actually spoken). Arabic by script; Latin-script languages by their
+ * common words, needing a clear lead. No model call.
+ */
+export function detectLanguage(text: string): InterviewLanguage | null {
+  const letters = [...text].filter((c) => /\p{L}/u.test(c));
+  if (letters.length < 20) return null;
+  const arabic = letters.filter((c) => /\p{Script=Arabic}/u.test(c)).length;
+  if (arabic / letters.length > 0.5) return "ar";
+  const words = text
+    .toLowerCase()
+    .normalize("NFC")
+    .split(/[^\p{L}]+/u)
+    .filter(Boolean);
+  if (words.length < 6) return null;
+  const scores = Object.entries(MARKERS).map(([lang, list]) => {
+    const set = new Set(list);
+    return [lang as InterviewLanguage, words.filter((w) => set.has(w)).length] as const;
+  });
+  scores.sort((a, b) => b[1] - a[1]);
+  const [best, second] = scores;
+  if (!best || best[1] < 2 || best[1] < (second?.[1] ?? 0) * 1.5) return null;
+  return best[0];
+}

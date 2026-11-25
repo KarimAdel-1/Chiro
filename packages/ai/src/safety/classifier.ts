@@ -50,10 +50,11 @@ const LiveVerdicts = z.object({
 
 export const CLASSIFIER_AGENT = { id: "safety.classifier", version: 2 } as const;
 // v2 (14 Nov): v1 blocked 3 of 7 job-related questions in the live eval (gpt-5-nano). v2 says
-// what to allow, not only what to block. v1 stays in the registry for its recorded baseline.
-export const CLASSIFIER_PROMPT = { id: "safety.classify", version: 2 } as const;
+// what to allow, not only what to block. v3 (26 Nov, ADR-029): the classifier is the only guard
+// outside English, so it no longer says the word filter already removed protected wording.
+export const CLASSIFIER_PROMPT = { id: "safety.classify", version: 3 } as const;
 /** The live path's prompt (D35): `safety.classify` v2's rules, verdicts without reasons. */
-export const LIVE_CLASSIFIER_PROMPT = { id: "safety.classify_live", version: 1 } as const;
+export const LIVE_CLASSIFIER_PROMPT = { id: "safety.classify_live", version: 2 } as const;
 const MAX_ITEMS = 50;
 
 export type SafetyVerdict =

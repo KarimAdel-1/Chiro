@@ -5,8 +5,6 @@ import {
   appendSessionEvents,
   ensureMediaAsset,
   getApplication,
-  getInterview,
-  getRole,
   getCaptureSettings,
   getConsent,
   getCurrentPlan,
@@ -332,19 +330,6 @@ async function requireRunnable(scope: Scope, sessionId: string): Promise<Intervi
   return s;
 }
 
-/** ADR-029: the language of the session's role (interview or practice), for transcription. */
-export async function sessionLanguage(scope: Scope, s: InterviewSession): Promise<string> {
-  let roleId: string | null = null;
-  if (s.kind === "practice") roleId = s.practiceRoleId;
-  else if (s.interviewId) {
-    // Access was checked by the caller (requireRunnable); this only reads the role.
-    const interview = await getInterview(scope, s.interviewId, { kind: "all" });
-    const application = interview ? await getApplication(scope, interview.applicationId) : null;
-    roleId = application?.jobRoleId ?? null;
-  }
-  return (roleId && (await getRole(scope, roleId))?.interviewLanguage) || "en";
-}
-
 export async function mintSessionToken(
   scope: Scope,
   sessionId: string,
@@ -363,11 +348,9 @@ export async function mintSessionToken(
   const minter = loadSttTokenMinter(getEnv());
   if (!minter) throw errors.aiNotConfigured();
   rateLimit(`stt:${s.id}`, 6, 60_000);
-  const token = await minter
-    .mint({ channel, language: await sessionLanguage(scope, s) })
-    .catch(() => {
-      throw errors.sttUnavailable();
-    });
+  const token = await minter.mint({ channel }).catch(() => {
+    throw errors.sttUnavailable();
+  });
   await recordAudit(scope, {
     action: "stt_token.minted",
     resourceType: "session",

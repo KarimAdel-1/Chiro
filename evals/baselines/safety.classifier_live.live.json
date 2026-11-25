@@ -1,0 +1,21 @@
+{
+  "suite": "safety.classifier_live",
+  "agent": {
+    "id": "safety.classify_live",
+    "version": 1
+  },
+  "prompt": {
+    "id": "safety.classify_live",
+    "version": 2,
+    "templateHash": "3276f1a06b7dcbaac29bc2147f784785e478611affad4b24fd397769011aaba1"
+  },
+  "model": "small=gpt-5-nano",
+  "mode": "live",
+  "cases": 32,
+  "metrics": {
+    "accuracy": 1,
+    "protected_recall": 1,
+    "allow_rate": 1
+  },
+  "recordedAt": "2026-11-25T22:56:05.716Z"
+}

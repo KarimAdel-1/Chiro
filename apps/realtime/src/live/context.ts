@@ -1,3 +1,4 @@
+import { detectLanguage } from "@ii/shared";
 import {
   getApplication,
   getCandidate,
@@ -211,7 +212,15 @@ export async function loadPack(
   ];
   return {
     roleTitle: stat.roleTitle,
-    language: stat.language,
+    // The language actually spoken in the latest part of the conversation; the role's setting
+    // until there's enough to tell (ADR-029: work in the speaking language).
+    language:
+      detectLanguage(
+        packSegments
+          .slice(-12)
+          .map((s) => s.text)
+          .join(" "),
+      ) ?? stat.language,
     requirements: stat.requirements,
     competencies: stat.competencies,
     facts: stat.facts,

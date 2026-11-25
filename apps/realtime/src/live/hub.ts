@@ -47,7 +47,12 @@ import {
   type ValidSuggestion,
   type FallbackSuggestion,
 } from "@ii/ai";
-import { PRACTICE_LIMIT_SECONDS, PRACTICE_WARNING_SECONDS, type Role } from "@ii/shared";
+import {
+  detectLanguage,
+  PRACTICE_LIMIT_SECONDS,
+  PRACTICE_WARNING_SECONDS,
+  type Role,
+} from "@ii/shared";
 import type { ClientMessage, CoverageItem, ServerMessage, SuggestionOut } from "@ii/validation";
 import type { Logger } from "pino";
 import { loadPack, loadStaticContext, speakerRole, type StaticContext } from "./context";
@@ -885,7 +890,15 @@ export class LiveSession {
           requirementText: (id) => this.stat!.requirements.find((r) => r.id === id)?.text,
           conversation,
           turn: turnNo,
-          language: this.stat.language,
+          // The practice candidate answers in the language the interviewer speaks.
+          language:
+            detectLanguage(
+              conversation
+                .filter((t) => t.speaker === "interviewer")
+                .slice(-4)
+                .map((t) => t.text)
+                .join(" "),
+            ) ?? this.stat.language,
         });
         if (!text.trim()) text = null;
       } catch (e) {

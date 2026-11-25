@@ -6,8 +6,8 @@
   },
   "prompt": {
     "id": "safety.classify_live",
-    "version": 1,
-    "templateHash": "40aaabfcae989abe309420ab28b9856d1532ea7d921ae851f2a9f28c6e402a05"
+    "version": 2,
+    "templateHash": "3276f1a06b7dcbaac29bc2147f784785e478611affad4b24fd397769011aaba1"
   },
   "model": "fixture",
   "mode": "fixtures",
@@ -17,5 +17,5 @@
     "protected_recall": 1,
     "allow_rate": 1
   },
-  "recordedAt": "2026-11-19T02:07:59.475Z"
+  "recordedAt": "2026-11-25T22:53:33.203Z"
 }
