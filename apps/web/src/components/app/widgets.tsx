@@ -390,7 +390,15 @@ export function DesktopAppCard({
           Not signed in yet
         </div>
       )}
-      {downloadUrl ? (
+      {presence ? (
+        // Installed and signed in: open it (it starts, or comes to the front if it's running).
+        <a
+          href="kivra://open"
+          className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
+        >
+          <Icon name="desktop" className="h-4 w-4" /> Open Kivra
+        </a>
+      ) : downloadUrl ? (
         <a
           href={downloadUrl}
           className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
@@ -398,11 +406,28 @@ export function DesktopAppCard({
           <Icon name="arrowDown" className="h-4 w-4" /> Download for Windows
         </a>
       ) : null}
-      {downloadUrl ? (
-        <p className="mt-2 text-[11.5px] leading-relaxed text-subtle">
-          Windows 10 or 11, installs for you only (no admin rights). The build isn&apos;t signed
-          yet: if Windows SmartScreen appears, choose More info, then Run anyway.
-        </p>
+      {presence ? (
+        downloadUrl ? (
+          <p className="mt-2 text-[11.5px] text-subtle">
+            Not on this computer?{" "}
+            <a href={downloadUrl} className="font-medium text-ink underline underline-offset-2">
+              Download for Windows
+            </a>
+          </p>
+        ) : null
+      ) : downloadUrl ? (
+        <>
+          <p className="mt-2 text-[11.5px] text-subtle">
+            Already installed?{" "}
+            <a href="kivra://open" className="font-medium text-ink underline underline-offset-2">
+              Open Kivra
+            </a>
+          </p>
+          <p className="mt-2 text-[11.5px] leading-relaxed text-subtle">
+            Windows 10 or 11, installs for you only (no admin rights). The build isn&apos;t signed
+            yet: if Windows SmartScreen appears, choose More info, then Run anyway.
+          </p>
+        </>
       ) : (
         <p className="mt-5 text-[12px] text-subtle">The Windows download is coming soon.</p>
       )}

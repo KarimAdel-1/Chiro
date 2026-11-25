@@ -277,6 +277,7 @@ export function ScheduleInterviewButton({
   label = "Schedule interview",
   variant = "primary",
   className,
+  initialOpen = false,
 }: {
   workspaceId: string;
   options: ScheduleOptionsView;
@@ -285,8 +286,10 @@ export function ScheduleInterviewButton({
   label?: string;
   variant?: "primary" | "secondary";
   className?: string;
+  /** Open the form on first render (linked from the top bar). */
+  initialOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const Button = variant === "primary" ? PrimaryButton : SecondaryButton;
   return (
     <>

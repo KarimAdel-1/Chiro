@@ -32,10 +32,14 @@ const DAY = 24 * HOUR;
 
 export default async function InterviewsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ workspace: string }>;
+  searchParams: Promise<{ schedule?: string }>;
 }) {
   const { workspace: slug } = await params;
+  // `?schedule=1` (the top bar's "Schedule interview") opens the form straight away.
+  const openSchedule = (await searchParams).schedule === "1";
   const { user, workspace } = await requireWorkspace(slug);
   if (!can(workspace.role, "interviews.read")) return <PermissionDenied what="interviews" />;
   const base = `/app/${slug}`;
@@ -174,6 +178,7 @@ export default async function InterviewsPage({
             options={data.options}
             applications={data.applications}
             currentUserId={user.id}
+            initialOpen={openSchedule}
           />
         ) : null}
       </div>

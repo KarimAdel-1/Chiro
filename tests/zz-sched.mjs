@@ -1,0 +1,35 @@
+import { chromium } from "@playwright/test";
+const browser = await chromium.launch({ channel: "msedge" });
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+page.on("response", (r) => { if (r.url().includes("/api/v1/") && r.request().method() !== "GET") console.log("API", r.request().method(), r.status(), new URL(r.url()).pathname); });
+page.on("pageerror", (e) => console.log("pageerror", String(e).slice(0, 300)));
+await page.goto("http://localhost:3000/sign-in", { waitUntil: "load" });
+await page.fill('input[name="email"]', "owner@northwind.example.com");
+await page.fill('input[name="password"]', "demo-password-2026");
+await page.click('button[type="submit"]');
+await page.waitForURL(/\/app/, { timeout: 60000 });
+await page.goto("http://localhost:3000/app/northwind/interviews", { waitUntil: "load" });
+await page.getByRole("button", { name: /Schedule interview/ }).first().click();
+await page.waitForTimeout(2000);
+const dialog = page.getByRole("dialog");
+console.log("dialog text:", (await dialog.innerText()).replace(/\s+/g, " ").slice(0, 700));
+await page.screenshot({ path: process.env.TEMP + "/sched-1.png" });
+const selects = dialog.locator("select");
+console.log("selects", await selects.count());
+for (let i = 0; i < await selects.count(); i++) {
+  const s = selects.nth(i);
+  const opts = await s.locator("option").allInnerTexts();
+  console.log("select", i, await s.getAttribute("name"), opts.slice(0, 6));
+}
+const dt = dialog.locator('input[type="datetime-local"], input[type="date"], input[type="time"]');
+console.log("date inputs", await dt.count(), await dt.first().getAttribute("type"));
+const t = new Date(Date.now() + 2 * 864e5); t.setMinutes(0);
+const pad = (n) => String(n).padStart(2, "0");
+const local = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}T${pad(t.getHours())}:00`;
+if ((await dt.first().getAttribute("type")) === "datetime-local") await dt.first().fill(local);
+const submit = dialog.getByRole("button", { name: /^Schedule/ }).last();
+await submit.click();
+await page.waitForTimeout(5000);
+console.log("alerts:", (await page.getByRole("alert").allInnerTexts()).slice(0, 5));
+await page.screenshot({ path: process.env.TEMP + "/sched-2.png" });
+await browser.close();

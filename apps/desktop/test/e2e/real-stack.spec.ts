@@ -109,10 +109,13 @@ test("desktop app on the real stack: sign-in, capture, upload, dashboard", async
   // A time no other row has, so the desktop row can be told apart from earlier runs'.
   const when = new Date(Date.now() + 2 * 3_600_000 + Math.floor(Math.random() * 300) * 60_000);
   when.setSeconds(0, 0);
-  const shownTime = new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(when);
+  // The app formats times with its own locale (12- or 24-hour), which may differ from Node's.
+  const hh = when.getHours();
+  const mm = String(when.getMinutes()).padStart(2, "0");
+  const shownTime = new RegExp(
+    `(${String(hh).padStart(2, "0")}:${mm}|\\b0?${hh % 12 || 12}:${mm}\\s?[AP]M)`,
+    "i",
+  );
   const scheduled = await owner.request.post(`/api/v1/workspaces/${ws}/interviews`, {
     headers: { origin: BASE },
     data: {

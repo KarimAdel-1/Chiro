@@ -76,7 +76,7 @@ export function AppShell({
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3 md:ml-0">
             <TodayBadge />
             <Link
-              href={`${base}/interviews`}
+              href={`${base}/interviews?schedule=1`}
               className="hidden h-10 items-center gap-2 rounded-full bg-ink pr-2 pl-4 text-[13px] font-medium text-white transition-colors hover:bg-[#26262c] md:flex"
             >
               Schedule interview
