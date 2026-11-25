@@ -1,9 +1,9 @@
 "use client";
 
-import { RATING_LABELS } from "@ii/shared";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type { ComparisonView } from "@/server/services/comparison";
 import { Icon } from "../icons";
@@ -25,6 +25,8 @@ export function ComparisonGrid({
   base: string;
   initial: ComparisonView;
 }) {
+  const t = useTranslations("compare");
+  const tr = useTranslations("review");
   const [view, setView] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const ids = view.candidates.map((c) => c.applicationId);
@@ -59,17 +61,17 @@ export function ComparisonGrid({
           className="flex h-9 w-9 items-center justify-center rounded-full border border-line/70 bg-white"
         >
           <Icon name="arrowRight" className="h-4 w-4 rotate-180" />
-          <span className="sr-only">Back to candidates</span>
+          <span className="sr-only">{t("back")}</span>
         </Link>
-        <span className="ml-2 text-subtle">
-          {view.role.title} / <span className="text-ink">Compare</span>
+        <span className="ms-2 text-subtle">
+          {view.role.title} / <span className="text-ink">{t("crumb")}</span>
         </span>
       </div>
 
       <Panel className="p-5 sm:p-6">
         <PanelHeader
-          title={`Compare candidates · ${view.role.title}`}
-          subtitle="Confirmed ratings only, in the order you picked. Kiviro never ranks candidates or picks one; your team decides."
+          title={t("title", { role: view.role.title })}
+          subtitle={t("subtitle")}
           action={
             view.canSummarise ? (
               <button
@@ -77,10 +79,10 @@ export function ComparisonGrid({
                 onClick={() => void summarise()}
                 className="h-10 rounded-full bg-ink px-4 text-[13px] font-medium text-white"
               >
-                Summarise differences
+                {t("summarise")}
               </button>
             ) : view.state === "running" ? (
-              <span className="text-[13px] text-muted">Summarising…</span>
+              <span className="text-[13px] text-muted">{t("summarising")}</span>
             ) : null
           }
         />
@@ -92,19 +94,19 @@ export function ComparisonGrid({
               className="grid items-end gap-3 border-b border-line pb-4"
               style={{ gridTemplateColumns: cols }}
             >
-              <span className="text-[12px] text-subtle">Competency · weight</span>
+              <span className="text-[12px] text-subtle">{t("competencyWeight")}</span>
               {view.candidates.map((c) => (
                 <div key={c.key} className="flex items-center gap-2.5">
                   <Avatar name={c.name} size={34} />
                   <div className="min-w-0">
                     <p className="truncate text-[13.5px] font-medium">{c.name}</p>
                     <p className="text-[11.5px] text-subtle">
-                      {c.score === null ? "Insufficient evidence" : `Score ${c.score}`} ·{" "}
+                      {c.score === null ? tr("insufficient") : t("score", { n: c.score })} ·{" "}
                       {Math.round(c.coverage * 100)}%
                     </p>
                     {c.knockOutFlags.length ? (
                       <p className="text-[11px] text-[#b42318]">
-                        {c.knockOutFlags.length} knock-out flag(s)
+                        {t("flags", { n: c.knockOutFlags.length })}
                       </p>
                     ) : null}
                   </div>
@@ -130,7 +132,7 @@ export function ComparisonGrid({
                       return (
                         <div key={c.key} className="grid gap-1.5">
                           <span className="text-[12.5px] text-muted">
-                            {l ? RATING_LABELS[l.level] : "No confirmed rating"}
+                            {l ? tr(`level.${l.level}`) : t("noRating")}
                           </span>
                           <span className="block h-1.5 overflow-hidden rounded-full bg-ink/[0.07]">
                             <motion.span
@@ -150,7 +152,7 @@ export function ComparisonGrid({
                       {d.missing.length ? (
                         <span className="text-subtle">
                           {" "}
-                          No confirmed evidence for{" "}
+                          {t("noEvidence")}{" "}
                           {d.missing
                             .map((k) => view.candidates.find((c) => c.key === k)?.name ?? k)
                             .join(", ")}
@@ -164,12 +166,7 @@ export function ComparisonGrid({
             })}
           </div>
         </div>
-        {view.summary ? (
-          <p className="mt-4 text-[11.5px] text-subtle">
-            Summary drafted by AI from the confirmed ratings and their quotes. It describes
-            differences only.
-          </p>
-        ) : null}
+        {view.summary ? <p className="mt-4 text-[11.5px] text-subtle">{t("summaryNote")}</p> : null}
       </Panel>
     </div>
   );

@@ -1,5 +1,6 @@
 import { can, isDomainError } from "@ii/shared";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { ComparisonGrid } from "@/components/app/comparison-grid";
 import { Panel } from "@/components/app/kit";
@@ -7,7 +8,9 @@ import { PermissionDenied } from "@/components/app/permission-denied";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getComparisonView } from "@/server/services/comparison";
 
-export const metadata: Metadata = { title: "Compare candidates" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("compare"))("metaTitle") };
+}
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -22,13 +25,10 @@ export default async function ComparePage({
   const { workspace: slug, roleId } = await params;
   const { user, workspace } = await requireWorkspace(slug);
   if (!can(workspace.role, "candidates.read")) return <PermissionDenied what="candidates" />;
+  const t = await getTranslations("compare");
   const apps = ((await searchParams).apps ?? "").split(",").filter(Boolean);
   if (!UUID.test(roleId) || apps.length < 2 || apps.length > 5 || !apps.every((a) => UUID.test(a)))
-    return (
-      <Panel className="mx-auto max-w-[1180px] p-6 text-[14px] text-muted">
-        Pick 2 to 5 candidates with confirmed scores on the Candidates screen, then choose Compare.
-      </Panel>
-    );
+    return <Panel className="mx-auto max-w-[1180px] p-6 text-[14px] text-muted">{t("pick")}</Panel>;
   const view = await withPageWorkspace(workspace, user, (scope) =>
     getComparisonView(scope, workspace.role, roleId, apps),
   ).catch((err: unknown) => {
@@ -38,10 +38,7 @@ export default async function ComparePage({
   });
   if (!view)
     return (
-      <Panel className="mx-auto max-w-[1180px] p-6 text-[14px] text-muted">
-        Every candidate you compare needs a confirmed score: an interview review with confirmed
-        ratings.
-      </Panel>
+      <Panel className="mx-auto max-w-[1180px] p-6 text-[14px] text-muted">{t("needsScore")}</Panel>
     );
   return (
     <ComparisonGrid workspaceId={workspace.workspaceId} base={`/app/${slug}`} initial={view} />

@@ -3,8 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
-import { ASSESSMENT_FAILURES, type AssessmentPayload } from "@/lib/views/assessments";
+import type { AssessmentPayload } from "@/lib/views/assessments";
+
+const FAILURES = new Set([
+  "ASSESSMENT_NO_TRANSCRIPT",
+  "ASSESSMENT_NO_SPEAKERS",
+  "ASSESSMENT_NO_RUBRIC",
+  "ASSESSMENT_NOT_COMPLETED",
+  "BUDGET_EXCEEDED",
+  "SAFETY_CHECK_UNAVAILABLE",
+]);
 import { Panel, PanelHeader, Pill } from "./kit";
 import { ScoreRing } from "./score-ring";
 
@@ -21,20 +31,22 @@ export function AssessmentCard({
   initial: AssessmentPayload;
 }) {
   const router = useRouter();
+  const t = useTranslations("assessmentCard");
+  const tr = useTranslations("review");
   const [payload, setPayload] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const a = payload.assessment;
   const s = payload.state;
   const label =
     s === "approved"
-      ? { text: "Approved", tone: "green" as const }
+      ? { text: t("approved"), tone: "green" as const }
       : s === "needs_review"
-        ? { text: "Ready for your review", tone: "amber" as const }
+        ? { text: t("ready"), tone: "amber" as const }
         : s === "queued" || s === "running"
-          ? { text: "Analysing", tone: "violet" as const }
+          ? { text: t("analysing"), tone: "violet" as const }
           : s === "failed"
-            ? { text: "Analysis failed", tone: "red" as const }
-            : { text: "Not analysed", tone: "grey" as const };
+            ? { text: t("failed"), tone: "red" as const }
+            : { text: t("notAnalysed"), tone: "grey" as const };
   async function start() {
     setError(null);
     const res = await api<AssessmentPayload>(
@@ -52,8 +64,8 @@ export function AssessmentCard({
   return (
     <Panel className="p-5 sm:p-6">
       <PanelHeader
-        title="Assessment"
-        subtitle="AI drafts of the answer review, ratings and report; people confirm them."
+        title={t("title")}
+        subtitle={t("subtitle")}
         action={<Pill tone={label.tone}>{label.text}</Pill>}
       />
       <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -63,32 +75,32 @@ export function AssessmentCard({
             <p className="text-[13px] text-muted">
               {score
                 ? score.score === null
-                  ? "Confirmed score: insufficient evidence"
-                  : `Confirmed score ${score.score} · coverage ${Math.round(score.coverage * 100)}%`
-                : "No rating confirmed yet."}
+                  ? t("insufficient")
+                  : t("score", { n: score.score, c: Math.round(score.coverage * 100) })
+                : t("noRating")}
             </p>
             <Link
               href={reviewHref}
               className="ml-auto inline-flex h-10 items-center rounded-full bg-ink px-4 text-[13px] font-medium text-white"
             >
               {s === "approved"
-                ? "Open report"
+                ? t("openReport")
                 : a.mode === "review"
-                  ? "Open review"
-                  : "Open report"}
+                  ? t("openReview")
+                  : t("openReport")}
             </Link>
           </>
         ) : s === "failed" ? (
           <p className="text-[13px] text-muted">
-            {ASSESSMENT_FAILURES[payload.errorCode ?? ""] ?? "The analysis didn't finish."}
+            {FAILURES.has(payload.errorCode ?? "")
+              ? tr(`failure.${payload.errorCode}`)
+              : tr("didntFinish")}
           </p>
         ) : s === "queued" || s === "running" ? (
-          <p className="text-[13px] text-muted">
-            Analysing the interview. This usually takes a minute.
-          </p>
+          <p className="text-[13px] text-muted">{tr("analysing")}</p>
         ) : (
           <p className="text-[13px] text-muted">
-            {payload.canStart ? "No analysis yet." : "The report appears here once it's approved."}
+            {payload.canStart ? tr("noAnalysis") : t("appears")}
           </p>
         )}
         {!a && payload.canStart ? (
@@ -97,7 +109,7 @@ export function AssessmentCard({
             onClick={() => void start()}
             className="ml-auto inline-flex h-10 items-center rounded-full bg-ink px-4 text-[13px] font-medium text-white"
           >
-            {s === "failed" ? "Try again" : "Run analysis"}
+            {s === "failed" ? tr("tryAgain") : tr("run")}
           </button>
         ) : null}
       </div>

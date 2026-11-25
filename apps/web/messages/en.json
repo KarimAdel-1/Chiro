@@ -1180,5 +1180,217 @@
     "spendDay": "Practice spend per day (USD)",
     "quota": "Live minutes per month",
     "quotaHint": "Empty: no limit."
+  },
+  "assistant": {
+    "answer": {
+      "gaps": "Testing and Statistics are the least covered: 3 of this week's 6 interviews ended with them not assessed. I can add a question for each to the next briefings.",
+      "pipeline": "12 candidates across 7 roles: 2 new, 2 in screening, 4 interviewing, 2 in assessment, 1 offer and 1 hire. Backend Engineer has the most activity this week.",
+      "insights": "Reports wait longest: two are still drafts after 2+ days. Approving them would move Daniel Reyes and Priya Nair to the next stage sooner."
+    },
+    "card": {
+      "gaps": {
+        "title": "Interview prep",
+        "body": "Gaps between a CV and the role, claims to verify and a question plan."
+      },
+      "pipeline": {
+        "title": "My pipeline",
+        "body": "Where every candidate is, who owns the next step and what waits on you."
+      },
+      "insights": {
+        "title": "Hiring insights",
+        "body": "Time to hire, coverage and review speed across roles and interviewers."
+      }
+    },
+    "previewAnswer": "This assistant is a preview: it shows sample answers and isn't connected to your workspace yet. For real answers, use the live copilot in an interview or a practice session.",
+    "newChat": "New chat",
+    "previous": "Previous chats",
+    "settings": "Settings",
+    "liveTitle": "Live in the interview",
+    "liveBody": "The desktop copilot suggests the next question as the candidate speaks.",
+    "history": "History",
+    "previewBadge": "Preview · sample answers, not your workspace's data",
+    "headline": "Ready to prepare your next interview<br></br> or <b>revisit your pipeline?</b>",
+    "send": "Send",
+    "closeHistory": "Close history"
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Drafted from the interview. Approved by people.",
+    "statusTitle": "Report status",
+    "drafts": "Drafts",
+    "status": {
+      "all": "All",
+      "needs_review": "Needs review",
+      "draft": "Draft",
+      "approved": "Approved"
+    },
+    "none": "No reports yet. After an interview, its review is drafted here for the interviewer to confirm.",
+    "emptyTab": "Nothing in this tab.",
+    "version": "version {v}",
+    "updated": "Updated"
+  },
+  "compare": {
+    "back": "Back to candidates",
+    "crumb": "Compare",
+    "title": "Compare candidates · {role}",
+    "metaTitle": "Compare candidates",
+    "subtitle": "Confirmed ratings only, in the order you picked. Kiviro never ranks candidates or picks one; your team decides.",
+    "summarise": "Summarise differences",
+    "summarising": "Summarising…",
+    "competencyWeight": "Competency · weight",
+    "score": "Score {n}",
+    "flags": "{n, plural, one {# knock-out flag} other {# knock-out flags}}",
+    "noRating": "No confirmed rating",
+    "noEvidence": "No confirmed evidence for",
+    "summaryNote": "Summary drafted by AI from the confirmed ratings and their quotes. It describes differences only.",
+    "pick": "Pick 2 to 5 candidates with confirmed scores on the Candidates screen, then choose Compare.",
+    "needsScore": "Every candidate you compare needs a confirmed score: an interview review with confirmed ratings."
+  },
+  "cv": {
+    "status": {
+      "uploaded": "Waiting for text extraction",
+      "extracting": "Extracting text…",
+      "extracted": "Text extracted",
+      "extraction_failed": "Couldn't read the file"
+    },
+    "failure": {
+      "no_text": "The file has no text layer (for example a scanned CV), and reading images needs AI, which isn't set up. Upload a text PDF or Word file.",
+      "pdf_encrypted": "The PDF is password-protected.",
+      "content_mismatch": "The file's content doesn't match its type.",
+      "text_too_long": "The file has more text than a CV usually has.",
+      "ocr_unreadable": "The pages couldn't be read, even as images. Upload a sharper scan or a text PDF.",
+      "ocr_over_budget": "The file needs reading as images, and this workspace reached its AI spend limit. Upload a text PDF or Word file, or try again tomorrow.",
+      "ocr_busy": "The file needs reading as images and the AI was busy. Upload it again in a minute.",
+      "ocr_failed": "Reading the pages as images failed. Upload the file again, or a text PDF.",
+      "render_failed": "The PDF's pages couldn't be opened. Upload it again, or a Word file.",
+      "render_timeout": "The PDF took too long to open. Upload a smaller or simpler file."
+    },
+    "analysis": {
+      "ai_budget_exceeded": "This workspace reached its AI spend limit, so the CV wasn't analysed.",
+      "ai_busy": "The AI was busy, so the CV wasn't analysed. Upload it again in a minute.",
+      "PROFILE_EMPTY": "No facts could be matched to the CV's text. Review the profile by hand.",
+      "DOCUMENT_NOT_EXTRACTED": "The CV's text wasn't available.",
+      "default": "The CV couldn't be analysed. Upload it again, or add the profile by hand."
+    },
+    "wrongType": "Upload a PDF or Word (.docx) file.",
+    "tooLarge": "The file is larger than 10 MB.",
+    "offline": "Can't reach the server. Check your connection.",
+    "uploadFailed": "The upload failed. Try again.",
+    "title": "CV",
+    "subtitle": "PDF or Word, up to 10 MB. Stored privately.",
+    "choose": "Choose a CV file",
+    "uploading": "Uploading…",
+    "uploadNew": "Upload new",
+    "upload": "Upload CV",
+    "none": "No CV uploaded yet.",
+    "ocrNote": "Text read with OCR: the file had no usable text. Check names and dates against the original.",
+    "textWarning": "The file's text may be out of order or incomplete. Check the profile against the original.",
+    "tryAgain": "Try uploading the file again.",
+    "profileReady": "Profile ready",
+    "analysing": "Analysing CV…",
+    "ocr": "Text read with OCR",
+    "opening": "Opening…",
+    "view": "View original"
+  },
+  "profile": {
+    "fromCv": "From the CV: “{quote}”",
+    "addedBy": "Added by {name}",
+    "you": "you",
+    "remove": "Remove {label}",
+    "add": "Add",
+    "jobNeeds": "Every job needs a company and a title.",
+    "edit": "Edit profile",
+    "review": "Review profile",
+    "title": "Review the profile",
+    "description": "Reword or remove facts, or add your own. Saving keeps the parsed version and marks this one reviewed.",
+    "save": "Save as reviewed",
+    "headline": "Headline",
+    "addHeadline": "Add a headline",
+    "summary": "Summary",
+    "addSummary": "Add a summary",
+    "skills": "Skills",
+    "skill": "Skill",
+    "experience": "Work experience",
+    "company": "Company",
+    "jobTitle": "Title",
+    "point": "Point",
+    "claims": "Claims to verify",
+    "none": "None.",
+    "claim": "Claim"
+  },
+  "addCandidate": {
+    "checkFields": "Check the highlighted fields.",
+    "add": "Add candidate",
+    "description": "You can upload their CV on the next screen.",
+    "adding": "Adding…",
+    "fullName": "Full name",
+    "email": "Email",
+    "phone": "Phone",
+    "location": "Location",
+    "locationPlaceholder": "Rotterdam, NL",
+    "source": "Source",
+    "sourcePlaceholder": "Referral",
+    "availability": "Availability",
+    "availabilityPlaceholder": "Available in 1 month",
+    "link": "Link",
+    "applyTo": "Apply to role",
+    "noRole": "No role yet"
+  },
+  "player": {
+    "loading": "Loading the transcript…",
+    "transcriptOnly": "Transcript only",
+    "deleted": "Recording deleted",
+    "uploading": "The recording is still uploading",
+    "pause": "Pause",
+    "play": "Play recording",
+    "unavailable": "The recording isn't available",
+    "paused": "Paused {from}–{to}: nothing recorded",
+    "flaggedAt": "Flagged at {at}",
+    "noteAt": "Note at {at}",
+    "interviewer": "Interviewer",
+    "speaker": "Speaker",
+    "textDeleted": "Text deleted after the retention period"
+  },
+  "assessmentCard": {
+    "approved": "Approved",
+    "ready": "Ready for your review",
+    "analysing": "Analysing",
+    "failed": "Analysis failed",
+    "notAnalysed": "Not analysed",
+    "title": "Assessment",
+    "subtitle": "AI drafts of the answer review, ratings and report; people confirm them.",
+    "insufficient": "Confirmed score: insufficient evidence",
+    "score": "Confirmed score {n} · coverage {c}%",
+    "noRating": "No rating confirmed yet.",
+    "openReport": "Open report",
+    "openReview": "Open review",
+    "appears": "The report appears here once it's approved."
+  },
+  "interviewActions": {
+    "reschedule": "Reschedule",
+    "cancel": "Cancel interview",
+    "cancelTitle": "Cancel this interview?",
+    "cancelBody": "A cancelled interview can't be reopened. Its plan stays readable; schedule a new interview instead.",
+    "keep": "Keep it",
+    "cancelling": "Cancelling…",
+    "stageSame": "The candidate's stage doesn't change."
+  },
+  "noticeLine": {
+    "label": "Copy notice line (version {v})",
+    "copied": "Copied",
+    "copy": "Copy notice line"
+  },
+  "launch": {
+    "metaTitle": "Open in Kiviro",
+    "title": "Opening Kiviro for this interview",
+    "body": "Your browser asks to open the Kiviro app: choose <b>Open Kiviro</b>. The app records the interview and runs the copilot beside your video call.",
+    "open": "Open Kiviro",
+    "download": "Download for Windows",
+    "unsigned": "Unsigned for now: if SmartScreen appears, choose More info, then Run anyway.",
+    "opened": "Kiviro should be open now. You can close this tab.",
+    "missingDownload": "Nothing happened? The app may not be installed yet: download it, then choose Open Kiviro again.",
+    "missingAsk": "Nothing happened? The app may not be installed yet. Ask your workspace owner for the download link.",
+    "waiting": "Waiting for your browser…",
+    "back": "Back to the interview"
   }
 }

@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import type { ReportListItem } from "@/server/services/assessments";
 import { Icon } from "../icons";
 import { Avatar } from "../marketing/animated/kit";
@@ -16,20 +17,21 @@ import { ScoreRing } from "./score-ring";
 
 type Status = ReportListItem["status"];
 
-const TABS: { id: "all" | Status; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "needs_review", label: "Needs review" },
-  { id: "draft", label: "Draft" },
-  { id: "approved", label: "Approved" },
+const TABS: { id: "all" | Status }[] = [
+  { id: "all" },
+  { id: "needs_review" },
+  { id: "draft" },
+  { id: "approved" },
 ];
 
-export const STATUS: Record<Status, { label: string; tone: "violet" | "grey" | "green" }> = {
-  needs_review: { label: "Needs review", tone: "violet" },
-  draft: { label: "Draft", tone: "grey" },
-  approved: { label: "Approved", tone: "green" },
+export const STATUS: Record<Status, { tone: "violet" | "grey" | "green" }> = {
+  needs_review: { tone: "violet" },
+  draft: { tone: "grey" },
+  approved: { tone: "green" },
 };
 
 export function ReportsList({ base, items }: { base: string; items: ReportListItem[] }) {
+  const tr = useTranslations("reports");
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("all");
   const list = items.filter((r) => tab === "all" || r.status === tab);
   return (
@@ -53,16 +55,14 @@ export function ReportsList({ base, items }: { base: string; items: ReportListIt
                 transition={{ type: "spring", stiffness: 420, damping: 36 }}
               />
             ) : null}
-            <span className="relative">{t.label}</span>
+            <span className="relative">{tr(`status.${t.id}`)}</span>
           </button>
         ))}
       </div>
 
       {list.length === 0 ? (
         <p className="rounded-[22px] border border-white/90 bg-white/70 p-6 text-[13px] text-subtle">
-          {items.length === 0
-            ? "No reports yet. After an interview, its review is drafted here for the interviewer to confirm."
-            : "Nothing in this tab."}
+          {items.length === 0 ? tr("none") : tr("emptyTab")}
         </p>
       ) : null}
 
@@ -86,7 +86,7 @@ export function ReportsList({ base, items }: { base: string; items: ReportListIt
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-medium">{r.candidateName}</p>
                     <p className="truncate text-[12px] text-subtle">
-                      {r.roleTitle} · version {r.version}
+                      {r.roleTitle} · {tr("version", { v: r.version })}
                     </p>
                   </div>
                   <ScoreRing value={r.confirmedScore} size={46} stroke={4} />
@@ -98,13 +98,13 @@ export function ReportsList({ base, items }: { base: string; items: ReportListIt
                 ) : null}
                 <div className="mt-auto flex items-center justify-between pt-5 text-[12px] text-subtle">
                   <Pill tone={STATUS[r.status].tone} dot={false}>
-                    {STATUS[r.status].label}
+                    {tr(`status.${r.status}`)}
                   </Pill>
                   <span className="flex items-center gap-1.5">
-                    Updated <LocalDateTime iso={r.updatedAt} />
+                    {tr("updated")} <LocalDateTime iso={r.updatedAt} />
                     <Icon
                       name="arrowRight"
-                      className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                      className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
                     />
                   </span>
                 </div>

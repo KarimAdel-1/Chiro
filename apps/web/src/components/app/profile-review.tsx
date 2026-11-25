@@ -3,6 +3,7 @@
 import type { CandidateProfileData, ProfileFact } from "@ii/validation";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { Icon } from "../icons";
 import { Dialog, FormError, PrimaryButton, SecondaryButton } from "./forms";
@@ -23,9 +24,13 @@ const newFact = (by: string): ProfileFact => ({
   source: { kind: "added", by },
 });
 
-function sourceLabel(f: ProfileFact, people: Record<string, string>) {
-  if (f.source.kind === "cv") return `From the CV: “${f.source.quote}”`;
-  return `Added by ${people[f.source.by] ?? "you"}`;
+function sourceLabel(
+  f: ProfileFact,
+  people: Record<string, string>,
+  t: ReturnType<typeof useTranslations>,
+) {
+  if (f.source.kind === "cv") return t("fromCv", { quote: f.source.quote });
+  return t("addedBy", { name: people[f.source.by] ?? t("you") });
 }
 
 function FactRow({
@@ -43,6 +48,7 @@ function FactRow({
   multiline?: boolean;
   label: string;
 }) {
+  const t = useTranslations("profile");
   const Field = multiline ? "textarea" : "input";
   return (
     <div className="grid gap-1">
@@ -58,11 +64,11 @@ function FactRow({
           />
         </label>
         {onRemove ? (
-          <IconButton icon="close" label={`Remove ${label.toLowerCase()}`} onClick={onRemove} />
+          <IconButton icon="close" label={t("remove", { label })} onClick={onRemove} />
         ) : null}
       </div>
-      <p className="truncate text-[11.5px] text-subtle" title={sourceLabel(fact, people)}>
-        {sourceLabel(fact, people)}
+      <p className="truncate text-[11.5px] text-subtle" title={sourceLabel(fact, people, t)}>
+        {sourceLabel(fact, people, t)}
       </p>
     </div>
   );
@@ -77,6 +83,7 @@ function Section({
   children: React.ReactNode;
   onAdd?: () => void;
 }) {
+  const t = useTranslations("profile");
   return (
     <section className="grid gap-3">
       <div className="flex items-center justify-between">
@@ -87,7 +94,7 @@ function Section({
             onClick={onAdd}
             className="flex items-center gap-1 text-[12.5px] text-accent-strong hover:underline"
           >
-            <Icon name="plus" className="h-3.5 w-3.5" /> Add
+            <Icon name="plus" className="h-3.5 w-3.5" /> {t("add")}
           </button>
         ) : null}
       </div>
@@ -113,6 +120,8 @@ export function ProfileReview({
   currentUserId: string;
   reviewed: boolean;
 }) {
+  const t = useTranslations("profile");
+  const c = useTranslations("common");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<CandidateProfileData>(profile);
@@ -135,8 +144,7 @@ export function ProfileReview({
       title: clean(e.title),
       points: keep(e.points),
     }));
-    if (exp.some((e) => !e.company.text || !e.title.text))
-      return setError("Every job needs a company and a title.");
+    if (exp.some((e) => !e.company.text || !e.title.text)) return setError(t("jobNeeds"));
     const body: CandidateProfileData = {
       headline: data.headline && data.headline.text.trim() ? clean(data.headline) : undefined,
       summary: data.summary && data.summary.text.trim() ? clean(data.summary) : undefined,
@@ -160,31 +168,31 @@ export function ProfileReview({
   return (
     <>
       <SecondaryButton onClick={() => setOpen(true)}>
-        {reviewed ? "Edit profile" : "Review profile"}
+        {reviewed ? t("edit") : t("review")}
       </SecondaryButton>
       <Dialog
         open={open}
         wide
-        title="Review the profile"
-        description="Reword or remove facts, or add your own. Saving keeps the parsed version and marks this one reviewed."
+        title={t("title")}
+        description={t("description")}
         onClose={close}
         footer={
           <div className="flex flex-wrap justify-end gap-2">
             <SecondaryButton onClick={close} disabled={pending}>
-              Cancel
+              {c("cancel")}
             </SecondaryButton>
             <PrimaryButton onClick={save} disabled={pending}>
-              {pending ? "Saving…" : "Save as reviewed"}
+              {pending ? c("saving") : t("save")}
             </PrimaryButton>
           </div>
         }
       >
         <div className="grid gap-6">
           {error ? <FormError>{error}</FormError> : null}
-          <Section title="Headline">
+          <Section title={t("headline")}>
             {data.headline ? (
               <FactRow
-                label="Headline"
+                label={t("headline")}
                 fact={data.headline}
                 people={people}
                 onChange={(t) => setData({ ...data, headline: edit(data.headline!, t) })}
@@ -196,14 +204,14 @@ export function ProfileReview({
                 className="text-left text-[12.5px] text-accent-strong hover:underline"
                 onClick={() => setData({ ...data, headline: newFact(currentUserId) })}
               >
-                Add a headline
+                {t("addHeadline")}
               </button>
             )}
           </Section>
-          <Section title="Summary">
+          <Section title={t("summary")}>
             {data.summary ? (
               <FactRow
-                label="Summary"
+                label={t("summary")}
                 multiline
                 fact={data.summary}
                 people={people}
@@ -216,18 +224,18 @@ export function ProfileReview({
                 className="text-left text-[12.5px] text-accent-strong hover:underline"
                 onClick={() => setData({ ...data, summary: newFact(currentUserId) })}
               >
-                Add a summary
+                {t("addSummary")}
               </button>
             )}
           </Section>
           <Section
-            title="Skills"
+            title={t("skills")}
             onAdd={() => setData({ ...data, skills: [...data.skills, newFact(currentUserId)] })}
           >
             {data.skills.map((s) => (
               <FactRow
                 key={s.id}
-                label="Skill"
+                label={t("skill")}
                 fact={s}
                 people={people}
                 onChange={(t) =>
@@ -251,17 +259,17 @@ export function ProfileReview({
             return (
               <Section
                 key={e.id}
-                title="Work experience"
+                title={t("experience")}
                 onAdd={() => setExp({ points: [...e.points, newFact(currentUserId)] })}
               >
                 <FactRow
-                  label="Company"
+                  label={t("company")}
                   fact={e.company}
                   people={people}
                   onChange={(t) => setExp({ company: edit(e.company, t) })}
                 />
                 <FactRow
-                  label="Title"
+                  label={t("jobTitle")}
                   fact={e.title}
                   people={people}
                   onChange={(t) => setExp({ title: edit(e.title, t) })}
@@ -269,7 +277,7 @@ export function ProfileReview({
                 {e.points.map((p) => (
                   <FactRow
                     key={p.id}
-                    label="Point"
+                    label={t("point")}
                     multiline
                     fact={p}
                     people={people}
@@ -283,14 +291,16 @@ export function ProfileReview({
             );
           })}
           <Section
-            title="Claims to verify"
+            title={t("claims")}
             onAdd={() => setData({ ...data, claims: [...data.claims, newFact(currentUserId)] })}
           >
-            {data.claims.length === 0 ? <p className="text-[12.5px] text-subtle">None.</p> : null}
+            {data.claims.length === 0 ? (
+              <p className="text-[12.5px] text-subtle">{t("none")}</p>
+            ) : null}
             {data.claims.map((c) => (
               <FactRow
                 key={c.id}
-                label="Claim"
+                label={t("claim")}
                 multiline
                 fact={c}
                 people={people}

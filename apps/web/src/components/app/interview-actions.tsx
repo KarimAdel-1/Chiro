@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type { InterviewView, ScheduleOptionsView } from "@/lib/views/interviews";
 import { Dialog, FormError, PrimaryButton, SecondaryButton } from "./forms";
@@ -21,6 +22,7 @@ export function InterviewActions({
   options: ScheduleOptionsView;
 }) {
   const router = useRouter();
+  const t = useTranslations("interviewActions");
   const [editing, setEditing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [pending, setPending] = useState(false);
@@ -41,9 +43,9 @@ export function InterviewActions({
 
   return (
     <>
-      <SecondaryButton onClick={() => setEditing(true)}>Reschedule</SecondaryButton>
+      <SecondaryButton onClick={() => setEditing(true)}>{t("reschedule")}</SecondaryButton>
       <SecondaryButton className="text-danger" onClick={() => setCancelling(true)}>
-        Cancel interview
+        {t("cancel")}
       </SecondaryButton>
       {editing ? (
         <ScheduleInterviewDialog
@@ -58,19 +60,19 @@ export function InterviewActions({
       <Dialog
         open={cancelling}
         onClose={() => setCancelling(false)}
-        title="Cancel this interview?"
-        description="A cancelled interview can't be reopened. Its plan stays readable; schedule a new interview instead."
+        title={t("cancelTitle")}
+        description={t("cancelBody")}
         footer={
           <>
-            <SecondaryButton onClick={() => setCancelling(false)}>Keep it</SecondaryButton>
+            <SecondaryButton onClick={() => setCancelling(false)}>{t("keep")}</SecondaryButton>
             <PrimaryButton onClick={cancel} disabled={pending}>
-              {pending ? "Cancelling…" : "Cancel interview"}
+              {pending ? t("cancelling") : t("cancel")}
             </PrimaryButton>
           </>
         }
       >
         {error ? <FormError>{error}</FormError> : null}
-        <p className="text-[13px] text-muted">The candidate&apos;s stage doesn&apos;t change.</p>
+        <p className="text-[13px] text-muted">{t("stageSame")}</p>
       </Dialog>
     </>
   );

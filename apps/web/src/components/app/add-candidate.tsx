@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type { CandidateDetailView } from "@/lib/views/candidates";
 import {
@@ -29,6 +30,8 @@ export function AddCandidateButton({
   roles: { id: string; title: string }[];
   defaultRoleId?: string;
 }) {
+  const t = useTranslations("addCandidate");
+  const c = useTranslations("common");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -64,7 +67,7 @@ export function AddCandidateButton({
     if (!res.ok) {
       const f = fieldErrors(res.error.details);
       setFields(f);
-      setError(Object.keys(f).length ? "Check the highlighted fields." : res.error.message);
+      setError(Object.keys(f).length ? t("checkFields") : res.error.message);
       return;
     }
     setOpen(false);
@@ -73,18 +76,18 @@ export function AddCandidateButton({
 
   return (
     <>
-      <PrimaryButton onClick={() => setOpen(true)}>Add candidate</PrimaryButton>
+      <PrimaryButton onClick={() => setOpen(true)}>{t("add")}</PrimaryButton>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
         wide
-        title="Add candidate"
-        description="You can upload their CV on the next screen."
+        title={t("add")}
+        description={t("description")}
         footer={
           <>
-            <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
+            <SecondaryButton onClick={() => setOpen(false)}>{c("cancel")}</SecondaryButton>
             <PrimaryButton type="submit" form="add-candidate" disabled={pending}>
-              {pending ? "Adding…" : "Add candidate"}
+              {pending ? t("adding") : t("add")}
             </PrimaryButton>
           </>
         }
@@ -102,7 +105,7 @@ export function AddCandidateButton({
           ) : null}
           <TextInput
             name="fullName"
-            label="Full name"
+            label={t("fullName")}
             required
             autoComplete="off"
             error={fields.fullName}
@@ -111,28 +114,32 @@ export function AddCandidateButton({
           <TextInput
             name="email"
             type="email"
-            label="Email"
+            label={t("email")}
             autoComplete="off"
             error={fields.email}
           />
-          <TextInput name="phone" label="Phone" autoComplete="off" error={fields.phone} />
-          <TextInput name="location" label="Location" placeholder="Rotterdam, NL" />
-          <TextInput name="source" label="Source" placeholder="Referral" />
-          <TextInput name="availability" label="Availability" placeholder="Available in 1 month" />
+          <TextInput name="phone" label={t("phone")} autoComplete="off" error={fields.phone} />
+          <TextInput name="location" label={t("location")} placeholder={t("locationPlaceholder")} />
+          <TextInput name="source" label={t("source")} placeholder={t("sourcePlaceholder")} />
+          <TextInput
+            name="availability"
+            label={t("availability")}
+            placeholder={t("availabilityPlaceholder")}
+          />
           <TextInput
             name="link"
             type="url"
-            label="Link"
+            label={t("link")}
             placeholder="https://"
             error={fields.links}
           />
           <SelectInput
             name="roleId"
-            label="Apply to role"
+            label={t("applyTo")}
             defaultValue={defaultRoleId ?? ""}
             className="sm:col-span-2"
           >
-            <option value="">No role yet</option>
+            <option value="">{t("noRole")}</option>
             {roles.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.title}

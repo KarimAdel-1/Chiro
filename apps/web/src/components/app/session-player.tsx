@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { cx } from "../ui";
 import { Pill } from "./kit";
@@ -57,6 +58,7 @@ export function SessionPlayer({
   sessionId: string;
   candidateName: string;
 }) {
+  const tr = useTranslations("player");
   const [t, setT] = useState<Transcript | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [urls, setUrls] = useState<string[] | null>(null);
@@ -143,17 +145,17 @@ export function SessionPlayer({
   }, [t]);
 
   if (error) return <p className="text-[13px] text-danger">{error}</p>;
-  if (!t) return <p className="text-[13px] text-subtle">Loading the transcript…</p>;
+  if (!t) return <p className="text-[13px] text-subtle">{tr("loading")}</p>;
 
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
         {!t.recordingEnabled ? (
-          <Pill tone="grey">Transcript only</Pill>
+          <Pill tone="grey">{tr("transcriptOnly")}</Pill>
         ) : deleted ? (
-          <Pill tone="grey">Recording deleted</Pill>
+          <Pill tone="grey">{tr("deleted")}</Pill>
         ) : uploading ? (
-          <Pill tone="violet">The recording is still uploading</Pill>
+          <Pill tone="violet">{tr("uploading")}</Pill>
         ) : ready.length ? (
           <>
             <button
@@ -161,12 +163,12 @@ export function SessionPlayer({
               onClick={() => void toggle()}
               className="flex h-10 items-center rounded-full bg-ink px-4 text-[13px] font-medium text-white"
             >
-              {playing ? "Pause" : "Play recording"}
+              {playing ? tr("pause") : tr("play")}
             </button>
             <span className="text-[12.5px] text-subtle tabular-nums">{mmss(pos)}</span>
           </>
         ) : (
-          <Pill tone="red">The recording isn&apos;t available</Pill>
+          <Pill tone="red">{tr("unavailable")}</Pill>
         )}
       </div>
       {urls?.map((u, i) => (
@@ -180,15 +182,15 @@ export function SessionPlayer({
           className="hidden"
         />
       ))}
-      <ol className="grid max-h-[520px] gap-1 overflow-y-auto pr-1">
+      <ol className="grid max-h-[520px] gap-1 overflow-y-auto pe-1">
         {items.map((it) =>
           it.kind === "pause" ? (
             <li key={`p-${it.p.fromMs}`} className="py-1 text-center text-[11.5px] text-subtle">
-              Paused {mmss(it.p.fromMs)}–{mmss(it.p.toMs)}: nothing recorded
+              {tr("paused", { from: mmss(it.p.fromMs), to: mmss(it.p.toMs) })}
             </li>
           ) : it.kind === "note" ? (
             <li key={it.n.id} className="px-3 py-1 text-[12px] text-warning">
-              {it.n.kind === "flag" ? "Flagged" : "Note"} at {mmss(it.at)}
+              {tr(it.n.kind === "flag" ? "flaggedAt" : "noteAt", { at: mmss(it.at) })}
               {it.n.text ? `: ${it.n.text}` : ""}
             </li>
           ) : (
@@ -198,7 +200,7 @@ export function SessionPlayer({
                 disabled={!ready.length || !t.recordingEnabled}
                 onClick={() => void seek(it.seg.startMs)}
                 className={cx(
-                  "w-full rounded-xl px-3 py-2 text-left text-[13px] transition-colors enabled:hover:bg-white",
+                  "w-full rounded-xl px-3 py-2 text-start text-[13px] transition-colors enabled:hover:bg-white",
                   pos >= it.seg.startMs && pos < it.seg.endMs + 500 && "bg-white",
                 )}
               >
@@ -207,13 +209,11 @@ export function SessionPlayer({
                   {it.seg.who === "candidate"
                     ? candidateName
                     : it.seg.who === "interviewer"
-                      ? "Interviewer"
-                      : "Speaker"}
+                      ? tr("interviewer")
+                      : tr("speaker")}
                 </span>
                 <span className="mt-0.5 block leading-relaxed">
-                  {it.seg.text ?? (
-                    <em className="text-subtle">Text deleted after the retention period</em>
-                  )}
+                  {it.seg.text ?? <em className="text-subtle">{tr("textDeleted")}</em>}
                 </span>
               </button>
             </li>

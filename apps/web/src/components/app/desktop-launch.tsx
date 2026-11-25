@@ -3,6 +3,8 @@
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { defaultLabel } from "@/i18n/labels";
 import { Icon } from "../icons";
 import { Panel } from "./kit";
 import { LocalDateTime } from "./local-time";
@@ -25,6 +27,8 @@ export function DesktopLaunch({
   interview: { candidateName: string; roleTitle: string; roundLabel: string; scheduledAt: string };
 }) {
   const tried = useRef(false);
+  const t = useTranslations("launch");
+  const td = useTranslations("defaults");
   const [left, setLeft] = useState(false);
   const [maybeMissing, setMaybeMissing] = useState(false);
 
@@ -55,16 +59,15 @@ export function DesktopLaunch({
           <Icon name="desktop" className="h-6 w-6" />
         </motion.span>
         <h1 className="mt-5 text-[24px] leading-tight font-normal tracking-[-0.03em]">
-          Opening Kiviro for this interview
+          {t("title")}
         </h1>
         <p className="mt-2 text-[14px] leading-relaxed text-muted">
-          Your browser asks to open the Kiviro app: choose <strong>Open Kiviro</strong>. The app
-          records the interview and runs the copilot beside your video call.
+          {t.rich("body", { b: (c) => <strong>{c}</strong> })}
         </p>
-        <div className="mt-5 rounded-2xl bg-white/80 px-4 py-3 text-left text-[13px]">
+        <div className="mt-5 rounded-2xl bg-white/80 px-4 py-3 text-start text-[13px]">
           <p className="font-medium">{interview.candidateName}</p>
           <p className="text-subtle">
-            {interview.roundLabel} · {interview.roleTitle} ·{" "}
+            {defaultLabel(td, "round", interview.roundLabel)} · {interview.roleTitle} ·{" "}
             <LocalDateTime iso={interview.scheduledAt} />
           </p>
         </div>
@@ -73,36 +76,32 @@ export function DesktopLaunch({
             href={link}
             className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[13.5px] font-medium text-white"
           >
-            Open Kiviro
+            {t("open")}
           </a>
           {downloadUrl ? (
             <a
               href={downloadUrl}
               className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-5 text-[13.5px] font-medium hover:bg-surface"
             >
-              Download for Windows
+              {t("download")}
             </a>
           ) : null}
         </div>
-        {downloadUrl ? (
-          <p className="mt-3 text-[11.5px] text-subtle">
-            Unsigned for now: if SmartScreen appears, choose More info, then Run anyway.
-          </p>
-        ) : null}
+        {downloadUrl ? <p className="mt-3 text-[11.5px] text-subtle">{t("unsigned")}</p> : null}
         <p className="mt-4 text-[12.5px] text-subtle" role="status" aria-live="polite">
           {left
-            ? "Kiviro should be open now. You can close this tab."
+            ? t("opened")
             : maybeMissing
               ? downloadUrl
-                ? "Nothing happened? The app may not be installed yet: download it, then choose Open Kiviro again."
-                : "Nothing happened? The app may not be installed yet. Ask your workspace owner for the download link."
-              : "Waiting for your browser…"}
+                ? t("missingDownload")
+                : t("missingAsk")
+              : t("waiting")}
         </p>
         <Link
           href={backHref}
           className="mt-5 inline-block text-[13px] text-muted underline-offset-2 hover:underline"
         >
-          Back to the interview
+          {t("back")}
         </Link>
       </Panel>
     </div>

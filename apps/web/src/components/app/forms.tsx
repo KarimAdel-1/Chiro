@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
 import { Icon } from "../icons";
 import { EASE_OUT } from "../motion/reveal";
@@ -191,6 +192,7 @@ export function Dialog({
   footer?: ReactNode;
   wide?: boolean;
 }) {
+  const tc = useTranslations("common");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   useEffect(() => {
@@ -244,7 +246,7 @@ export function Dialog({
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line text-muted hover:text-ink"
                 >
                   <Icon name="close" className="h-4 w-4" />
-                  <span className="sr-only">Close</span>
+                  <span className="sr-only">{tc("close")}</span>
                 </button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>

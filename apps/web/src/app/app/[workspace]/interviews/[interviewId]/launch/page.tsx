@@ -1,5 +1,6 @@
 import { can, isDomainError } from "@ii/shared";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { DesktopLaunch } from "@/components/app/desktop-launch";
 import { PermissionDenied } from "@/components/app/permission-denied";
@@ -7,7 +8,9 @@ import { getEnv } from "@/server/env";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getInterviewDetail } from "@/server/services/interviews";
 
-export const metadata: Metadata = { title: "Open in Kiviro" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("launch"))("metaTitle") };
+}
 
 /**
  * The launch tab (opened from "Start" in a new tab): asks the browser to open the desktop app at

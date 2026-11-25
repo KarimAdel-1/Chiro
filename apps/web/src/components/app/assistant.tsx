@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 import { RECENT_CHATS } from "@/lib/demo/app-data";
 import { Icon, type IconName } from "../icons";
 import { EASE_OUT } from "../motion/reveal";
@@ -15,43 +16,22 @@ type Msg = { from: "you" | "copilot"; text: string; cites?: string[] };
  * Sample answers for the suggested prompts. The assistant is a preview, not connected to the
  * workspace's data, and says so on screen (engineering review 09.3: no made-up citations).
  */
-const CANNED: Record<string, Msg> = {
-  "Which competencies are least covered this week?": {
-    from: "copilot",
-    text: "Testing and Statistics are the least covered: 3 of this week's 6 interviews ended with them not assessed. I can add a question for each to the next briefings.",
-  },
-  "Summarise my pipeline by stage": {
-    from: "copilot",
-    text: "12 candidates across 7 roles: 2 new, 2 in screening, 4 interviewing, 2 in assessment, 1 offer and 1 hire. Backend Engineer has the most activity this week.",
-  },
-  "What is slowing down hiring this month?": {
-    from: "copilot",
-    text: "Reports wait longest: two are still drafts after 2+ days. Approving them would move Daniel Reyes and Priya Nair to the next stage sooner.",
-  },
-};
+const KEYS = ["gaps", "pipeline", "insights"] as const;
 
-const CARDS: { icon: IconName; title: string; body: string; prompt: string }[] = [
-  {
-    icon: "search",
-    title: "Interview prep",
-    body: "Gaps between a CV and the role, claims to verify and a question plan.",
-    prompt: "Which competencies are least covered this week?",
-  },
-  {
-    icon: "roles",
-    title: "My pipeline",
-    body: "Where every candidate is, who owns the next step and what waits on you.",
-    prompt: "Summarise my pipeline by stage",
-  },
-  {
-    icon: "reports",
-    title: "Hiring insights",
-    body: "Time to hire, coverage and review speed across roles and interviewers.",
-    prompt: "What is slowing down hiring this month?",
-  },
+const CARDS: { icon: IconName; key: (typeof KEYS)[number] }[] = [
+  { icon: "search", key: "gaps" },
+  { icon: "roles", key: "pipeline" },
+  { icon: "reports", key: "insights" },
 ];
 
 export function Assistant({ base, initial }: { base: string; initial?: string }) {
+  const t = useTranslations("assistant");
+  const ta = useTranslations("askCopilot");
+  const prompt = (k: (typeof KEYS)[number]) => ta(`chips.${k}.prompt`);
+  const canned = (text: string): Msg | null => {
+    const k = KEYS.find((x) => prompt(x) === text);
+    return k ? { from: "copilot", text: t(`answer.${k}`) } : null;
+  };
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [typing, setTyping] = useState(false);
   const [q, setQ] = useState("");
@@ -65,13 +45,7 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
     setTyping(true);
     window.setTimeout(() => {
       setTyping(false);
-      setMsgs((m) => [
-        ...m,
-        CANNED[text] ?? {
-          from: "copilot",
-          text: "This assistant is a preview: it shows sample answers and isn't connected to your workspace yet. For real answers, use the live copilot in an interview or a practice session.",
-        },
-      ]);
+      setMsgs((m) => [...m, canned(text) ?? { from: "copilot", text: t("previewAnswer") }]);
     }, 1100);
   };
 
@@ -89,16 +63,16 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-aurora text-white">
             <Icon name="spark" className="h-[18px] w-[18px]" />
           </span>
-          <span className="text-[14px] font-medium">Ask Copilot</span>
+          <span className="text-[14px] font-medium">{ta("title")}</span>
         </div>
         <button
           type="button"
           onClick={() => setMsgs([])}
           className="mt-6 flex h-10 items-center gap-2 rounded-full px-3 text-[13.5px] hover:bg-white"
         >
-          <Icon name="plus" className="h-4 w-4" /> New chat
+          <Icon name="plus" className="h-4 w-4" /> {t("newChat")}
         </button>
-        <p className="mt-5 px-3 text-[11px] text-subtle">Previous chats</p>
+        <p className="mt-5 px-3 text-[11px] text-subtle">{t("previous")}</p>
         <ul className="mt-2 space-y-0.5">
           {RECENT_CHATS.map((c) => (
             <li key={c}>
@@ -108,7 +82,7 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
                   setMsgs([]);
                   ask(c);
                 }}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-muted hover:bg-white hover:text-ink"
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-[13px] text-muted hover:bg-white hover:text-ink"
               >
                 <Icon name="interviews" className="h-4 w-4 shrink-0" />
                 <span className="truncate">{c}</span>
@@ -121,16 +95,14 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
             href={`${base}/settings`}
             className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-muted hover:bg-white hover:text-ink"
           >
-            <Icon name="settings" className="h-4 w-4" /> Settings
+            <Icon name="settings" className="h-4 w-4" /> {t("settings")}
           </Link>
           <div className="relative isolate mt-3 overflow-hidden rounded-[20px] bg-accent-soft/70 p-4">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/70 text-accent">
               <Icon name="desktop" className="h-4 w-4" />
             </span>
-            <p className="mt-6 text-[16px] font-medium tracking-[-0.01em]">Live in the interview</p>
-            <p className="mt-1 text-[12px] text-muted">
-              The desktop copilot suggests the next question as the candidate speaks.
-            </p>
+            <p className="mt-6 text-[16px] font-medium tracking-[-0.01em]">{t("liveTitle")}</p>
+            <p className="mt-1 text-[12px] text-muted">{t("liveBody")}</p>
           </div>
         </div>
       </aside>
@@ -147,7 +119,7 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
             onClick={() => setHistory(true)}
             className="flex h-9 items-center gap-2 rounded-full bg-white/80 px-3.5 text-[12.5px] font-medium lg:hidden"
           >
-            <Icon name="clock" className="h-4 w-4" /> History
+            <Icon name="clock" className="h-4 w-4" /> {t("history")}
           </button>
           <button
             type="button"
@@ -155,7 +127,7 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
             className="flex h-9 w-9 items-center justify-center rounded-full bg-white/80"
           >
             <Icon name="plus" className="h-4 w-4" />
-            <span className="sr-only">New chat</span>
+            <span className="sr-only">{t("newChat")}</span>
           </button>
         </div>
 
@@ -171,27 +143,28 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
                 className="m-auto w-full max-w-3xl py-6 text-center sm:py-10"
               >
                 <p className="mx-auto mb-5 w-fit rounded-full bg-accent-soft px-3 py-1 text-[12px] font-medium text-accent-strong">
-                  Preview · sample answers, not your workspace&apos;s data
+                  {t("previewBadge")}
                 </p>
                 <h1 className="text-[26px] leading-tight font-light tracking-[-0.03em] sm:text-[40px]">
-                  Ready to prepare your next interview
-                  <br className="hidden sm:block" /> or{" "}
-                  <span className="font-normal">revisit your pipeline?</span>
+                  {t.rich("headline", {
+                    br: () => <br className="hidden sm:block" />,
+                    b: (c) => <span className="font-normal">{c}</span>,
+                  })}
                 </h1>
-                <div className="mt-6 grid gap-2.5 text-left sm:mt-10 sm:grid-cols-3 sm:gap-3">
+                <div className="mt-6 grid gap-2.5 text-start sm:mt-10 sm:grid-cols-3 sm:gap-3">
                   {CARDS.map((c, i) => (
                     <motion.button
-                      key={c.title}
+                      key={c.key}
                       type="button"
-                      onClick={() => ask(c.prompt)}
+                      onClick={() => ask(prompt(c.key))}
                       initial={{ opacity: 0, y: 14 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.15 + i * 0.08 }}
                       className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-[20px] border border-white bg-white/75 p-3.5 text-left transition-colors hover:bg-white sm:flex sm:flex-col sm:items-start sm:p-4"
                     >
-                      <span className="text-[14px] font-medium">{c.title}</span>
+                      <span className="text-[14px] font-medium">{t(`card.${c.key}.title`)}</span>
                       <span className="col-start-1 mt-1 text-[12px] leading-relaxed text-muted sm:mt-1.5">
-                        {c.body}
+                        {t(`card.${c.key}.body`)}
                       </span>
                       <span className="col-start-2 row-span-2 row-start-1 flex h-8 w-8 items-center justify-center rounded-full border border-line/70 bg-white text-muted transition-colors group-hover:text-accent sm:mt-4 sm:self-end">
                         <Icon name={c.icon} className="h-4 w-4" />
@@ -275,11 +248,11 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
         >
           <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full border border-white bg-white/95 px-5">
             <Icon name="plus" className="h-4 w-4 shrink-0" />
-            <span className="sr-only">Ask anything</span>
+            <span className="sr-only">{ta("askAnything")}</span>
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Ask me anything…"
+              placeholder={ta("placeholder")}
               className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-subtle sm:text-[14px]"
             />
           </label>
@@ -288,7 +261,7 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent hover:bg-[#e6ddff]"
           >
             <Icon name={q ? "arrowRight" : "mic"} className="h-5 w-5" />
-            <span className="sr-only">Send</span>
+            <span className="sr-only">{t("send")}</span>
           </button>
         </form>
       </section>
@@ -305,13 +278,13 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
                 >
                   <button
                     type="button"
-                    aria-label="Close history"
+                    aria-label={t("closeHistory")}
                     onClick={() => setHistory(false)}
                     className="absolute inset-0 bg-ink/25"
                   />
                   <motion.div
                     role="dialog"
-                    aria-label="Previous chats"
+                    aria-label={t("previous")}
                     initial={{ y: "100%" }}
                     animate={{ y: 0 }}
                     exit={{ y: "100%" }}
@@ -327,9 +300,9 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
                       }}
                       className="flex h-11 w-full items-center gap-2 rounded-full bg-surface px-4 text-[14px] font-medium"
                     >
-                      <Icon name="plus" className="h-4 w-4" /> New chat
+                      <Icon name="plus" className="h-4 w-4" /> {t("newChat")}
                     </button>
-                    <p className="mt-5 px-2 text-[11px] text-subtle">Previous chats</p>
+                    <p className="mt-5 px-2 text-[11px] text-subtle">{t("previous")}</p>
                     <ul className="mt-1">
                       {RECENT_CHATS.map((c) => (
                         <li key={c}>
