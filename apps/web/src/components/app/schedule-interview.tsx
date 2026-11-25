@@ -10,6 +10,7 @@ import type {
   ScheduleOptionsView,
 } from "@/lib/views/interviews";
 import { Icon } from "../icons";
+import { defaultLabel } from "@/i18n/labels";
 import { cx } from "../ui";
 import {
   Dialog,
@@ -65,6 +66,7 @@ export function ScheduleInterviewDialog({
 }) {
   const t = useTranslations("schedule");
   const c = useTranslations("common");
+  const td = useTranslations("defaults");
   const router = useRouter();
   const editing = Boolean(interview);
   const firstRound = options.roundTypes[0];
@@ -193,7 +195,7 @@ export function ScheduleInterviewDialog({
           >
             {options.roundTypes.map((r) => (
               <option key={r.key} value={r.key}>
-                {r.label}
+                {defaultLabel(td, "round", r.label)}
               </option>
             ))}
           </SelectInput>

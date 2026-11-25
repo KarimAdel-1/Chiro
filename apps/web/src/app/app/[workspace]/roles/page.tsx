@@ -1,6 +1,7 @@
 import { can } from "@ii/shared";
 import { RoleListQuery } from "@ii/validation";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { AskCopilot } from "@/components/app/ask-copilot";
 import { BigStat, Columns, PageIntro } from "@/components/app/kit";
 import { PermissionDenied } from "@/components/app/permission-denied";
@@ -10,7 +11,9 @@ import { GaugeCard } from "@/components/app/widgets";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { listHiringManagerOptions, listRoleCards } from "@/server/services/roles";
 
-export const metadata: Metadata = { title: "Roles" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("rolesPage"))("title") };
+}
 
 const LEGEND_TONES = ["bg-accent", "bg-aurora-pink", "bg-ink/15"];
 
@@ -56,6 +59,7 @@ export default async function RolesPage({
       hiringManagers={hiringManagers}
     />
   ) : null;
+  const t = await getTranslations("rolesPage");
 
   return (
     <Columns
@@ -63,10 +67,10 @@ export default async function RolesPage({
         <>
           <AskCopilot base={base} compact className="hidden lg:flex" />
           <GaugeCard
-            title="Hiring insights"
-            subtitle="All roles"
+            title={t("insights")}
+            subtitle={t("allRoles")}
             value={applicants ? Math.round((interviewing / applicants) * 100) : 0}
-            label="% past the first stage"
+            label={t("pastFirst")}
             legend={top
               .filter((r) => r.counts.applicants > 0)
               .map((r, i) => ({
@@ -79,13 +83,13 @@ export default async function RolesPage({
       }
     >
       <PageIntro
-        crumbs={[{ label: "Dashboard", href: base }, { label: "Roles" }]}
-        title="Active roles"
+        crumbs={[{ label: t("dashboard"), href: base }, { label: t("title") }]}
+        title={t("active")}
         stats={
           <>
-            <BigStat value={applicants} label="Total applied" icon="doc" />
-            <BigStat value={interviewing} label="Interviewing" icon="candidates" />
-            <BigStat value={sum("hired")} pad={2} label="Hired" icon="check" />
+            <BigStat value={applicants} label={t("totalApplied")} icon="doc" />
+            <BigStat value={interviewing} label={t("interviewing")} icon="candidates" />
+            <BigStat value={sum("hired")} pad={2} label={t("hired")} icon="check" />
           </>
         }
       />

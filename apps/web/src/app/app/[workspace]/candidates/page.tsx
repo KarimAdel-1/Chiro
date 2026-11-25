@@ -1,6 +1,7 @@
 import { can } from "@ii/shared";
 import { CandidateListQuery } from "@ii/validation";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { AddCandidateButton } from "@/components/app/add-candidate";
 import { AskCopilot } from "@/components/app/ask-copilot";
 import { CandidatesTable } from "@/components/app/candidates-table";
@@ -14,7 +15,9 @@ import { getScheduleOptions } from "@/server/services/interviews";
 import { listStagesView } from "@/server/services/pipeline";
 import { listRoleCards } from "@/server/services/roles";
 
-export const metadata: Metadata = { title: "Candidates" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("candidatesPage"))("title") };
+}
 
 export default async function CandidatesPage({
   params,
@@ -49,6 +52,7 @@ export default async function CandidatesPage({
   // Header stats from real stage counts: the first active stage is "new", the last active one
   // is the offer stage, and the active stages in between are "in review".
   const active = stages.filter((s) => s.kind === "active");
+  const t = await getTranslations("candidatesPage");
   const count = (key: string) => list.counts.byStage[key] ?? 0;
   const fresh = active[0] ? count(active[0].key) : 0;
   const offered = active.length > 1 ? count(active[active.length - 1]!.key) : 0;
@@ -66,8 +70,8 @@ export default async function CandidatesPage({
         <>
           <AskCopilot base={base} compact className="hidden lg:flex" />
           <RatioCard
-            title="Applying ratio"
-            subtitle="New applications, last 7 days"
+            title={t("ratio")}
+            subtitle={t("ratioSub")}
             value={ratio}
             current={weeks.current}
             previous={weeks.previous}
@@ -77,13 +81,13 @@ export default async function CandidatesPage({
       }
     >
       <PageIntro
-        title="Welcome back,"
-        subtitle="Great talent awaits. Let's hire with evidence."
+        title={t("welcome")}
+        subtitle={t("subtitle")}
         stats={
           <>
-            <BigStat value={fresh} label="New applied" icon="candidates" />
-            <BigStat value={inReview} pad={2} label="In review" icon="eye" />
-            <BigStat value={offered} pad={2} label="Offered" icon="check" />
+            <BigStat value={fresh} label={t("newApplied")} icon="candidates" />
+            <BigStat value={inReview} pad={2} label={t("inReview")} icon="eye" />
+            <BigStat value={offered} pad={2} label={t("offered")} icon="check" />
           </>
         }
       />

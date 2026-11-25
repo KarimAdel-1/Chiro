@@ -5,17 +5,18 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import type { RoleCardView } from "@/lib/views/roles";
 import { Icon } from "../icons";
 import { EASE_OUT } from "../motion/reveal";
 import { cx } from "../ui";
 import { Pill, Tag } from "./kit";
 
-const TABS: { id: "all" | JobRoleStatus; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "open", label: "Active" },
-  { id: "paused", label: "Paused" },
-  { id: "draft", label: "Draft" },
+const TABS: { id: "all" | JobRoleStatus }[] = [
+  { id: "all" },
+  { id: "open" },
+  { id: "paused" },
+  { id: "draft" },
 ];
 
 /**
@@ -36,6 +37,7 @@ export function RolesGrid({
   /** Shown when the workspace has no roles yet (e.g. a "New role" button for managers). */
   emptyAction?: ReactNode;
 }) {
+  const tr = useTranslations("roles");
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -84,17 +86,17 @@ export function RolesGrid({
                   transition={{ type: "spring", stiffness: 420, damping: 36 }}
                 />
               ) : null}
-              <span className="relative">{t.label}</span>
+              <span className="relative">{tr(`tab.${t.id}`)}</span>
             </button>
           ))}
         </div>
         <label className="flex h-10 w-full items-center gap-2 rounded-full bg-white/80 px-4 sm:w-60">
           <Icon name="search" className="h-4 w-4 text-subtle" />
-          <span className="sr-only">Search roles</span>
+          <span className="sr-only">{tr("search")}</span>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by job title"
+            placeholder={tr("searchPlaceholder")}
             className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-subtle sm:text-[13px]"
           />
         </label>
@@ -130,7 +132,7 @@ export function RolesGrid({
                 </h3>
                 {r.status !== "open" ? (
                   <Pill tone={r.status === "paused" ? "amber" : "grey"} dot={false}>
-                    {r.status === "paused" ? "Paused" : "Draft"}
+                    {r.status === "paused" ? tr("tab.paused") : tr("tab.draft")}
                   </Pill>
                 ) : null}
               </div>
@@ -145,8 +147,8 @@ export function RolesGrid({
                 <div className="min-w-0">
                   <p className="text-[11.5px] text-subtle">
                     {r.competencies.length
-                      ? `${r.competencies.length} ${r.competencies.length === 1 ? "competency" : "competencies"}`
-                      : "No rubric yet"}
+                      ? tr("competencies", { n: r.competencies.length })
+                      : tr("noRubric")}
                   </p>
                   <p className="mt-0.5 truncate text-[15px] font-medium">
                     {r.salaryRange ?? r.team ?? " "}
@@ -158,7 +160,7 @@ export function RolesGrid({
                 >
                   <Icon name="candidates" className="h-4 w-4 text-muted" />
                   {r.counts.applicants}
-                  <span className="sr-only">candidates for {r.title}</span>
+                  <span className="sr-only">{tr("candidatesFor", { title: r.title })}</span>
                 </Link>
               </div>
             </motion.li>
@@ -168,10 +170,10 @@ export function RolesGrid({
       {roles.length === 0 ? (
         <div className="py-14 text-center text-[13px] text-subtle">
           {filtered ? (
-            <p>No roles match.</p>
+            <p>{tr("noMatch")}</p>
           ) : (
             <div className="flex flex-col items-center gap-4">
-              <p>No roles yet. Create one to start adding candidates.</p>
+              <p>{tr("none")}</p>
               {emptyAction}
             </div>
           )}

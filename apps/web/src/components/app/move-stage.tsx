@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type { StageView } from "@/lib/views/roles";
 import { cx } from "../ui";
@@ -33,6 +34,8 @@ export function MoveStageDialog({
   currentStageId: string;
   stages: StageView[];
 }) {
+  const t = useTranslations("moveStage");
+  const c = useTranslations("common");
   const router = useRouter();
   const [target, setTarget] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -60,13 +63,13 @@ export function MoveStageDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Move stage"
+      title={t("title")}
       description={`${candidateName} · ${roleTitle}`}
       footer={
         <>
-          <SecondaryButton onClick={onClose}>Cancel</SecondaryButton>
+          <SecondaryButton onClick={onClose}>{c("cancel")}</SecondaryButton>
           <PrimaryButton onClick={submit} disabled={!target || pending}>
-            {pending ? "Moving…" : "Move"}
+            {pending ? t("moving") : t("move")}
           </PrimaryButton>
         </>
       }
@@ -74,7 +77,7 @@ export function MoveStageDialog({
       <div className="grid gap-4">
         {error ? <FormError>{error}</FormError> : null}
         <fieldset>
-          <legend className="text-[12.5px] font-medium">New stage</legend>
+          <legend className="text-[12.5px] font-medium">{t("newStage")}</legend>
           <div className="mt-2 grid gap-1.5" role="radiogroup">
             {stages.map((s) => {
               const current = s.id === currentStageId;
@@ -100,15 +103,15 @@ export function MoveStageDialog({
                     />
                     <StageChip stage={s} />
                   </span>
-                  {current ? <span className="text-[12px] text-subtle">Current</span> : null}
+                  {current ? <span className="text-[12px] text-subtle">{t("current")}</span> : null}
                 </label>
               );
             })}
           </div>
         </fieldset>
         <TextArea
-          label="Note (optional)"
-          hint="Shown on the candidate's timeline."
+          label={t("note")}
+          hint={t("noteHint")}
           maxLength={500}
           rows={3}
           value={note}

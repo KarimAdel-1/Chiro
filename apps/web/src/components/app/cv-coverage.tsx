@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type { CvAnalysisView } from "@/lib/views/interviews";
 import { Icon } from "../icons";
 import { FormError, SecondaryButton } from "./forms";
 import { Pill } from "./kit";
 import { CoverageList } from "./prep-plan";
-import { prepErrorMessage } from "./prep-status";
+import { usePrepErrorMessage } from "./prep-status";
 
 /**
  * "CV vs requirements" for one application (spec 05 Req 11): the CV coverage of its latest plan
@@ -29,6 +30,8 @@ export function CvCoverage({
   canAnalyse: boolean;
   aiEnabled: boolean;
 }) {
+  const t = useTranslations("cvCoverage");
+  const prepErrorMessage = usePrepErrorMessage();
   const [view, setView] = useState<CvAnalysisView | null>(initial);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,16 +66,16 @@ export function CvCoverage({
   }
 
   if (loadError) return <p className="mt-4 text-[13px] text-danger">{loadError}</p>;
-  if (!view) return <p className="mt-4 text-[13px] text-subtle">Loading…</p>;
+  if (!view) return <p className="mt-4 text-[13px] text-subtle">{t("loading")}</p>;
   if (!view.visible) {
     return (
       <p className="mt-4 rounded-2xl border border-dashed border-line p-4 text-[12.5px] text-subtle">
-        For interviewers. CV coverage is part of interview prep.
+        {t("forInterviewers")}
       </p>
     );
   }
   if (view.requirements.length === 0) {
-    return <p className="mt-4 text-[13px] text-subtle">This role has no requirements yet.</p>;
+    return <p className="mt-4 text-[13px] text-subtle">{t("noRequirements")}</p>;
   }
   const analysed = view.coverage.length > 0;
   return (
@@ -80,13 +83,13 @@ export function CvCoverage({
       {analysed ? (
         <div className="flex flex-wrap items-center gap-2">
           {view.origin === "seed" ? (
-            <Pill dot={false}>Seeded</Pill>
+            <Pill dot={false}>{t("seeded")}</Pill>
           ) : (
             <Pill tone="violet" dot={false}>
-              AI generated
+              {t("aiGenerated")}
             </Pill>
           )}
-          <span className="text-[12px] text-subtle">Cites the CV line it relies on</span>
+          <span className="text-[12px] text-subtle">{t("cites")}</span>
         </div>
       ) : null}
       {analysed ? (
@@ -102,8 +105,7 @@ export function CvCoverage({
             ))}
           </ul>
           <p className="mt-5 rounded-2xl border border-dashed border-line p-4 text-[12.5px] text-subtle">
-            Not analysed yet. Interview prep compares the CV with each requirement and cites the CV
-            line it relies on.
+            {t("notAnalysed")}
           </p>
         </>
       )}
@@ -122,12 +124,12 @@ export function CvCoverage({
           {running ? (
             <p role="status" className="flex items-center gap-2 text-[13px] text-muted">
               <span className="h-2 w-2 animate-pulse-soft rounded-full bg-accent" />
-              Analysing the CV against this role…
+              {t("analysing")}
             </p>
           ) : (
             <SecondaryButton disabled={pending} onClick={analyse}>
               <Icon name="bolt" className="h-4 w-4" />
-              {pending ? "Starting…" : analysed ? "Analyse again" : "Analyse CV against this role"}
+              {pending ? t("starting") : analysed ? t("again") : t("analyse")}
             </SecondaryButton>
           )}
         </div>

@@ -1,6 +1,7 @@
 import { can } from "@ii/shared";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { defaultLabel } from "@/i18n/labels";
 import Link from "next/link";
 import { InterviewBoard } from "@/components/app/interview-board";
 import { InterviewSchedule } from "@/components/app/interview-schedule";
@@ -45,6 +46,8 @@ export default async function InterviewsPage({
   const openSchedule = (await searchParams).schedule === "1";
   const { user, workspace } = await requireWorkspace(slug);
   const t = await getTranslations("interviews");
+  const td = await getTranslations("defaults");
+  const round = (l: string) => defaultLabel(td, "round", l);
   if (!can(workspace.role, "interviews.read")) return <PermissionDenied what="interviews" />;
   const base = `/app/${slug}`;
   const role = workspace.role;
@@ -146,7 +149,7 @@ export default async function InterviewsPage({
                   id: v.id,
                   scheduledAt: v.scheduledAt,
                   kind: v.roundLabel,
-                  title: t("roundWith", { round: v.roundLabel, name: v.candidateName }),
+                  title: t("roundWith", { round: round(v.roundLabel), name: v.candidateName }),
                   href: `${base}/interviews/${v.id}`,
                 }))}
             />
@@ -199,7 +202,7 @@ export default async function InterviewsPage({
                   {t("nextUp")} · <LocalDateTime iso={next.scheduledAt} />
                 </p>
                 <h2 className="mt-1 text-[22px] font-normal tracking-[-0.02em]">
-                  {t("roundWith", { round: next.roundLabel, name: next.candidateName })}
+                  {t("roundWith", { round: round(next.roundLabel), name: next.candidateName })}
                 </h2>
                 <p className="text-[13px] text-muted">
                   {next.roleTitle} · {t("minutes", { n: next.plannedDurationMin })}

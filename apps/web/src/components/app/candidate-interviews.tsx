@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { defaultLabel } from "@/i18n/labels";
 import type { InterviewView } from "@/lib/views/interviews";
 import { Pill, type Tone } from "./kit";
 import { LocalDateTime } from "./local-time";
 
-const STATUS: Record<InterviewView["status"], { label: string; tone: Tone }> = {
-  scheduled: { label: "Scheduled", tone: "blue" },
-  in_progress: { label: "In progress", tone: "violet" },
-  syncing: { label: "Syncing", tone: "violet" },
-  completed: { label: "Completed", tone: "green" },
-  failed: { label: "Failed", tone: "red" },
-  cancelled: { label: "Cancelled", tone: "grey" },
+const STATUS: Record<InterviewView["status"], { tone: Tone }> = {
+  scheduled: { tone: "blue" },
+  in_progress: { tone: "violet" },
+  syncing: { tone: "violet" },
+  completed: { tone: "green" },
+  failed: { tone: "red" },
+  cancelled: { tone: "grey" },
 };
 
 /** The candidate's interviews, cancelled ones included (spec 05 Req 10.2), soonest first. */
@@ -22,8 +24,11 @@ export function CandidateInterviews({
   base: string;
   interviews: InterviewView[];
 }) {
+  const t = useTranslations("interview");
+  const tb = useTranslations("board");
+  const td = useTranslations("defaults");
   if (interviews.length === 0) {
-    return <p className="mt-3 text-[13px] text-subtle">No interviews scheduled.</p>;
+    return <p className="mt-3 text-[13px] text-subtle">{tb("empty.upcoming")}</p>;
   }
   return (
     <ul className="mt-4 space-y-2">
@@ -37,16 +42,17 @@ export function CandidateInterviews({
             >
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">
-                  {i.roundLabel} · {i.roleTitle}
+                  {defaultLabel(td, "round", i.roundLabel)} · {i.roleTitle}
                 </span>
                 <span className="block text-[12px] text-subtle">
-                  <LocalDateTime iso={i.scheduledAt} /> · {i.plannedDurationMin} min ·{" "}
+                  <LocalDateTime iso={i.scheduledAt} /> ·{" "}
+                  {tb("minutes", { n: i.plannedDurationMin })} ·{" "}
                   {i.interviewers.length
                     ? i.interviewers.map((p) => p.name).join(", ")
-                    : "No interviewer assigned"}
+                    : tb("noInterviewer")}
                 </span>
               </span>
-              <Pill tone={s.tone}>{s.label}</Pill>
+              <Pill tone={s.tone}>{t(`status.${i.status}`)}</Pill>
             </Link>
           </li>
         );

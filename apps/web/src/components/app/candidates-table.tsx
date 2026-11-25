@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import { useLocale, useTranslations } from "next-intl";
+import { uiDir, type UiLocale } from "@/i18n/config";
 import { api } from "@/lib/api-client";
 import type {
   CandidateDetailView,
@@ -28,14 +30,15 @@ import { ScoreChip, StageChip, Tag } from "./kit";
 import { ScoreRing } from "./score-ring";
 import { TimelineList } from "./timeline-list";
 
-/** Tab labels for the default stage keys (designs: "New", "Offered"); other stages use their label. */
-const TAB_LABEL: Record<string, string> = { applied: "New", offer: "Offered" };
+/** Default stage keys with their own words (designs: "New", "Offered"); others use their label. */
+const TAB_KEYS = new Set(["applied", "screening", "interview", "assessment", "offer"]);
 
-const dateFmt = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+const dateFmtFor = (locale: string) =>
+  new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 
 type Filters = {
   q?: string;
@@ -72,6 +75,9 @@ export function CandidatesTable({
   schedule?: { options: ScheduleOptionsView; currentUserId: string } | null;
   aiEnabled?: boolean;
 }) {
+  const t = useTranslations("candidates");
+  const locale = useLocale();
+  const dateFmt = dateFmtFor(locale);
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -104,10 +110,10 @@ export function CandidatesTable({
   }, [query, filters.q, go]);
 
   const tabs = [
-    { id: undefined, label: "All" },
+    { id: undefined, label: t("all") },
     ...stages
       .filter((s) => s.kind !== "closed")
-      .map((s) => ({ id: s.key, label: TAB_LABEL[s.key] ?? s.label })),
+      .map((s) => ({ id: s.key, label: TAB_KEYS.has(s.key) ? t(`tab.${s.key}`) : s.label })),
   ];
   const pages = Math.max(1, Math.ceil(list.total / list.pageSize));
   const allChecked = rows.length > 0 && rows.every((r) => selected.has(rowKey(r)));
@@ -139,17 +145,17 @@ export function CandidatesTable({
         <div
           className="-mx-1 flex w-[calc(100%+0.5rem)] gap-1.5 overflow-x-auto px-1 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0"
           role="tablist"
-          aria-label="Stage"
+          aria-label={t("stage")}
         >
-          {tabs.map((t) => {
-            const on = filters.stage === t.id;
+          {tabs.map((tab) => {
+            const on = filters.stage === tab.id;
             return (
               <button
-                key={t.id ?? "all"}
+                key={tab.id ?? "all"}
                 type="button"
                 role="tab"
                 aria-selected={on}
-                onClick={() => go({ stage: t.id })}
+                onClick={() => go({ stage: tab.id })}
                 className={cx(
                   "relative h-10 shrink-0 rounded-full px-4 text-[13px] transition-colors",
                   on ? "text-white" : "bg-white/80 text-muted hover:text-ink",
@@ -162,18 +168,18 @@ export function CandidatesTable({
                     transition={{ type: "spring", stiffness: 420, damping: 36 }}
                   />
                 ) : null}
-                <span className="relative">{t.label}</span>
+                <span className="relative">{tab.label}</span>
               </button>
             );
           })}
         </div>
         <label className="flex h-10 w-full items-center gap-2 rounded-full bg-white px-4 sm:w-60">
           <Icon name="search" className="h-4 w-4 text-subtle" />
-          <span className="sr-only">Search candidates</span>
+          <span className="sr-only">{t("search")}</span>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name or role"
+            placeholder={t("searchPlaceholder")}
             className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-subtle sm:text-[13px]"
           />
         </label>
@@ -187,7 +193,7 @@ export function CandidatesTable({
             className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-[12px] text-accent-strong"
           >
             {roleFilter.title} <Icon name="close" className="h-3 w-3" />
-            <span className="sr-only">Remove role filter</span>
+            <span className="sr-only">{t("removeRole")}</span>
           </button>
         </div>
       ) : null}
@@ -200,53 +206,56 @@ export function CandidatesTable({
               <button
                 type="button"
                 onClick={() => setOpen(r)}
-                className="flex w-full items-center gap-3 rounded-[18px] bg-white/80 p-3 text-left transition-colors active:bg-white"
+                className="flex w-full items-center gap-3 rounded-[18px] bg-white/80 p-3 text-start transition-colors active:bg-white"
               >
                 <Avatar name={r.fullName} size={42} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-medium">{r.fullName}</span>
                   <span className="block truncate text-[12px] text-subtle">
-                    {r.application?.roleTitle ?? "No role yet"}
+                    {r.application?.roleTitle ?? t("noRole")}
                   </span>
                   <span className="mt-2 flex flex-wrap gap-1.5">
                     {r.application ? <StageChip stage={r.application.stage} /> : null}
                     <ScoreChip score={r.application?.score ?? NOT_SCORED} />
                   </span>
                 </span>
-                <Icon name="chevronDown" className="h-4 w-4 shrink-0 -rotate-90 text-subtle" />
+                <Icon
+                  name="chevronDown"
+                  className="h-4 w-4 shrink-0 -rotate-90 text-subtle rtl:rotate-90"
+                />
               </button>
             </li>
           ))}
           {rows.length === 0 ? (
             <li className="py-12 text-center text-[13px] text-subtle">
-              {filtered ? "No candidates match." : "No candidates yet."}
+              {filtered ? t("noMatch") : t("none")}
             </li>
           ) : null}
         </ul>
 
         <div className="hidden overflow-x-auto rounded-[20px] bg-white/80 md:block">
-          <table className="w-full min-w-[820px] text-left text-[13.5px]">
+          <table className="w-full min-w-[820px] text-start text-[13.5px]">
             <thead className="text-[12.5px] text-subtle">
               <tr className="border-b border-line">
-                <th className="w-12 py-3.5 pl-5">
+                <th className="w-12 py-3.5 ps-5">
                   <Check
                     checked={allChecked}
                     onChange={() => setSelected(allChecked ? new Set() : new Set(rows.map(rowKey)))}
-                    label="Select all"
+                    label={t("selectAll")}
                   />
                 </th>
-                <th className="py-3.5 font-normal">Name</th>
+                <th className="py-3.5 text-start font-normal">{t("name")}</th>
                 <th
-                  className="py-3.5 font-normal"
+                  className="py-3.5 text-start font-normal"
                   aria-sort={filters.sort === "score" ? "descending" : "none"}
                 >
                   <button
                     type="button"
                     onClick={() => go({ sort: filters.sort === "score" ? undefined : "score" })}
                     className="inline-flex items-center gap-1 hover:text-ink"
-                    title="Sort by confirmed score"
+                    title={t("sortScore")}
                   >
-                    Score
+                    {t("score")}
                     <Icon
                       name="chevronDown"
                       className={cx(
@@ -256,10 +265,10 @@ export function CandidatesTable({
                     />
                   </button>
                 </th>
-                <th className="py-3.5 font-normal">Applied role</th>
-                <th className="py-3.5 font-normal">Stage</th>
-                <th className="py-3.5 font-normal">Applied</th>
-                <th className="py-3.5 pr-5 text-right font-normal">Actions</th>
+                <th className="py-3.5 text-start font-normal">{t("appliedRole")}</th>
+                <th className="py-3.5 text-start font-normal">{t("stage")}</th>
+                <th className="py-3.5 text-start font-normal">{t("applied")}</th>
+                <th className="py-3.5 pe-5 text-end font-normal">{t("actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -278,11 +287,11 @@ export function CandidatesTable({
                       selected.has(rowKey(r)) && "bg-accent-soft/50",
                     )}
                   >
-                    <td className="py-3 pl-5" onClick={(e) => e.stopPropagation()}>
+                    <td className="py-3 ps-5" onClick={(e) => e.stopPropagation()}>
                       <Check
                         checked={selected.has(rowKey(r))}
                         onChange={() => toggle(rowKey(r))}
-                        label={`Select ${r.fullName}`}
+                        label={t("select", { name: r.fullName })}
                       />
                     </td>
                     <td className="py-3">
@@ -304,7 +313,7 @@ export function CandidatesTable({
                     <td className="py-3 text-muted">
                       {dateFmt.format(new Date(r.application?.appliedAt ?? r.candidateCreatedAt))}
                     </td>
-                    <td className="py-3 pr-5">
+                    <td className="py-3 pe-5">
                       <div className="flex justify-end gap-1 text-muted">
                         <Link
                           href={`${base}/candidates/${r.candidateId}`}
@@ -312,7 +321,7 @@ export function CandidatesTable({
                           className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white hover:text-ink"
                         >
                           <Icon name="doc" className="h-4 w-4" />
-                          <span className="sr-only">Open profile of {r.fullName}</span>
+                          <span className="sr-only">{t("openProfile", { name: r.fullName })}</span>
                         </Link>
                       </div>
                     </td>
@@ -323,7 +332,7 @@ export function CandidatesTable({
           </table>
           {rows.length === 0 ? (
             <p className="py-14 text-center text-[13px] text-subtle">
-              {filtered ? "No candidates match." : "No candidates yet."}
+              {filtered ? t("noMatch") : t("none")}
             </p>
           ) : null}
         </div>
@@ -336,18 +345,18 @@ export function CandidatesTable({
               href={`${base}/roles/${compare.roleId}/compare?apps=${compare.ids.join(",")}`}
               className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white"
             >
-              Compare {compare.ids.length}
+              {t("compare", { n: compare.ids.length })}
             </Link>
           ) : selected.size >= 2 ? (
-            <span title="Compare needs 2 to 5 candidates of one role, each with a confirmed score">
-              To compare, pick 2 to 5 scored candidates of one role ·
-            </span>
+            <span title={t("compareTitle")}>{t("compareHint")} ·</span>
           ) : null}
-          {selected.size ? <span className="text-ink">{selected.size} selected · </span> : null}
-          Showing {rows.length} of {list.total} {list.total === 1 ? "row" : "rows"}
+          {selected.size ? (
+            <span className="text-ink">{t("selected", { n: selected.size })} · </span>
+          ) : null}
+          {t("showing", { n: rows.length, total: list.total })}
         </span>
         {pages > 1 ? (
-          <nav className="flex items-center gap-1" aria-label="Pages">
+          <nav className="flex items-center gap-1" aria-label={t("pages")}>
             {pageNumbers(list.page, pages).map((p, i) =>
               p === null ? (
                 <span key={`gap-${i}`} className="px-1">
@@ -430,7 +439,7 @@ function Check({
 
 /* ------------------------------------------------------------------ Drawer */
 
-const DRAWER_TABS = ["Overview", "Ratings", "Activity"] as const;
+const DRAWER_TABS = ["overview", "ratings", "activity"] as const;
 
 type Loaded =
   | { state: "loading" }
@@ -462,14 +471,16 @@ function CandidateDrawer({
   aiEnabled: boolean;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState<(typeof DRAWER_TABS)[number]>("Overview");
+  const t = useTranslations("candidates");
+  const locale = useLocale() as UiLocale;
+  const [tab, setTab] = useState<(typeof DRAWER_TABS)[number]>("overview");
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const [moving, setMoving] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    setTab("Overview");
+    setTab("overview");
     if (!row) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !moving && !scheduling && onClose();
     document.addEventListener("keydown", onKey);
@@ -541,11 +552,13 @@ function CandidateDrawer({
             role="dialog"
             aria-modal="true"
             aria-label={row.fullName}
+            dir={uiDir(locale)}
+            lang={locale}
             data-lenis-prevent
-            className="fixed inset-y-3 right-3 z-50 flex w-[min(440px,calc(100vw-24px))] flex-col overflow-hidden rounded-[26px] border border-white bg-white"
-            initial={{ x: "105%" }}
+            className="fixed inset-y-3 end-3 z-50 flex w-[min(440px,calc(100vw-24px))] flex-col overflow-hidden rounded-[26px] border border-white bg-white"
+            initial={{ x: uiDir(locale) === "rtl" ? "-105%" : "105%" }}
             animate={{ x: 0 }}
-            exit={{ x: "105%" }}
+            exit={{ x: uiDir(locale) === "rtl" ? "-105%" : "105%" }}
             transition={{ duration: 0.45, ease: EASE_OUT }}
           >
             <div className="flex-1 overflow-y-auto">
@@ -558,7 +571,7 @@ function CandidateDrawer({
                     className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-muted hover:text-ink"
                   >
                     <Icon name="close" className="h-4 w-4" />
-                    <span className="sr-only">Close</span>
+                    <span className="sr-only">{t("close")}</span>
                   </button>
                 </div>
                 <h2 className="mt-4 text-[24px] font-medium tracking-[-0.02em]">{row.fullName}</h2>
@@ -569,7 +582,7 @@ function CandidateDrawer({
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-[13.5px] font-medium">
-                        {row.application?.roleTitle ?? "No role yet"}
+                        {row.application?.roleTitle ?? t("noRole")}
                       </p>
                       {row.application?.roleTeam ? (
                         <p className="truncate text-[12px] text-accent-strong">
@@ -581,13 +594,13 @@ function CandidateDrawer({
                   <div className="flex shrink-0 items-center gap-2.5">
                     <ScoreRing value={row?.application?.score.value ?? null} />
                     <div className="text-[11.5px]">
-                      <p className="text-subtle">Confirmed score</p>
+                      <p className="text-subtle">{t("confirmedScore")}</p>
                       <p className="font-medium">
                         {row?.application?.score.state === "confirmed"
-                          ? `Coverage ${Math.round(row.application.score.coverage * 100)}%`
+                          ? t("coverage", { n: Math.round(row.application.score.coverage * 100) })
                           : row?.application?.score.state === "insufficient"
-                            ? "Insufficient evidence"
-                            : "Not scored"}
+                            ? t("insufficient")
+                            : t("notScored")}
                       </p>
                     </div>
                   </div>
@@ -595,18 +608,18 @@ function CandidateDrawer({
               </div>
 
               <div className="mt-5 flex gap-6 border-b border-line px-6 text-[13px]">
-                {DRAWER_TABS.map((t) => (
+                {DRAWER_TABS.map((d) => (
                   <button
-                    key={t}
+                    key={d}
                     type="button"
-                    onClick={() => setTab(t)}
+                    onClick={() => setTab(d)}
                     className={cx(
                       "relative pb-3 transition-colors",
-                      tab === t ? "text-ink" : "text-subtle hover:text-ink",
+                      tab === d ? "text-ink" : "text-subtle hover:text-ink",
                     )}
                   >
-                    {t}
-                    {tab === t ? (
+                    {t(`drawer.${d}`)}
+                    {tab === d ? (
                       <motion.span
                         layoutId="drawer-tab"
                         className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-accent"
@@ -626,10 +639,10 @@ function CandidateDrawer({
                   className="space-y-5 px-6 py-5"
                 >
                   {loaded.state === "loading" ? (
-                    <p className="text-[13px] text-subtle">Loading…</p>
+                    <p className="text-[13px] text-subtle">{t("loading")}</p>
                   ) : loaded.state === "error" ? (
                     <p className="text-[13px] text-danger">{loaded.message}</p>
-                  ) : tab === "Overview" ? (
+                  ) : tab === "overview" ? (
                     <Overview
                       row={row}
                       base={base}
@@ -641,10 +654,9 @@ function CandidateDrawer({
                       aiEnabled={aiEnabled}
                       onMove={canMove && app ? () => setMoving(true) : undefined}
                     />
-                  ) : tab === "Ratings" ? (
+                  ) : tab === "ratings" ? (
                     <p className="rounded-2xl border border-dashed border-line p-6 text-center text-[13px] text-subtle">
-                      Not scored yet. Ratings appear after an interview, once a person confirms
-                      them.
+                      {t("ratingsEmpty")}
                     </p>
                   ) : (
                     <TimelineList events={loaded.events} />
@@ -660,21 +672,21 @@ function CandidateDrawer({
                   onClick={() => setScheduling(true)}
                   className="flex h-11 items-center justify-center gap-2 rounded-full border border-line text-[13px] font-medium hover:bg-surface"
                 >
-                  <Icon name="calendar" className="h-4 w-4" /> Schedule interview
+                  <Icon name="calendar" className="h-4 w-4" /> {t("schedule")}
                 </button>
               ) : (
                 <Link
                   href={`${base}/interviews`}
                   className="flex h-11 items-center justify-center gap-2 rounded-full border border-line text-[13px] font-medium hover:bg-surface"
                 >
-                  <Icon name="calendar" className="h-4 w-4" /> Interviews
+                  <Icon name="calendar" className="h-4 w-4" /> {t("interviews")}
                 </Link>
               )}
               <Link
                 href={`${base}/candidates/${row.candidateId}`}
                 className="flex h-11 items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
               >
-                Full profile <Icon name="arrowRight" className="h-4 w-4" />
+                {t("fullProfile")} <Icon name="arrowRight" className="h-4 w-4 rtl:rotate-180" />
               </Link>
             </div>
           </motion.aside>
@@ -732,6 +744,8 @@ function Overview({
   aiEnabled: boolean;
   onMove?: () => void;
 }) {
+  const t = useTranslations("candidates");
+  const dateFmt = dateFmtFor(useLocale());
   const profile = detail.profile?.data;
   const years = profile ? experienceYears(profile.experience) : null;
   return (
@@ -740,7 +754,7 @@ function Overview({
         <ul className="min-w-0 space-y-2.5 text-muted">
           <li className="flex items-center gap-2">
             <Icon name="roles" className="h-4 w-4 shrink-0" />
-            {years === null ? "Experience not known" : `${years} years experience`}
+            {years === null ? t("expUnknown") : t("years", { n: years })}
           </li>
           <li className="flex items-center gap-2">
             <Icon name="globe" className="h-4 w-4 shrink-0" /> {detail.location ?? "—"}
@@ -753,13 +767,13 @@ function Overview({
             <span className="truncate">{detail.email ?? "—"}</span>
           </li>
         </ul>
-        <dl className="space-y-3 border-l border-line pl-4">
+        <dl className="space-y-3 border-s border-line ps-4">
           <div>
-            <dt className="text-subtle">Source</dt>
+            <dt className="text-subtle">{t("source")}</dt>
             <dd className="mt-0.5 font-medium">{detail.source ?? "—"}</dd>
           </div>
           <div>
-            <dt className="text-subtle">Applied</dt>
+            <dt className="text-subtle">{t("applied")}</dt>
             <dd className="mt-0.5 font-medium">
               {dateFmt.format(new Date(row.application?.appliedAt ?? row.candidateCreatedAt))}
             </dd>
@@ -768,7 +782,7 @@ function Overview({
       </div>
       {profile?.skills.length ? (
         <div>
-          <p className="text-[13px] font-medium">Skills</p>
+          <p className="text-[13px] font-medium">{t("skills")}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {profile.skills.map((s) => (
               <Tag key={s.id}>{s.text}</Tag>
@@ -778,18 +792,15 @@ function Overview({
       ) : null}
       <div className="rounded-2xl bg-accent-soft/70 p-4">
         <p className="flex items-center gap-2 text-[13px] font-medium text-accent-strong">
-          <Icon name="spark" className="h-4 w-4" /> CV summary
+          <Icon name="spark" className="h-4 w-4" /> {t("cvSummary")}
         </p>
         <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
-          {profile?.summary?.text ??
-            (detail.documents.length
-              ? "The CV is uploaded; its profile isn't ready yet."
-              : "No CV uploaded yet.")}
+          {profile?.summary?.text ?? (detail.documents.length ? t("cvPending") : t("noCv"))}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-2xl border border-line p-4">
-          <p className="text-[12.5px] text-subtle">Current stage</p>
+          <p className="text-[12.5px] text-subtle">{t("currentStage")}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {stage ? <StageChip stage={stage} /> : <span className="text-[12.5px]">—</span>}
           </div>
@@ -799,12 +810,12 @@ function Overview({
               onClick={onMove}
               className="mt-3 text-[12.5px] font-medium text-accent-strong hover:underline"
             >
-              Move stage
+              {t("moveStage")}
             </button>
           ) : null}
         </div>
         <div className="rounded-2xl border border-line p-4">
-          <p className="text-[12.5px] text-subtle">Next interview</p>
+          <p className="text-[12.5px] text-subtle">{t("nextInterview")}</p>
           {next ? (
             <Link
               href={`${base}/interviews/${next.id}`}
@@ -818,14 +829,14 @@ function Overview({
           ) : (
             <p className="mt-3 flex items-center gap-2 text-[12.5px] font-medium">
               <Icon name="calendar" className="h-4 w-4 text-subtle" />
-              Not scheduled
+              {t("notScheduled")}
             </p>
           )}
         </div>
       </div>
       {row.application ? (
         <div className="rounded-2xl border border-line p-4">
-          <p className="text-[13px] font-medium">CV vs requirements</p>
+          <p className="text-[13px] font-medium">{t("cvVsReq")}</p>
           <CvCoverage
             workspaceId={workspaceId}
             applicationId={row.application.id}

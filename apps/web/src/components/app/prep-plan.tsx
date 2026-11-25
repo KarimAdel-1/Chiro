@@ -11,6 +11,8 @@ import type {
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useLocale, useTranslations } from "next-intl";
+import { uiDir, type UiLocale } from "@/i18n/config";
 import { api, type ApiError } from "@/lib/api-client";
 import type {
   InterviewContextView,
@@ -31,7 +33,7 @@ import {
 } from "./forms";
 import { Panel, PanelHeader, Pill, type Tone } from "./kit";
 import { LocalDateTime } from "./local-time";
-import { prepErrorMessage, PrepStatusPill } from "./prep-status";
+import { PrepStatusPill, usePrepErrorMessage } from "./prep-status";
 import { IconButton } from "./requirements-editor";
 
 /**
@@ -43,30 +45,28 @@ import { IconButton } from "./requirements-editor";
 
 type Payload = Extract<PlanPayloadView, { planVisible: true }>;
 
-const KIND_LABEL: Record<PlanQuestionKind, string> = {
-  technical: "Technical",
-  behavioural: "Behavioural",
+/** Words come from the `plan` messages (`kind.*`, `level.*`, `origin.*`). */
+const LEVEL: Record<CoverageEntry["level"], { tone: Tone }> = {
+  strong: { tone: "green" },
+  partial: { tone: "amber" },
+  none: { tone: "grey" },
 };
 
-const LEVEL: Record<CoverageEntry["level"], { label: string; tone: Tone }> = {
-  strong: { label: "Strong evidence", tone: "green" },
-  partial: { label: "Partial evidence", tone: "amber" },
-  none: { label: "No evidence in the CV", tone: "grey" },
-};
-
-function originLabel(i: PlanItemView): { label: string; tone: Tone } {
-  if (i.editedAt) return { label: "Edited", tone: "blue" };
+function originLabel(i: PlanItemView): { key: string; tone: Tone } {
+  if (i.editedAt) return { key: "edited", tone: "blue" };
   switch (i.origin) {
     case "ai":
-      return { label: "AI draft", tone: "violet" };
+      return { key: "ai", tone: "violet" };
     case "human":
-      return { label: "Human", tone: "grey" };
+      return { key: "human", tone: "grey" };
     case "template":
-      return { label: "Template", tone: "amber" };
+      return { key: "template", tone: "amber" };
     case "seed":
-      return { label: "Seeded", tone: "grey" };
+      return { key: "seed", tone: "grey" };
   }
 }
+
+type Tr = ReturnType<typeof useTranslations>;
 
 const clip = (s: string, n = 70) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -86,6 +86,8 @@ export function PrepPlan({
   canEdit: boolean;
   aiEnabled: boolean;
 }) {
+  const t = useTranslations("plan");
+  const prepErrorMessage = usePrepErrorMessage();
   const [payload, setPayload] = useState<Payload>(initial);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -141,8 +143,8 @@ export function PrepPlan({
   );
   const targetText = (i: { targetType: string; targetId: string }) =>
     i.targetType === "requirement"
-      ? (requirements.get(i.targetId)?.text ?? "Requirement")
-      : (competencies.get(i.targetId)?.name ?? "Competency");
+      ? (requirements.get(i.targetId)?.text ?? t("requirement"))
+      : (competencies.get(i.targetId)?.name ?? t("competency"));
 
   // A generation ran without a parsed CV (templates added by hand don't analyse the CV).
   const noCv = plan.profileId === null && plan.generatedAt !== null;
@@ -163,23 +165,21 @@ export function PrepPlan({
     },
     requirements,
     competencies,
+    t,
   };
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <Panel className="p-5 sm:p-6">
         <PanelHeader
-          title="Interview plan"
-          subtitle={
-            plan.generatedAt ? undefined : "Questions, the CV against the role, and what to verify"
-          }
+          title={t("title")}
+          subtitle={plan.generatedAt ? undefined : t("subtitle")}
           action={<PrepStatusPill status={prepStatus} />}
         />
         {plan.generatedAt ? (
           <p className="mt-1 text-[12px] text-subtle">
-            {seeded ? "Seeded" : "Last generated"} <LocalDateTime iso={plan.generatedAt} />.{" "}
-            {seeded ? "Every item cites its source" : "AI drafts cite their sources"}; you decide
-            what to ask.
+            {seeded ? t("seeded") : t("lastGenerated")} <LocalDateTime iso={plan.generatedAt} />.{" "}
+            {seeded ? t("seededCites") : t("aiCites")}
           </p>
         ) : null}
         <div className="mt-4 grid gap-3">
@@ -195,15 +195,11 @@ export function PrepPlan({
           {busy ? (
             <p role="status" className="flex items-center gap-2 text-[13px] text-muted">
               <span className="h-2 w-2 animate-pulse-soft rounded-full bg-accent" />
-              The plan is being generated. It appears here when it&apos;s ready; you can leave this
-              page.
+              {t("generating")}
             </p>
           ) : null}
           {plan.generation?.mixOff ? (
-            <p className="text-[12.5px] text-subtle">
-              The technical and behavioural split is off by more than one question from what you
-              chose.
-            </p>
+            <p className="text-[12.5px] text-subtle">{t("mixOff")}</p>
           ) : null}
           {canEdit ? (
             <PlanControls
@@ -236,15 +232,15 @@ export function PrepPlan({
 
       <Panel className="p-5 sm:p-6">
         <PanelHeader
-          title="CV vs requirements"
-          subtitle="How the CV covers each requirement"
+          title={t("cvVsReq")}
+          subtitle={t("cvVsReqSub")}
           action={
             plan.coverage.length ? (
               seeded ? (
-                <Pill dot={false}>Seeded</Pill>
+                <Pill dot={false}>{t("seededPill")}</Pill>
               ) : (
                 <Pill tone="violet" dot={false}>
-                  AI generated
+                  {t("aiGenerated")}
                 </Pill>
               )
             ) : undefined
@@ -252,13 +248,11 @@ export function PrepPlan({
         />
         {noCv ? (
           <p className="mt-4 rounded-2xl border border-dashed border-line p-4 text-[13px] text-subtle">
-            No CV analysis. The candidate has no parsed CV, so the questions come from the
-            role&apos;s requirements and rubric only.
+            {t("noCvLong")}
           </p>
         ) : plan.coverage.length === 0 ? (
           <p className="mt-4 rounded-2xl border border-dashed border-line p-4 text-[13px] text-subtle">
-            Not analysed yet. The plan compares the CV with each requirement and cites the CV line
-            it relies on.
+            {t("notAnalysed")}
           </p>
         ) : (
           <CoverageList
@@ -271,9 +265,9 @@ export function PrepPlan({
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Panel className="min-w-0 p-5 sm:p-6">
-          <PanelHeader title="Claims to verify" subtitle="CV statements worth probing" />
+          <PanelHeader title={t("claims")} subtitle={t("claimsSub")} />
           {plan.claims.length === 0 ? (
-            <p className="mt-4 text-[13px] text-subtle">{noCv ? "No CV analysis." : "None yet."}</p>
+            <p className="mt-4 text-[13px] text-subtle">{noCv ? t("noCv") : t("noneYet")}</p>
           ) : (
             <ul className="mt-4 space-y-3">
               {plan.claims.map((c) => (
@@ -289,10 +283,10 @@ export function PrepPlan({
           )}
         </Panel>
         <Panel className="min-w-0 p-5 sm:p-6">
-          <PanelHeader title="Gaps" subtitle="Requirements the CV doesn't address" />
+          <PanelHeader title={t("gaps")} subtitle={t("gapsSub")} />
           {plan.gaps.length === 0 ? (
             <p className="mt-4 text-[13px] text-subtle">
-              {noCv ? "No CV analysis." : plan.generatedAt ? "No gaps found." : "None yet."}
+              {noCv ? t("noCv") : plan.generatedAt ? t("noGaps") : t("noneYet")}
             </p>
           ) : (
             <ul className="mt-4 flex flex-wrap gap-1.5">
@@ -305,8 +299,8 @@ export function PrepPlan({
                       onClick={() => setSource(g.sources[0]!)}
                       className="max-w-full truncate rounded-full bg-[#fff3df] px-3 py-1.5 text-[12.5px] font-medium text-[#8a5300] hover:underline"
                     >
-                      {r?.text ?? "Requirement"}
-                      {r?.priority === "must" ? " · must-have" : ""}
+                      {r?.text ?? t("requirement")}
+                      {r?.priority === "must" ? ` · ${t("mustLower")}` : ""}
                     </button>
                   </li>
                 );
@@ -318,17 +312,13 @@ export function PrepPlan({
 
       <Panel className="p-5 sm:p-6">
         <PanelHeader
-          title="Questions"
-          subtitle={`${items.length} of at most ${PLAN_QUESTION_LIMIT} · must-haves first`}
+          title={t("questions")}
+          subtitle={t("questionsSub", { n: items.length, max: PLAN_QUESTION_LIMIT })}
         />
         {items.length === 0 ? (
           <p className="mt-4 rounded-2xl border border-dashed border-line p-6 text-center text-[13px] text-subtle">
-            No questions yet.
-            {canEdit
-              ? aiEnabled
-                ? " Generate the plan, add template questions, or write your own."
-                : " Add template questions or write your own."
-              : ""}
+            {t("noQuestions")}
+            {canEdit ? ` ${aiEnabled ? t("noQuestionsAi") : t("noQuestionsNoAi")}` : ""}
           </p>
         ) : (
           <ul className="mt-4 grid gap-2.5">
@@ -398,9 +388,9 @@ export function PrepPlan({
       </Panel>
 
       <Panel className="p-5 sm:p-6">
-        <PanelHeader title="From earlier rounds" subtitle="Questions of the last round" />
+        <PanelHeader title={t("earlier")} subtitle={t("earlierSub")} />
         {carryOver.length === 0 ? (
-          <p className="mt-3 text-[13px] text-subtle">Nothing from earlier rounds.</p>
+          <p className="mt-3 text-[13px] text-subtle">{t("nothingEarlier")}</p>
         ) : (
           <ul className="mt-4 space-y-2">
             {carryOver.map((c) => (
@@ -412,7 +402,7 @@ export function PrepPlan({
                 <span dir="auto" className="min-w-0 flex-1">
                   {c.question}
                 </span>
-                <Pill dot={false}>Not marked asked</Pill>
+                <Pill dot={false}>{t("notAsked")}</Pill>
               </li>
             ))}
           </ul>
@@ -460,6 +450,8 @@ function PlanControls({
   }) => Promise<boolean>;
   onTemplates: () => Promise<boolean>;
 }) {
+  const t = useTranslations("plan");
+  const c = useTranslations("common");
   const [count, setCount] = useState(String(questionCount));
   const [mix, setMix] = useState(String(mixTechnicalPct));
   const [add, setAdd] = useState("3");
@@ -474,24 +466,24 @@ function PlanControls({
         <div className="grid gap-3 rounded-2xl border border-line/70 bg-white/80 p-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <TextInput
-              label="Questions"
+              label={t("questions")}
               type="number"
               inputMode="numeric"
               min={3}
               max={PLAN_QUESTION_LIMIT}
               value={count}
-              hint="3 to 20, including the ones you keep"
+              hint={t("countHint")}
               onChange={(e) => setCount(e.target.value)}
             />
             <SelectInput
-              label="Technical share"
+              label={t("mix")}
               value={mix}
-              hint="The rest is behavioural"
+              hint={t("mixHint")}
               onChange={(e) => setMix(e.target.value)}
             >
               {Array.from({ length: 11 }, (_, i) => i * 10).map((p) => (
                 <option key={p} value={p}>
-                  {p} % technical
+                  {t("pctTechnical", { p })}
                 </option>
               ))}
             </SelectInput>
@@ -499,7 +491,7 @@ function PlanControls({
           <div className="flex flex-wrap gap-2">
             {generated ? (
               <SecondaryButton disabled={locked} onClick={() => setConfirm(true)}>
-                <Icon name="bolt" className="h-4 w-4" /> Regenerate plan
+                <Icon name="bolt" className="h-4 w-4" /> {t("regenerate")}
               </SecondaryButton>
             ) : (
               <PrimaryButton
@@ -507,13 +499,13 @@ function PlanControls({
                 onClick={() => void onGenerate({ mode: "generate", ...settings })}
               >
                 <Icon name="bolt" className="h-4 w-4" />
-                {pending === "gen-generate" ? "Starting…" : "Generate plan"}
+                {pending === "gen-generate" ? t("starting") : t("generate")}
               </PrimaryButton>
             )}
           </div>
           <div className="flex flex-wrap items-end gap-2 border-t border-line/70 pt-3">
             <TextInput
-              label="Questions to add"
+              label={t("toAdd")}
               type="number"
               inputMode="numeric"
               min={1}
@@ -525,45 +517,40 @@ function PlanControls({
             />
             <SecondaryButton
               disabled={locked || atLimit || Number(add) < 1 || Number(add) > addMax}
-              title={atLimit ? "The plan has 20 questions, the most it can hold" : undefined}
+              title={atLimit ? t("atLimit") : undefined}
               onClick={() => void onGenerate({ mode: "more", add: Number(add) })}
             >
-              {pending === "gen-more" ? "Starting…" : "Generate more"}
+              {pending === "gen-more" ? t("starting") : t("more")}
             </SecondaryButton>
             <p className="w-full text-[12px] text-subtle">
-              {atLimit
-                ? "The plan has 20 questions, the most it can hold. Delete one to add more."
-                : "Keeps every question you pinned, edited, wrote or deleted."}
+              {atLimit ? t("atLimitLong") : t("keeps")}
             </p>
           </div>
         </div>
       ) : (
         <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-[12.5px] text-subtle">
-          AI is not configured, so plans aren&apos;t generated. Write questions by hand or add
-          template questions.
+          {t("noAi")}
         </p>
       )}
       <div>
         <SecondaryButton
           disabled={pending !== null || atLimit}
-          title={atLimit ? "The plan has 20 questions, the most it can hold" : undefined}
+          title={atLimit ? t("atLimit") : undefined}
           onClick={() => void onTemplates()}
         >
           <Icon name="layers" className="h-4 w-4" />
-          {pending === "templates" ? "Adding…" : "Add template questions"}
+          {pending === "templates" ? t("adding") : t("templates")}
         </SecondaryButton>
-        <p className="mt-1.5 text-[12px] text-subtle">
-          One per uncovered must-have and per CV claim, in fixed wording.
-        </p>
+        <p className="mt-1.5 text-[12px] text-subtle">{t("templatesHint")}</p>
       </div>
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}
-        title="Regenerate the plan?"
-        description="AI questions nobody pinned or edited are replaced. Pinned, edited, your own and template questions stay."
+        title={t("regenerateTitle")}
+        description={t("regenerateBody")}
         footer={
           <>
-            <SecondaryButton onClick={() => setConfirm(false)}>Cancel</SecondaryButton>
+            <SecondaryButton onClick={() => setConfirm(false)}>{c("cancel")}</SecondaryButton>
             <PrimaryButton
               disabled={locked}
               onClick={async () => {
@@ -571,14 +558,13 @@ function PlanControls({
                 await onGenerate({ mode: "regenerate", ...settings });
               }}
             >
-              Regenerate
+              {t("regenerateButton")}
             </PrimaryButton>
           </>
         }
       >
         <p className="text-[13px] text-muted">
-          The new plan uses {settings.questionCount} questions with {settings.mixTechnicalPct} %
-          technical.
+          {t("newPlanUses", { n: settings.questionCount, p: settings.mixTechnicalPct })}
         </p>
       </Dialog>
     </div>
@@ -588,6 +574,7 @@ function PlanControls({
 /* ---------------------------------------------------------------------------- coverage */
 
 type ChipContext = {
+  t: Tr;
   onOpen: (s: SourceRef) => void;
   requirements: Map<string, InterviewContextView["requirements"][number]>;
   competencies: Map<string, InterviewContextView["competencies"][number]>;
@@ -602,6 +589,7 @@ export function CoverageList({
   requirements: { id: string; text: string; priority: "must" | "nice" }[];
   chips?: ChipContext;
 }) {
+  const t = useTranslations("plan");
   const byId = new Map(coverage.map((c) => [c.requirementId, c]));
   return (
     <ul className="mt-4 divide-y divide-line/70">
@@ -613,14 +601,14 @@ export function CoverageList({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="min-w-0 flex-1 text-[13.5px] font-medium">
                 {r.text}
-                <span className="ml-2 text-[12px] font-normal text-subtle">
-                  {r.priority === "must" ? "Must-have" : "Nice-to-have"}
+                <span className="ms-2 text-[12px] font-normal text-subtle">
+                  {r.priority === "must" ? t("must") : t("nice")}
                 </span>
               </p>
               {level ? (
-                <Pill tone={level.tone}>{level.label}</Pill>
+                <Pill tone={level.tone}>{t(`level.${c!.level}`)}</Pill>
               ) : (
-                <Pill dot={false}>Not analysed</Pill>
+                <Pill dot={false}>{t("notAnalysedPill")}</Pill>
               )}
             </div>
             {c && c.level !== "none" ? <p className="text-[12.5px] text-muted">{c.note}</p> : null}
@@ -658,19 +646,25 @@ function QuoteList({ sources }: { sources: SourceRef[] }) {
 }
 
 function chipLabel(s: SourceRef, ctx: ChipContext): string {
+  const t = ctx.t;
   switch (s.kind) {
     case "cv":
-      return `CV: “${clip(s.quote, 48)}”`;
+      return t("chip.cv", { quote: clip(s.quote, 48) });
     case "requirement":
-      return `Requirement: ${clip(ctx.requirements.get(s.requirementId)?.text ?? "", 40)}`;
+      return t("chip.requirement", {
+        text: clip(ctx.requirements.get(s.requirementId)?.text ?? "", 40),
+      });
     case "competency": {
       const c = ctx.competencies.get(s.competencyId);
-      return `Rubric: ${c?.name ?? ""}${s.anchorLevel ? ` (${ANCHOR_LABELS[s.anchorLevel]})` : ""}`;
+      const name = c?.name ?? "";
+      return s.anchorLevel
+        ? t("chip.rubricLevel", { name, level: t(`anchor.${s.anchorLevel}`) })
+        : t("chip.rubric", { name });
     }
     case "plan_item":
-      return "Earlier round";
+      return t("chip.earlierRound");
     case "previous_report":
-      return "Earlier report";
+      return t("chip.earlierReport");
   }
 }
 
@@ -726,6 +720,7 @@ function QuestionRow({
   onMove: (by: -1 | 1) => Promise<boolean>;
   onSave: (body: EditBody) => Promise<boolean>;
 }) {
+  const t = useTranslations("plan");
   const [editing, setEditing] = useState(false);
   const label = originLabel(item);
   const locked = pending !== null;
@@ -753,14 +748,14 @@ function QuestionRow({
               <div className="flex shrink-0 items-center">
                 <IconButton
                   icon="chevronDown"
-                  label="Move up"
+                  label={t("moveUp")}
                   className="rotate-180"
                   disabled={index === 0 || locked}
                   onClick={() => void onMove(-1)}
                 />
                 <IconButton
                   icon="chevronDown"
-                  label="Move down"
+                  label={t("moveDown")}
                   disabled={index === count - 1 || locked}
                   onClick={() => void onMove(1)}
                 />
@@ -769,22 +764,22 @@ function QuestionRow({
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             <Pill tone={label.tone} dot={false}>
-              {label.label}
+              {t(`origin.${label.key}`)}
             </Pill>
-            <Pill dot={false}>{KIND_LABEL[item.kind]}</Pill>
+            <Pill dot={false}>{t(`kind.${item.kind}`)}</Pill>
             <span className="max-w-full truncate text-[12px] text-subtle">
-              {item.targetType === "requirement" ? "Requirement" : "Competency"}: {targetText}
+              {item.targetType === "requirement" ? t("requirement") : t("competency")}: {targetText}
             </span>
             {item.pinned ? (
               <Pill tone="blue" dot={false}>
-                Pinned
+                {t("pinned")}
               </Pill>
             ) : null}
           </div>
           <SourceChips sources={item.sources} {...chips} />
           <details className="group mt-3 rounded-2xl bg-surface/60 px-3.5 py-2.5 text-[12.5px]">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-              What a good answer includes
+              {t("goodAnswer")}
               <Icon
                 name="chevronDown"
                 className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
@@ -800,11 +795,9 @@ function QuestionRow({
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-subtle">Key points unavailable.</p>
+              <p className="mt-2 text-subtle">{t("noKeyPoints")}</p>
             )}
-            <p className="mt-2 text-[11.5px] text-subtle">
-              A reminder of what matters, not a score.
-            </p>
+            <p className="mt-2 text-[11.5px] text-subtle">{t("reminder")}</p>
           </details>
           {canEdit ? (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -813,7 +806,7 @@ function QuestionRow({
                 disabled={locked}
                 onClick={() => setEditing(true)}
               >
-                Edit
+                {t("edit")}
               </SecondaryButton>
               <SecondaryButton
                 className="h-9 text-[12.5px]"
@@ -821,14 +814,14 @@ function QuestionRow({
                 aria-pressed={item.pinned}
                 onClick={() => void onPin()}
               >
-                {item.pinned ? "Unpin" : "Pin"}
+                {item.pinned ? t("unpin") : t("pin")}
               </SecondaryButton>
               <SecondaryButton
                 className="h-9 text-[12.5px] text-danger"
                 disabled={locked}
                 onClick={() => void onDelete()}
               >
-                Delete
+                {t("delete")}
               </SecondaryButton>
             </div>
           ) : null}
@@ -849,6 +842,8 @@ function EditQuestion({
   onCancel: () => void;
   onSave: (body: EditBody) => Promise<void>;
 }) {
+  const t = useTranslations("plan");
+  const c = useTranslations("common");
   const [question, setQuestion] = useState(item.question);
   const [why, setWhy] = useState(item.why);
   const [kind, setKind] = useState<PlanQuestionKind>(item.kind);
@@ -878,34 +873,34 @@ function EditQuestion({
   return (
     <div className="grid gap-3">
       <TextArea
-        label="Question"
-        hint="At most 30 words."
+        label={t("question")}
+        hint={t("max30")}
         rows={2}
         maxLength={400}
         value={question}
         onChange={(e) => setQuestion(e.target.value)}
       />
       <TextInput
-        label="Why ask it"
-        hint="At most 20 words."
+        label={t("why")}
+        hint={t("max20")}
         maxLength={300}
         value={why}
         onChange={(e) => setWhy(e.target.value)}
       />
       <SelectInput
-        label="Kind"
+        label={t("kindLabel")}
         value={kind}
         onChange={(e) => setKind(e.target.value as PlanQuestionKind)}
       >
-        <option value="technical">Technical</option>
-        <option value="behavioural">Behavioural</option>
+        <option value="technical">{t("kind.technical")}</option>
+        <option value="behavioural">{t("kind.behavioural")}</option>
       </SelectInput>
       <fieldset className="grid gap-2">
-        <legend className="text-[12.5px] font-medium">What a good answer includes</legend>
+        <legend className="text-[12.5px] font-medium">{t("goodAnswer")}</legend>
         {points.map((p, i) => (
           <div key={i} className="flex items-center gap-2">
             <label className="min-w-0 flex-1">
-              <span className="sr-only">Key point {i + 1}</span>
+              <span className="sr-only">{t("keyPoint", { n: i + 1 })}</span>
               <input
                 value={p}
                 maxLength={160}
@@ -915,7 +910,7 @@ function EditQuestion({
             </label>
             <IconButton
               icon="close"
-              label="Remove key point"
+              label={t("removeKeyPoint")}
               onClick={() => setPoints((l) => l.filter((_, j) => j !== i))}
             />
           </div>
@@ -926,18 +921,18 @@ function EditQuestion({
             onClick={() => setPoints((l) => [...l, ""])}
             className="w-fit text-[12.5px] font-medium text-accent-strong hover:underline"
           >
-            Add a key point
+            {t("addKeyPoint")}
           </button>
         ) : null}
-        <p className="text-[12px] text-subtle">Up to 4, each at most 25 words.</p>
+        <p className="text-[12px] text-subtle">{t("keyPointsHint")}</p>
       </fieldset>
       <div className="flex justify-end gap-2">
-        <SecondaryButton onClick={onCancel}>Cancel</SecondaryButton>
+        <SecondaryButton onClick={onCancel}>{c("cancel")}</SecondaryButton>
         <PrimaryButton
           disabled={locked || Object.keys(changes).length === 0 || !question.trim()}
           onClick={() => void onSave(changes)}
         >
-          Save
+          {c("save")}
         </PrimaryButton>
       </div>
     </div>
@@ -960,14 +955,15 @@ function AddQuestion({
     targetId: string;
   }) => Promise<boolean>;
 }) {
+  const t = useTranslations("plan");
   const targets = [
     ...context.requirements.map((r) => ({
       value: `requirement:${r.id}`,
-      label: `Requirement: ${r.text}`,
+      label: t("chip.requirement", { text: r.text }),
     })),
     ...context.competencies.map((c) => ({
       value: `competency:${c.id}`,
-      label: `Rubric: ${c.name}`,
+      label: t("chip.rubric", { name: c.name }),
     })),
   ];
   const [question, setQuestion] = useState("");
@@ -976,10 +972,10 @@ function AddQuestion({
   if (targets.length === 0) return null;
   return (
     <div className="mt-4 grid gap-3 rounded-2xl border border-dashed border-line p-4">
-      <p className="text-[13px] font-medium">Add your own question</p>
+      <p className="text-[13px] font-medium">{t("addOwn")}</p>
       <TextArea
-        label="Question"
-        hint={atLimit ? "The plan has 20 questions, the most it can hold." : "At most 30 words."}
+        label={t("question")}
+        hint={atLimit ? t("atLimitDot") : t("max30")}
         rows={2}
         maxLength={400}
         value={question}
@@ -987,20 +983,20 @@ function AddQuestion({
         onChange={(e) => setQuestion(e.target.value)}
       />
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectInput label="About" value={target} onChange={(e) => setTarget(e.target.value)}>
-          {targets.map((t) => (
-            <option key={t.value} value={t.value}>
-              {clip(t.label, 60)}
+        <SelectInput label={t("about")} value={target} onChange={(e) => setTarget(e.target.value)}>
+          {targets.map((o) => (
+            <option key={o.value} value={o.value}>
+              {clip(o.label, 60)}
             </option>
           ))}
         </SelectInput>
         <SelectInput
-          label="Kind"
+          label={t("kindLabel")}
           value={kind}
           onChange={(e) => setKind(e.target.value as PlanQuestionKind)}
         >
-          <option value="technical">Technical</option>
-          <option value="behavioural">Behavioural</option>
+          <option value="technical">{t("kind.technical")}</option>
+          <option value="behavioural">{t("kind.behavioural")}</option>
         </SelectInput>
       </div>
       <div className="flex justify-end">
@@ -1015,7 +1011,7 @@ function AddQuestion({
               setQuestion("");
           }}
         >
-          <Icon name="plus" className="h-4 w-4" /> Add question
+          <Icon name="plus" className="h-4 w-4" /> {t("addQuestion")}
         </PrimaryButton>
       </div>
     </div>
@@ -1047,6 +1043,8 @@ function SourceDrawer({
   requirements: ChipContext["requirements"];
   competencies: ChipContext["competencies"];
 }) {
+  const t = useTranslations("plan");
+  const locale = useLocale() as UiLocale;
   const [mounted, setMounted] = useState(false);
   const [cv, setCv] = useState<CvState>({ state: "idle" });
   useEffect(() => setMounted(true), []);
@@ -1065,11 +1063,11 @@ function SourceDrawer({
           ? { state: "ready", cv: res.data }
           : {
               state: "error",
-              message: res.error.code === "NO_PROFILE" ? "No CV analysis." : res.error.message,
+              message: res.error.code === "NO_PROFILE" ? t("noCv") : res.error.message,
             },
       ),
     );
-  }, [source, cv.state, cvPath]);
+  }, [source, cv.state, cvPath, t]);
 
   if (!mounted) return null;
   return createPortal(
@@ -1088,23 +1086,25 @@ function SourceDrawer({
             key="drawer"
             role="dialog"
             aria-modal="true"
-            aria-label="Source"
+            aria-label={t("source")}
+            dir={uiDir(locale)}
+            lang={locale}
             data-lenis-prevent
-            className="fixed inset-y-3 right-3 z-50 flex w-[min(480px,calc(100vw-24px))] flex-col overflow-hidden rounded-[26px] border border-white bg-white"
-            initial={{ x: "105%" }}
+            className="fixed inset-y-3 end-3 z-50 flex w-[min(480px,calc(100vw-24px))] flex-col overflow-hidden rounded-[26px] border border-white bg-white"
+            initial={{ x: uiDir(locale) === "rtl" ? "-105%" : "105%" }}
             animate={{ x: 0 }}
-            exit={{ x: "105%" }}
+            exit={{ x: uiDir(locale) === "rtl" ? "-105%" : "105%" }}
             transition={{ duration: 0.4, ease: EASE_OUT }}
           >
             <div className="flex items-start justify-between gap-4 px-6 pt-6">
               <h2 className="text-[19px] font-medium tracking-[-0.02em]">
                 {source.kind === "cv"
-                  ? "From the CV"
+                  ? t("fromCv")
                   : source.kind === "requirement"
-                    ? "Requirement"
+                    ? t("requirement")
                     : source.kind === "competency"
-                      ? "Rubric"
-                      : "Source"}
+                      ? t("rubric")
+                      : t("source")}
               </h2>
               <button
                 type="button"
@@ -1113,7 +1113,7 @@ function SourceDrawer({
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line text-muted hover:text-ink"
               >
                 <Icon name="close" className="h-4 w-4" />
-                <span className="sr-only">Close</span>
+                <span className="sr-only">{t("close")}</span>
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 text-[13.5px]">
@@ -1126,17 +1126,17 @@ function SourceDrawer({
                     <>
                       <p className="leading-relaxed">{r.text}</p>
                       <p className="mt-2 text-[12.5px] text-subtle">
-                        {r.priority === "must" ? "Must-have" : "Nice-to-have"}
+                        {r.priority === "must" ? t("must") : t("nice")}
                       </p>
                     </>
                   ) : (
-                    <p className="text-subtle">This requirement is no longer on the role.</p>
+                    <p className="text-subtle">{t("reqGone")}</p>
                   );
                 })()
               ) : source.kind === "competency" ? (
                 (() => {
                   const c = competencies.get(source.competencyId);
-                  if (!c) return <p className="text-subtle">Not in this rubric version.</p>;
+                  if (!c) return <p className="text-subtle">{t("notInRubric")}</p>;
                   return (
                     <>
                       <p className="font-medium">{c.name}</p>
@@ -1151,8 +1151,8 @@ function SourceDrawer({
                             )}
                           >
                             <dt className="text-[12px] font-medium">
-                              {ANCHOR_LABELS[l]}
-                              {source.anchorLevel === l ? " · cited" : ""}
+                              {t(`anchor.${l}`)}
+                              {source.anchorLevel === l ? ` · ${t("cited")}` : ""}
                             </dt>
                             <dd className="mt-1 text-[12.5px] text-muted">{c.anchors[l]}</dd>
                           </div>
@@ -1162,7 +1162,7 @@ function SourceDrawer({
                   );
                 })()
               ) : (
-                <p className="text-subtle">Earlier reports appear here once reports exist.</p>
+                <p className="text-subtle">{t("earlierReports")}</p>
               )}
             </div>
           </motion.aside>
@@ -1174,12 +1174,13 @@ function SourceDrawer({
 }
 
 function CvText({ state, source }: { state: CvState; source: Extract<SourceRef, { kind: "cv" }> }) {
+  const t = useTranslations("plan");
   const [mark, setMark] = useState<HTMLElement | null>(null);
   useEffect(() => {
     mark?.scrollIntoView({ block: "center" });
   }, [mark]);
   if (state.state === "loading" || state.state === "idle")
-    return <p className="text-subtle">Loading…</p>;
+    return <p className="text-subtle">{t("loading")}</p>;
   if (state.state === "error") return <p className="text-subtle">{state.message}</p>;
   const text = state.cv.text;
   const span =

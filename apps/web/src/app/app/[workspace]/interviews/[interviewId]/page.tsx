@@ -2,6 +2,7 @@ import { getCaptureSettings, listSessionNotes, listSessionsForInterview } from "
 import { can, isDomainError } from "@ii/shared";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { defaultLabel } from "@/i18n/labels";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -117,6 +118,7 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
   const data = await load(slug, interviewId);
   const t = await getTranslations("interview");
   const tb = await getTranslations("board");
+  const td = await getTranslations("defaults");
   if (data.denied) return <PermissionDenied what="interviews" />;
   const { workspace, detail, plan, options, notice, session, assessment } = data;
   const { interview: i, context } = detail;
@@ -154,7 +156,7 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
             </div>
             <h1 className="mt-2 text-[24px] leading-tight font-normal tracking-[-0.03em] sm:text-[30px]">
               {t.rich("roundWith", {
-                round: i.roundLabel,
+                round: defaultLabel(td, "round", i.roundLabel),
                 name: () =>
                   candidateHref ? (
                     <Link href={candidateHref} className="hover:underline">

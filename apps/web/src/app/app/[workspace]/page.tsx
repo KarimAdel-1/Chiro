@@ -39,6 +39,7 @@ export default async function DashboardPage({
   const base = `/app/${workspace.slug}`;
   const firstName = user.name?.split(" ")[0];
   const t = await getTranslations("dashboard");
+  const tp = await getTranslations("prep");
 
   // Real roles and applications (the dashboard used sample data before the engine existed).
   const pipeline = can(workspace.role, "roles.read")
@@ -159,7 +160,7 @@ export default async function DashboardPage({
             what: t("todo.prepare", { round: next.roundLabel }),
             meta: (
               <>
-                {next.prepStatus ? `${prepLabel(next.prepStatus)} · ` : ""}
+                {next.prepStatus ? `${prepLabel(next.prepStatus, tp)} · ` : ""}
                 <LocalDateTime iso={next.scheduledAt} />
               </>
             ),

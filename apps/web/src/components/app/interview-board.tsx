@@ -13,6 +13,7 @@ import {
 import { Icon } from "../icons";
 import { Avatar } from "../marketing/animated/kit";
 import { EASE_OUT } from "../motion/reveal";
+import { defaultLabel } from "@/i18n/labels";
 import { cx } from "../ui";
 import { Pill } from "./kit";
 import { dayKey, dayLabel, formatTime, useTimeZone } from "./local-time";
@@ -155,6 +156,7 @@ function Row({
 }) {
   const tr = useTranslations("board");
   const locale = useLocale();
+  const td = useTranslations("defaults");
   const failed = i.failureCode && FAILURE_KEYS.has(i.failureCode) ? i.failureCode : "default";
   const briefing = `${base}/interviews/${i.id}`;
   const who =
@@ -180,7 +182,7 @@ function Row({
         <span className="min-w-0">
           <span className="block truncate text-[14px] font-medium">{i.candidateName}</span>
           <span className="block truncate text-[12px] text-subtle">
-            {i.kind} · {i.roleTitle}
+            {defaultLabel(td, "round", i.kind)} · {i.roleTitle}
           </span>
         </span>
       </Link>

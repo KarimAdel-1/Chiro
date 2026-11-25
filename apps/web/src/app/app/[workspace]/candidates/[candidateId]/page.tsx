@@ -1,6 +1,8 @@
 import { can, isDomainError } from "@ii/shared";
 import type { ProfileFact } from "@ii/validation";
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
+import { defaultLabel } from "@/i18n/labels";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -31,11 +33,12 @@ import { getCandidateTimeline } from "@/server/services/timeline";
 
 type Params = Promise<{ workspace: string; candidateId: string }>;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const dateFmt = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+const dateFmtFor = (locale: string) =>
+  new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 
 /** Load once per request (metadata and page share it). Unknown or hidden candidates → 404. */
 const load = cache(async (slug: string, candidateId: string) => {
@@ -84,7 +87,9 @@ const load = cache(async (slug: string, candidateId: string) => {
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { workspace, candidateId } = await params;
   const data = await load(workspace, candidateId);
-  return { title: data.denied ? "Candidate" : data.candidate.fullName };
+  return {
+    title: data.denied ? (await getTranslations("candidate"))("title") : data.candidate.fullName,
+  };
 }
 
 /** A profile fact with where it came from: the CV quote, or who added it (Req 8.9). */
@@ -92,15 +97,17 @@ function Fact({
   fact,
   people = {},
   className,
+  t,
 }: {
   fact: ProfileFact;
   people?: Record<string, string>;
   className?: string;
+  t: (key: string, values?: Record<string, string>) => string;
 }) {
   const source =
     fact.source.kind === "cv"
-      ? `From the CV: “${fact.source.quote}”`
-      : `Added by ${people[fact.source.by] ?? "a person"}`;
+      ? t("fromCv", { quote: fact.source.quote })
+      : t("addedBy", { name: people[fact.source.by] ?? t("aPerson") });
   return (
     <span title={source} className={className}>
       {fact.text}
@@ -111,6 +118,10 @@ function Fact({
 export default async function CandidatePage({ params }: { params: Params }) {
   const { workspace: slug, candidateId } = await params;
   const data = await load(slug, candidateId);
+  const t = await getTranslations("candidate");
+  const tc = await getTranslations("candidates");
+  const td = await getTranslations("defaults");
+  const dateFmt = dateFmtFor(await getLocale());
   if (data.denied) return <PermissionDenied what="candidates" />;
   const {
     candidate: c,
@@ -170,13 +181,13 @@ export default async function CandidatePage({ params }: { params: Params }) {
       <div className="flex items-center gap-2 text-[13px]">
         <RoundButton
           icon="arrowRight"
-          label="Back"
+          label={t("back")}
           href={`${base}/candidates`}
           className="rotate-180"
         />
-        <span className="ml-2 min-w-0 truncate text-subtle">
+        <span className="ms-2 min-w-0 truncate text-subtle">
           <Link href={`${base}/candidates`} className="hover:text-ink">
-            Candidates
+            {t("candidates")}
           </Link>{" "}
           / <span className="text-ink">{c.fullName}</span>
         </span>
@@ -193,7 +204,7 @@ export default async function CandidatePage({ params }: { params: Params }) {
               {facts?.headline ? (
                 <span className="flex items-center gap-1.5">
                   <Icon name="roles" className="h-4 w-4" />{" "}
-                  <Fact fact={facts.headline} people={people} />
+                  <Fact fact={facts.headline} people={people} t={t} />
                 </span>
               ) : null}
               {c.location ? (
@@ -208,28 +219,31 @@ export default async function CandidatePage({ params }: { params: Params }) {
         <div className="mt-6 flex flex-wrap items-end justify-between gap-5">
           <dl className="grid w-full grid-cols-2 gap-x-6 gap-y-4 text-[13px] sm:w-auto sm:grid-cols-4 sm:gap-x-10">
             <div>
-              <dt className="text-[12px] text-subtle">Applied on</dt>
+              <dt className="text-[12px] text-subtle">{t("appliedOn")}</dt>
               <dd className="mt-1 font-medium">
                 {primary ? dateFmt.format(new Date(primary.createdAt)) : "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-[12px] text-subtle">Role</dt>
-              <dd className="mt-1 font-medium">{primary?.roleTitle ?? "No role yet"}</dd>
+              <dt className="text-[12px] text-subtle">{t("role")}</dt>
+              <dd className="mt-1 font-medium">{primary?.roleTitle ?? tc("noRole")}</dd>
             </div>
             <div>
-              <dt className="text-[12px] text-subtle">Current stage</dt>
-              <dd className="mt-1 font-medium text-accent-strong">{primary?.stage.label ?? "—"}</dd>
+              <dt className="text-[12px] text-subtle">{tc("currentStage")}</dt>
+              <dd className="mt-1 font-medium text-accent-strong">
+                {primary ? defaultLabel(td, "stage", primary.stage.label) : "—"}
+              </dd>
             </div>
             <div>
-              <dt className="text-[12px] text-subtle">Next interview</dt>
+              <dt className="text-[12px] text-subtle">{tc("nextInterview")}</dt>
               <dd className="mt-1 font-medium">
                 {nextInterview ? (
                   <Link href={`${base}/interviews/${nextInterview.id}`} className="hover:underline">
-                    {nextInterview.roundLabel} · <LocalDateTime iso={nextInterview.scheduledAt} />
+                    {defaultLabel(td, "round", nextInterview.roundLabel)} ·{" "}
+                    <LocalDateTime iso={nextInterview.scheduledAt} />
                   </Link>
                 ) : (
-                  "Not scheduled"
+                  tc("notScheduled")
                 )}
               </dd>
             </div>
@@ -241,7 +255,7 @@ export default async function CandidatePage({ params }: { params: Params }) {
                 options={scheduleOptions}
                 applications={schedulable}
                 currentUserId={userId}
-                label="Schedule"
+                label={t("schedule")}
                 variant="secondary"
               />
             ) : null}
@@ -250,7 +264,7 @@ export default async function CandidatePage({ params }: { params: Params }) {
                 href={`mailto:${c.email}`}
                 className="flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-[#26262c]"
               >
-                <Icon name="arrowUpRight" className="h-4 w-4" /> Send email
+                <Icon name="arrowUpRight" className="h-4 w-4" /> {t("sendEmail")}
               </a>
             ) : null}
           </div>
@@ -267,12 +281,12 @@ export default async function CandidatePage({ params }: { params: Params }) {
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
           <Panel className="p-5 sm:p-6">
             <PanelHeader
-              title="About"
+              title={t("about")}
               action={
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   {aiUnreviewed ? (
                     <Pill tone="violet" dot={false}>
-                      AI-generated, not reviewed
+                      {t("aiUnreviewed")}
                     </Pill>
                   ) : null}
                   {canManage && profile ? (
@@ -292,26 +306,26 @@ export default async function CandidatePage({ params }: { params: Params }) {
             />
             {profile?.reviewed ? (
               <p className="mt-2 text-[12px] text-subtle">
-                Reviewed by {people[profile.reviewed.by] ?? "a member"} on{" "}
-                {dateFmt.format(new Date(profile.reviewed.at))}
+                {t("reviewedBy", {
+                  name: people[profile.reviewed.by] ?? t("aMember"),
+                  date: dateFmt.format(new Date(profile.reviewed.at)),
+                })}
               </p>
             ) : null}
             {facts?.summary ? (
               <p className="mt-3 text-[13.5px] leading-relaxed text-muted">
-                <Fact fact={facts.summary} people={people} />
+                <Fact fact={facts.summary} people={people} t={t} />
               </p>
             ) : (
               <p className="mt-3 text-[13px] text-subtle">
-                {c.documents.length
-                  ? "The CV is uploaded; its profile isn't ready yet."
-                  : "Upload a CV to build the profile."}
+                {c.documents.length ? tc("cvPending") : t("uploadCv")}
               </p>
             )}
           </Panel>
 
           {facts?.experience.length ? (
             <Panel className="p-5 sm:p-6">
-              <PanelHeader title="Work experience" />
+              <PanelHeader title={t("experience")} />
               <ol className="mt-5 space-y-6">
                 {facts.experience.map((e) => (
                   <li key={e.id} className="flex gap-4">
@@ -320,10 +334,10 @@ export default async function CandidatePage({ params }: { params: Params }) {
                     </span>
                     <div className="min-w-0">
                       <p className="text-[14px] font-medium">
-                        <Fact fact={e.company} people={people} />
+                        <Fact fact={e.company} people={people} t={t} />
                       </p>
                       <p className="text-[13px] text-muted">
-                        <Fact fact={e.title} people={people} />
+                        <Fact fact={e.title} people={people} t={t} />
                       </p>
                       {periodLabel(e.start, e.end) ? (
                         <p className="mt-0.5 text-[12px] text-subtle">
@@ -334,7 +348,7 @@ export default async function CandidatePage({ params }: { params: Params }) {
                         {e.points.map((p) => (
                           <li key={p.id} className="flex gap-2">
                             <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-subtle" />
-                            <Fact fact={p} people={people} />
+                            <Fact fact={p} people={people} t={t} />
                           </li>
                         ))}
                       </ul>
@@ -347,11 +361,11 @@ export default async function CandidatePage({ params }: { params: Params }) {
 
           {facts?.skills.length ? (
             <Panel className="p-5 sm:p-6">
-              <PanelHeader title="Professional skills" />
+              <PanelHeader title={t("skills")} />
               <div className="mt-4 flex flex-wrap gap-2">
                 {facts.skills.map((s) => (
                   <Tag key={s.id} className="px-3 py-1.5 text-[12.5px]">
-                    <Fact fact={s} people={people} />
+                    <Fact fact={s} people={people} t={t} />
                   </Tag>
                 ))}
               </div>
@@ -384,8 +398,8 @@ export default async function CandidatePage({ params }: { params: Params }) {
                 <Icon name="check" className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <h2 className="text-[17px] font-medium tracking-[-0.01em]">CV vs requirements</h2>
-                <p className="text-[12px] text-subtle">{role ? role.title : "No role yet"}</p>
+                <h2 className="text-[17px] font-medium tracking-[-0.01em]">{tc("cvVsReq")}</h2>
+                <p className="text-[12px] text-subtle">{role ? role.title : tc("noRole")}</p>
               </div>
             </div>
             {primary && analyses[primary.id] ? (
@@ -398,9 +412,7 @@ export default async function CandidatePage({ params }: { params: Params }) {
               />
             ) : (
               <p className="mt-4 text-[13px] text-subtle">
-                {role
-                  ? "This role has no requirements yet."
-                  : "Apply the candidate to a role first."}
+                {role ? t("noRequirements") : t("applyFirst")}
               </p>
             )}
             {c.applications
@@ -421,22 +433,22 @@ export default async function CandidatePage({ params }: { params: Params }) {
 
           <Panel className="p-5 sm:p-6">
             <PanelHeader
-              title="Score"
-              subtitle="From confirmed ratings and this role's weights"
+              title={t("score")}
+              subtitle={t("scoreSub")}
               action={<ScoreChip score={NOT_SCORED} />}
             />
             <p className="mt-5 rounded-2xl border border-dashed border-line p-6 text-center text-[13px] text-subtle">
-              No interviews yet. The score appears once ratings are confirmed.
+              {t("scoreEmpty")}
             </p>
           </Panel>
 
           <Panel className="p-5 sm:p-6">
-            <PanelHeader title="Interviews" subtitle="Every round, cancelled ones included" />
+            <PanelHeader title={t("interviews")} subtitle={t("interviewsSub")} />
             <CandidateInterviews base={base} interviews={interviews} />
           </Panel>
 
           <Panel className="p-5 sm:p-6">
-            <PanelHeader title="Activity" />
+            <PanelHeader title={t("activity")} />
             <div className="mt-4 grid gap-5">
               <NoteForm workspaceId={workspace.workspaceId} applications={c.applications} />
               <TimelineList events={events} />

@@ -9,6 +9,7 @@ import { api } from "@/lib/api-client";
 import { Icon } from "../icons";
 import { CountUp } from "../motion/count-up";
 import { EASE_OUT } from "../motion/reveal";
+import { defaultLabel } from "@/i18n/labels";
 import { cx } from "../ui";
 import { PanelHeader, RoundButton } from "./kit";
 import { LocalDateTime } from "./local-time";
@@ -170,6 +171,7 @@ export function ScheduleWidget({
   href?: string;
 }) {
   const t = useTranslations("widgets");
+  const td = useTranslations("defaults");
   const [day, setDay] = useState(0);
   const [kind, setKind] = useState<string | null>(null);
   const list = items
@@ -235,7 +237,7 @@ export function ScheduleWidget({
               kind === k ? "border-ink text-ink" : "border-transparent text-subtle hover:text-ink",
             )}
           >
-            {k ?? t("all")}
+            {k ? defaultLabel(td, "round", k) : t("all")}
           </button>
         ))}
       </div>

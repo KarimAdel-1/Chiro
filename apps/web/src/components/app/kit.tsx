@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import { defaultLabel } from "@/i18n/labels";
 import type { StageKind } from "@ii/shared";
 import type { Score } from "@/lib/views/score";
 import { Icon, type IconName } from "../icons";
@@ -280,22 +282,23 @@ export function scoreTone(v: number): Tone {
 
 /** Confirmed score chip. Never shows a draft score outside the reviewer's view. */
 export function ScoreChip({ score }: { score: Score }) {
+  const t = useTranslations("kit");
   if (score.state === "insufficient")
     return (
       <Pill tone="grey" dot={false}>
-        Insufficient evidence
+        {t("insufficient")}
       </Pill>
     );
   if (score.state === "awaiting_review")
     return (
       <Pill tone="violet" dot={false}>
-        In review
+        {t("inReview")}
       </Pill>
     );
   if (score.value === null)
     return (
       <Pill tone="grey" dot={false}>
-        Not scored
+        {t("notScored")}
       </Pill>
     );
   return <Pill tone={scoreTone(score.value)}>{score.value}</Pill>;
@@ -308,6 +311,7 @@ export type StageChipStage = { label: string; kind: StageKind; position: number 
 
 /** A workspace pipeline stage: active stages by position, hired green, closed outcomes grey. */
 export function StageChip({ stage }: { stage: StageChipStage }) {
+  const t = useTranslations("defaults");
   const tone =
     stage.kind === "hired"
       ? "green"
@@ -316,7 +320,7 @@ export function StageChip({ stage }: { stage: StageChipStage }) {
         : ACTIVE_TONES[stage.position % ACTIVE_TONES.length]!;
   return (
     <Pill tone={tone} dot={stage.kind === "closed"}>
-      {stage.label}
+      {defaultLabel(t, "stage", stage.label)}
     </Pill>
   );
 }

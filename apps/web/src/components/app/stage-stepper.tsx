@@ -2,6 +2,8 @@
 
 import { motion } from "motion/react";
 import { useEffect, useRef } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { defaultLabel } from "@/i18n/labels";
 import type { StageRef } from "@/lib/views/candidates";
 import { Icon, type IconName } from "../icons";
 import { EASE_OUT } from "../motion/reveal";
@@ -17,8 +19,6 @@ const ICONS: Record<string, IconName> = {
   offer: "reports",
   hired: "check",
 };
-
-const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
 /**
  * Stage progress (designs/ Sakrome): done = filled, current = ring, next = muted.
@@ -38,6 +38,13 @@ export function StageStepper({
   dates: Record<string, string>;
   days: number;
 }) {
+  const t = useTranslations("stepper");
+  const td = useTranslations("defaults");
+  const locale = useLocale();
+  const dateFmt = new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
+    month: "short",
+    day: "numeric",
+  });
   const closed = current.kind === "closed";
   // For a closed application, show progress up to the furthest stage it reached.
   const reached = stages.reduce((last, s, i) => (dates[s.id] ? i : last), -1);
@@ -66,9 +73,9 @@ export function StageStepper({
             return (
               <li key={s.id} className="relative flex flex-col items-center text-center">
                 {i > 0 ? (
-                  <span className="absolute top-[17px] right-1/2 left-[-50%] h-[2px] bg-line">
+                  <span className="absolute start-[-50%] end-1/2 top-[17px] h-[2px] bg-line">
                     <motion.span
-                      className="block h-full origin-left bg-accent"
+                      className="block h-full origin-left bg-accent rtl:origin-right"
                       initial={{ scaleX: 0 }}
                       animate={{ scaleX: i <= index ? 1 : 0 }}
                       transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.15 + i * 0.18 }}
@@ -94,7 +101,7 @@ export function StageStepper({
                     now ? "font-medium text-accent-strong" : done ? "text-ink" : "text-subtle",
                   )}
                 >
-                  {s.label}
+                  {defaultLabel(td, "stage", s.label)}
                 </span>
                 <span className="mt-0.5 text-[11px] text-subtle">
                   {dates[s.id] ? dateFmt.format(new Date(dates[s.id]!)) : " "}
@@ -107,16 +114,14 @@ export function StageStepper({
       {closed ? (
         <div className="shrink-0 rounded-2xl bg-surface px-6 py-4 text-center">
           <StageChip stage={current} />
-          <p className="mt-2 text-[11.5px] text-muted">
-            {days} {days === 1 ? "day" : "days"} ago
-          </p>
+          <p className="mt-2 text-[11.5px] text-muted">{t("daysAgo", { n: days })}</p>
         </div>
       ) : (
         <div className="shrink-0 rounded-2xl bg-accent-soft px-6 py-4 text-center">
           <p className="text-[26px] leading-none font-medium tracking-[-0.03em]">
-            {days} {days === 1 ? "day" : "days"}
+            {t("days", { n: days })}
           </p>
-          <p className="mt-1.5 text-[11.5px] text-muted">in current stage</p>
+          <p className="mt-1.5 text-[11.5px] text-muted">{t("inStage")}</p>
         </div>
       )}
     </div>
