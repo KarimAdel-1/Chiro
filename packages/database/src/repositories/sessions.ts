@@ -705,3 +705,28 @@ export async function listMyPracticeSessions(
     .orderBy(desc(interviewSessions.actualStartedAt))
     .limit(limit);
 }
+
+/**
+ * Live runs left open by a realtime process that died (spec 06 D37): sessions no longer
+ * `in_progress` whose copilot run is still `running`, ended more than `graceMinutes` ago (a live
+ * process finishes its own runs within that time). Their reservation would otherwise count
+ * against the workspace's AI limits forever.
+ */
+export async function listOrphanedLiveRuns(
+  scope: Scope,
+  graceMinutes: number,
+): Promise<{ sessionId: string; runId: string }[]> {
+  const rows = await scope.tx
+    .select({ sessionId: interviewSessions.id, runId: workflowRuns.id })
+    .from(interviewSessions)
+    .innerJoin(workflowRuns, eq(workflowRuns.id, interviewSessions.copilotRunId))
+    .where(
+      and(
+        wSess(scope),
+        sql`${interviewSessions.status} <> 'in_progress'`,
+        eq(workflowRuns.status, "running"),
+        lt(interviewSessions.updatedAt, sql`now() - make_interval(mins => ${graceMinutes})`),
+      ),
+    );
+  return rows;
+}

@@ -79,6 +79,7 @@ async function requireReviewable(
   scope: Scope,
   role: Role,
   assessmentId: string,
+  opts: { lockApproved?: boolean } = {},
 ): Promise<{ assessment: Assessment; detail: AssessmentDetail }> {
   const assessment = await getAssessment(scope, assessmentId);
   if (!assessment) throw errors.notFound("Assessment");
@@ -87,6 +88,9 @@ async function requireReviewable(
   if (assessment.status === "superseded")
     throw errors.conflict("This review was replaced by a newer analysis. Reload to see it.");
   const detail = (await getAssessmentDetail(scope, assessmentId))!;
+  // Spec 03 Req 7.4: an approved review is frozen; its ratings, verdicts and checks, and so the
+  // confirmed score and the PDF, can't change afterwards.
+  if (opts.lockApproved && detail.report?.status === "approved") throw errors.reportApproved();
   return { assessment, detail };
 }
 
@@ -406,7 +410,9 @@ export async function overrideAnswerVerdict(
   answerId: string,
   body: { verdict: Parameters<typeof overrideVerdict>[3]["verdict"]; note?: string },
 ) {
-  const { assessment } = await requireReviewable(scope, role, assessmentId);
+  const { assessment } = await requireReviewable(scope, role, assessmentId, {
+    lockApproved: true,
+  });
   const row = await overrideVerdict(scope, assessmentId, answerId, {
     verdict: body.verdict,
     note: body.note?.trim() || null,
@@ -435,7 +441,9 @@ export async function confirmAssessmentRating(
   ratingId: string,
   body: { level: Parameters<typeof confirmRating>[3]["level"]; reason?: string },
 ) {
-  const { assessment, detail } = await requireReviewable(scope, role, assessmentId);
+  const { assessment, detail } = await requireReviewable(scope, role, assessmentId, {
+    lockApproved: true,
+  });
   const rating = detail.ratings.find((r) => r.id === ratingId);
   if (!rating) throw errors.notFound("Rating");
   const changed = body.level !== rating.proposedLevel;
@@ -462,7 +470,9 @@ export async function confirmAssessmentRating(
 
 /** FR-611: only after every rating was opened at least once. */
 export async function acceptAllAssessmentRatings(scope: Scope, role: Role, assessmentId: string) {
-  const { assessment, detail } = await requireReviewable(scope, role, assessmentId);
+  const { assessment, detail } = await requireReviewable(scope, role, assessmentId, {
+    lockApproved: true,
+  });
   const opened = new Set(assessment.openedRatingIds);
   if (detail.ratings.some((r) => !opened.has(r.id))) throw errors.ratingsNotOpened();
   const n = await acceptAllRatings(scope, assessmentId, scope.ctx.userId!);
@@ -483,7 +493,9 @@ export async function reviewPolicyCheck(
   checkId: string,
   body: { result: Parameters<typeof setPolicyCheckResult>[3]["result"] },
 ) {
-  const { assessment } = await requireReviewable(scope, role, assessmentId);
+  const { assessment } = await requireReviewable(scope, role, assessmentId, {
+    lockApproved: true,
+  });
   const row = await setPolicyCheckResult(scope, assessmentId, checkId, {
     result: body.result,
     userId: scope.ctx.userId!,

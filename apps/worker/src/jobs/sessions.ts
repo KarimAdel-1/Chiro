@@ -6,6 +6,11 @@ import {
   listMediaAssets,
   listSessionsAwaitingAssessment,
   listStaleSessions,
+  listOrphanedLiveRuns,
+  finishWorkflowRun,
+  addSessionCost,
+  runLedgerCost,
+  deleteWorkflowRun,
   listWorkspaceIds,
   markChunkVerified,
   recordAudit,
@@ -185,6 +190,7 @@ export async function processSessionSweep(deps: Pick<Deps, "db" | "logger" | "en
   let expired = 0;
   let practiceEnded = 0;
   let analyses = 0;
+  let orphanedRuns = 0;
   for (const workspaceId of await listWorkspaceIds(deps.db)) {
     await withWorkspace(deps.db, { workspaceId, userId: null }, async (s) => {
       const stale = await listStaleSessions(s, {
@@ -204,6 +210,20 @@ export async function processSessionSweep(deps: Pick<Deps, "db" | "logger" | "en
         await transitionSession(s, id, "completed", { reason: "time_limit" });
         practiceEnded++;
       }
+      // D37: close live runs a crashed realtime process left open, adding what they spent to
+      // the session (as LiveSession.finish would), so their reservation stops counting.
+      for (const o of await listOrphanedLiveRuns(s, 5)) {
+        const ended = await finishWorkflowRun(s, o.runId, "failed", "SESSION_ENDED", {
+          from: ["running"],
+        });
+        await addSessionCost(
+          s,
+          o.sessionId,
+          ended?.actualCostUsd ?? (await runLedgerCost(s, o.runId)),
+        );
+        await deleteWorkflowRun(s, o.runId);
+        orphanedRuns++;
+      }
     });
     // Spec 03 D15: completed sessions (including those the realtime service ended) that have no
     // analysis yet.
@@ -218,7 +238,7 @@ export async function processSessionSweep(deps: Pick<Deps, "db" | "logger" | "en
     }
   }
   deps.logger.info(
-    { job: "session.sweep", abandoned, expired, practiceEnded, analyses },
+    { job: "session.sweep", abandoned, expired, practiceEnded, analyses, orphanedRuns },
     "session sweep done",
   );
   return { abandoned, expired, practiceEnded, analyses };

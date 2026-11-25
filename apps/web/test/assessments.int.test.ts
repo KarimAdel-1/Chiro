@@ -395,6 +395,16 @@ describe("reviewing (FR-604, FR-611, Req 7.4, D11)", () => {
     expect(hm.report.aiSections).toBeNull();
     expect(hm.counts).toEqual({});
 
+    // Req 7.4: the approved review is frozen; ratings can't change underneath it.
+    const frozen = await call(ratingConfirm.PATCH, {
+      as: W.members.owner,
+      method: "PATCH",
+      params: { ...p(), ratingId: ids.ratings[0]! },
+      body: { level: "below", reason: "Changed my mind after approval." },
+    });
+    expect(frozen.status).toBe(409);
+    expect(frozen.body.error.code).toBe("REPORT_APPROVED");
+
     const later = await call(reportEdit.PUT, {
       as: W.members.owner,
       method: "PUT",

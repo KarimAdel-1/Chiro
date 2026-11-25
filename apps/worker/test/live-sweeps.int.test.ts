@@ -16,6 +16,7 @@ import { eq, sql } from "drizzle-orm";
 import pino from "pino";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { processPracticePurge, processTermCachePurge } from "../src/jobs/live";
+import { processSessionSweep } from "../src/jobs/sessions";
 
 /** Spec 06 tasks 10.2 and 15.1: the daily practice and term-cache purges. */
 
@@ -99,6 +100,42 @@ describe("practice.purge", () => {
       expect(audit.at(-1)?.metadata).toEqual({ sessions: 1 });
     });
     expect((await processPracticePurge({ db, logger })).deleted).toBe(0);
+  });
+});
+
+describe("session.sweep: live runs a crashed realtime process left open (D37)", () => {
+  it("closes the run of an ended session after the grace period, and leaves fresh ones", async () => {
+    const make = async (minutesAgo: number) => {
+      const { session } = await practice(false);
+      return inWs(async (s) => {
+        const run = await insertWorkflowRun(s, {
+          type: "practice.live",
+          idempotencyKey: session.id,
+          inputRef: { sessionId: session.id },
+          budgetUsd: 0.5,
+          reservedCostUsd: 0.5,
+          status: "running",
+        });
+        await setSessionCopilotRun(s, session.id, run.id);
+        await s.tx
+          .update(schema.interviewSessions)
+          .set({
+            status: "completed",
+            updatedAt: sql`now() - make_interval(mins => ${minutesAgo})`,
+          })
+          .where(eq(schema.interviewSessions.id, session.id));
+        return run.id;
+      });
+    };
+    const old = await make(10);
+    const fresh = await make(1);
+    await processSessionSweep({ db, logger });
+    const runs = await inWs((s) =>
+      s.tx.select({ id: schema.workflowRuns.id }).from(schema.workflowRuns),
+    );
+    const ids = runs.map((r) => r.id);
+    expect(ids).not.toContain(old);
+    expect(ids).toContain(fresh);
   });
 });
 
