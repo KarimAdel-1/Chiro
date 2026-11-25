@@ -42,6 +42,14 @@ jobs:
         run: pnpm licenses:check
       - name: AI evals on recorded fixtures (no paid calls, spec 02 Req 11.4)
         run: pnpm eval --fixtures
+      # The production build catches what `next dev` and tsc don't (server/client boundaries,
+      # prerendering, standalone file tracing of the report PDF's fonts).
+      - name: Generate a per-run auth secret (never committed)
+        run: echo "BETTER_AUTH_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
+      - name: Production web build
+        run: |
+          pnpm --filter @ii/web build
+          test -f apps/web/.next/standalone/apps/web/src/server/pdf/assets/IBMPlexSansArabic-Regular.ttf
 
   integration:
     name: Integration tests (PostgreSQL + SeaweedFS)

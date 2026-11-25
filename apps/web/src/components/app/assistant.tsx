@@ -11,22 +11,22 @@ import { cx } from "../ui";
 
 type Msg = { from: "you" | "copilot"; text: string; cites?: string[] };
 
-/** Demo answers for the suggested prompts (UI preview until the AI engine is connected). */
+/**
+ * Sample answers for the suggested prompts. The assistant is a preview, not connected to the
+ * workspace's data, and says so on screen (engineering review 09.3: no made-up citations).
+ */
 const CANNED: Record<string, Msg> = {
   "Which competencies are least covered this week?": {
     from: "copilot",
     text: "Testing and Statistics are the least covered: 3 of this week's 6 interviews ended with them not assessed. I can add a question for each to the next briefings.",
-    cites: ["Daniel Reyes · Testing", "Amara Diallo · Statistics", "Amara Diallo · Storytelling"],
   },
   "Summarise my pipeline by stage": {
     from: "copilot",
     text: "12 candidates across 7 roles: 2 new, 2 in screening, 4 interviewing, 2 in assessment, 1 offer and 1 hire. Backend Engineer has the most activity this week.",
-    cites: ["Candidates", "Roles"],
   },
   "What is slowing down hiring this month?": {
     from: "copilot",
     text: "Reports wait longest: two are still drafts after 2+ days. Approving them would move Daniel Reyes and Priya Nair to the next stage sooner.",
-    cites: ["Report · Priya Nair", "Report · Daniel Reyes"],
   },
 };
 
@@ -69,8 +69,7 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
         ...m,
         CANNED[text] ?? {
           from: "copilot",
-          text: "Here's what I found in your workspace. Every answer links to the candidates, interviews and reports it comes from.",
-          cites: ["Candidates", "Interviews"],
+          text: "This assistant is a preview: it shows sample answers and isn't connected to your workspace yet. For real answers, use the live copilot in an interview or a practice session.",
         },
       ]);
     }, 1100);
@@ -171,6 +170,9 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
                 transition={{ duration: 0.4, ease: EASE_OUT }}
                 className="m-auto w-full max-w-3xl py-6 text-center sm:py-10"
               >
+                <p className="mx-auto mb-5 w-fit rounded-full bg-accent-soft px-3 py-1 text-[12px] font-medium text-accent-strong">
+                  Preview · sample answers, not your workspace&apos;s data
+                </p>
                 <h1 className="text-[26px] leading-tight font-light tracking-[-0.03em] sm:text-[40px]">
                   Ready to prepare your next interview
                   <br className="hidden sm:block" /> or{" "}

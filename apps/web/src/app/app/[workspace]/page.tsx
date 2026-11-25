@@ -1,4 +1,4 @@
-import { listAssessmentStates, listLatestSessions } from "@ii/database";
+import { listAssessmentStates, listLatestSessions, stageCountsByRole } from "@ii/database";
 import { can } from "@ii/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -20,11 +20,11 @@ import { cx } from "@/components/ui";
 import { InterviewSchedule } from "@/components/app/interview-schedule";
 import { LocalDateTime } from "@/components/app/local-time";
 import { prepLabel } from "@/components/app/prep-status";
-import { CANDIDATES, ROLES } from "@/lib/demo/app-data";
 import { candidateSearch } from "@/lib/links";
 import { toBoardInterviews } from "@/lib/views/interviews";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getScheduleOptions, listInterviewsFor } from "@/server/services/interviews";
+import { listRoleCards } from "@/server/services/roles";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -38,9 +38,34 @@ export default async function DashboardPage({
   const base = `/app/${workspace.slug}`;
   const firstName = user.name?.split(" ")[0];
 
-  const openRoles = ROLES.filter((r) => r.status === "open");
-  const count = (roleId: string, stages: string[]) =>
-    CANDIDATES.filter((c) => c.roleId === roleId && stages.includes(c.stage)).length;
+  // Real roles and applications (the dashboard used sample data before the engine existed).
+  const pipeline = can(workspace.role, "roles.read")
+    ? await withPageWorkspace(workspace, user, async (scope) => {
+        const roles = await listRoleCards(scope, workspace.role, { status: "open" });
+        const counts = await stageCountsByRole(
+          scope,
+          roles.map((r) => r.id),
+        );
+        return { roles, counts };
+      })
+    : { roles: [], counts: [] };
+  const openRoles = pipeline.roles.map((r) => ({
+    id: r.id,
+    title: r.title,
+    type: r.employmentType ?? "Role",
+    team: r.team ?? "No team",
+  }));
+  /** Applications of a role in these stage keys (hired: any stage of kind "hired"). */
+  const count = (roleId: string | null, stages: string[]) =>
+    pipeline.counts
+      .filter(
+        (c) =>
+          (roleId === null || c.roleId === roleId) &&
+          (stages.includes(c.stageKey) || (stages.includes("hired") && c.stageKind === "hired")),
+      )
+      .reduce((n, c) => n + c.n, 0);
+  const applicants = pipeline.counts.reduce((n, c) => n + c.n, 0);
+  const hired = count(null, ["hired"]);
   // Interviews from real rows (spec 05 Req 10.7); every workspace role can read its interviews.
   const now = Date.now();
   const iv = can(workspace.role, "interviews.read")
@@ -104,14 +129,19 @@ export default async function DashboardPage({
     { label: "Hired", short: "Hired", stages: ["hired"] },
   ];
 
-  const todo = [
-    {
-      who: "Priya Nair",
-      what: "Review the System design report",
-      meta: "Report · needs review",
-      href: `${base}/reports/r1`,
+  // Real to-dos only: reviews waiting for a person, and the next interview to prepare.
+  const reviews = iv.board
+    .filter((i) => i.status === "awaiting_review")
+    .slice(0, 3)
+    .map((i) => ({
+      who: i.candidateName,
+      what: `Review the ${i.kind.toLowerCase()} interview`,
+      meta: <>Report · needs review</>,
+      href: i.reviewHref ?? `${base}/interviews/${i.id}`,
       icon: "reports" as const,
-    },
+    }));
+  const todo = [
+    ...reviews,
     ...(next
       ? [
           {
@@ -128,20 +158,6 @@ export default async function DashboardPage({
           },
         ]
       : []),
-    {
-      who: "Amara Diallo",
-      what: "Confirm proposed ratings",
-      meta: "2 of 3 not assessed",
-      href: candidateSearch(base, "Amara Diallo"),
-      icon: "check" as const,
-    },
-    {
-      who: "Elif Kaya",
-      what: "Check extracted CV facts",
-      meta: "New applicant",
-      href: candidateSearch(base, "Elif Kaya"),
-      icon: "doc" as const,
-    },
   ];
 
   return (
@@ -153,7 +169,7 @@ export default async function DashboardPage({
           stats={
             <>
               <BigStat value={openRoles.length} pad={2} label="Open roles" icon="roles" />
-              <BigStat value={98} label="New applicants" icon="candidates" delay={0.1} />
+              <BigStat value={applicants} label="Applicants" icon="candidates" delay={0.1} />
               <BigStat value={awaiting} pad={2} label="Awaiting review" icon="eye" />
             </>
           }
@@ -175,13 +191,13 @@ export default async function DashboardPage({
         <PanelHeader
           title="Hiring stages"
           subtitle="Candidates per role and stage"
-          action={
-            <div className="flex gap-2">
-              <RoundButton icon="more" label="Options" />
-              <RoundButton icon="arrowUpRight" label="Open roles" href={`${base}/roles`} />
-            </div>
-          }
+          action={<RoundButton icon="arrowUpRight" label="Open roles" href={`${base}/roles`} />}
         />
+        {openRoles.length === 0 ? (
+          <p className="mt-4 text-[13px] text-subtle">
+            No open roles yet. Open a role to see its candidates by stage here.
+          </p>
+        ) : null}
         <ul className="mt-4 space-y-2 md:hidden">
           {openRoles.map((r) => (
             <li key={r.id}>
@@ -199,8 +215,8 @@ export default async function DashboardPage({
                   <Icon name="arrowUpRight" className="mt-0.5 h-4 w-4 shrink-0 text-subtle" />
                 </span>
                 <span className="mt-3 grid grid-cols-5 gap-1.5">
-                  {columns.map((c, i) => {
-                    const n = i === 0 ? r.applicants : count(r.id, c.stages);
+                  {columns.map((c) => {
+                    const n = count(r.id, c.stages);
                     return (
                       <span
                         key={c.label}
@@ -228,7 +244,12 @@ export default async function DashboardPage({
             </li>
           ))}
         </ul>
-        <div className="-mx-2 mt-5 hidden overflow-x-auto px-2 md:block">
+        <div
+          className={cx(
+            "-mx-2 mt-5 hidden overflow-x-auto px-2",
+            openRoles.length ? "md:block" : "md:hidden",
+          )}
+        >
           <div className="min-w-[760px] rounded-[20px] bg-white/70 p-3">
             <div className="grid grid-cols-[1.6fr_repeat(5,1fr)] px-3 pt-1 pb-3 text-[12.5px] text-subtle">
               <span>Role</span>
@@ -248,8 +269,8 @@ export default async function DashboardPage({
                       {r.type} • {r.team}
                     </p>
                   </div>
-                  {columns.map((c, i) => {
-                    const n = i === 0 ? r.applicants : count(r.id, c.stages);
+                  {columns.map((c) => {
+                    const n = count(r.id, c.stages);
                     return n ? (
                       <Link
                         key={c.label}
@@ -274,10 +295,10 @@ export default async function DashboardPage({
         <PipelineMix
           title="Pipeline"
           items={[
-            { label: "Applications", value: 84, tone: "bg-[#ff8a7a]" },
-            { label: "In interviews", value: 64, tone: "bg-[#7fd6a6]" },
-            { label: "Assessment", value: 54, tone: "bg-[#f5d84a]" },
-            { label: "Offers", value: 22, tone: "bg-[#8fc2ff]" },
+            { label: "Applications", value: applicants, tone: "bg-[#ff8a7a]" },
+            { label: "In interviews", value: count(null, ["interview"]), tone: "bg-[#7fd6a6]" },
+            { label: "Assessment", value: count(null, ["assessment"]), tone: "bg-[#f5d84a]" },
+            { label: "Offers", value: count(null, ["offer"]), tone: "bg-[#8fc2ff]" },
           ]}
         />
         <Panel className="-order-4 p-5 md:order-last md:col-span-2 xl:order-none xl:col-span-1">
@@ -288,6 +309,9 @@ export default async function DashboardPage({
               <RoundButton icon="arrowUpRight" label="Open reports" href={`${base}/reports`} />
             }
           />
+          {todo.length === 0 ? (
+            <p className="mt-4 text-[13px] text-subtle">Nothing waiting for you right now.</p>
+          ) : null}
           <ul className="mt-4 space-y-1">
             {todo.map((t) => (
               <li key={t.what}>
@@ -312,9 +336,9 @@ export default async function DashboardPage({
         </Panel>
         <GaugeCard
           title="Hiring ratio"
-          subtitle="Offers accepted this quarter"
-          value={67}
-          label="Total hired"
+          subtitle="Hired out of all applicants"
+          value={applicants ? Math.round((hired / applicants) * 100) : 0}
+          label="% hired"
           href={`${base}/reports`}
         />
       </div>

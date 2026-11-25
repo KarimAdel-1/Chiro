@@ -194,6 +194,39 @@ export async function roleCounts(
   return new Map(rows.map((r) => [r.roleId, r]));
 }
 
+/**
+ * Applications per role and stage key (the dashboard's hiring-stages table): stage keys are
+ * the workspace's own; the caller groups them into columns.
+ */
+export async function stageCountsByRole(
+  scope: Scope,
+  roleIds: string[],
+): Promise<{ roleId: string; stageKey: string; stageKind: string; n: number }[]> {
+  if (roleIds.length === 0) return [];
+  return scope.tx
+    .select({
+      roleId: applications.jobRoleId,
+      stageKey: pipelineStages.key,
+      stageKind: pipelineStages.kind,
+      n: sql<number>`count(*)::int`,
+    })
+    .from(applications)
+    .innerJoin(
+      pipelineStages,
+      and(
+        eq(pipelineStages.workspaceId, applications.workspaceId),
+        eq(pipelineStages.id, applications.stageId),
+      ),
+    )
+    .where(
+      and(
+        eq(applications.workspaceId, scope.ctx.workspaceId),
+        inArray(applications.jobRoleId, roleIds),
+      ),
+    )
+    .groupBy(applications.jobRoleId, pipelineStages.key, pipelineStages.kind);
+}
+
 /* ------------------------------------------------------------------------------ requirements */
 
 const rw = (scope: Scope) => eq(jobRequirements.workspaceId, scope.ctx.workspaceId);
