@@ -31,3 +31,6 @@ CLAUDE.md
 
 # Windows installer output (spec 06 task 26)
 apps/desktop/release/
+
+# Local copies of the desktop installer (served by a local web server; releases host the real one)
+apps/web/public/downloads/
