@@ -24,7 +24,7 @@ import {
 import { ROLE_LABELS, ROLES, type Role } from "@ii/shared";
 import { createStorage, type Storage } from "@ii/storage";
 import { authEnv, databaseEnv, loadEnv, migrationEnv, storageEnv } from "@ii/validation";
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 import { z } from "zod";
 import { createAuth } from "../src/server/auth/config";
 import { seedPracticePersonas } from "./seed-data/seed-practice";
@@ -44,6 +44,8 @@ if (env.NODE_ENV === "production") {
 }
 
 const PASSWORD = process.env.DEMO_PASSWORD || "demo-password-2026";
+/** The single login for judges: full access to the demo workspace. */
+const JUDGE_EMAIL = "judge@kiviro.demo";
 if (PASSWORD.length < 12) {
   console.error("DEMO_PASSWORD must be at least 12 characters.");
   process.exit(1);
@@ -167,11 +169,28 @@ try {
           recruiterId: ids.recruiter,
         });
         pipeline.push(`${ws.name}: +${sessions} finished session`);
+
+        // One account for judges that can see and do everything: an owner of the demo
+        // workspace, also on every interview the owner runs (so it can open briefings, run
+        // the desktop copilot and review). Idempotent.
+        const judgeId = await ensureAccount(JUDGE_EMAIL, "Kiviro Judge");
+        if (!(await isMember(scope, judgeId)))
+          await insertMembership(scope, { userId: judgeId, role: "owner" });
+        const added = await scope.tx.execute(sql`
+          insert into interview_participants (workspace_id, interview_id, user_id)
+          select p.workspace_id, p.interview_id, ${judgeId}
+          from interview_participants p
+          where p.workspace_id = ${workspaceId} and p.user_id = ${ids.owner}
+          on conflict (interview_id, user_id) do nothing`);
+        pipeline.push(`${ws.name}: judge account on ${added.rowCount ?? 0} more interviews`);
       }
     });
   }
 
   console.warn("\nDemo accounts (local only). Password for all: " + PASSWORD + "\n");
+  console.warn(
+    `  Judges: ${JUDGE_EMAIL}, owner of Northwind Recruiting (sees and runs everything)\n`,
+  );
   for (const r of rows) console.warn(`  ${r.workspace.padEnd(22)} ${r.role.padEnd(16)} ${r.email}`);
   for (const line of pipeline) console.warn(`  ${line}`);
   console.warn(`Sign in at ${env.APP_URL}/sign-in\n`);
