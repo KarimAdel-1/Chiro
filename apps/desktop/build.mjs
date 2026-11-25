@@ -35,6 +35,15 @@ const common = {
   sourcemap: false,
   metafile: true,
 };
+/**
+ * The servers a packaged build talks to, fixed at build time (a packaged app never reads them
+ * from its environment). Until there's a deployment, the default is the local stack
+ * (`pnpm dev`); a deployment build sets DESKTOP_API_URL and DESKTOP_REALTIME_URL.
+ */
+const apiUrl = process.env.DESKTOP_API_URL || "http://localhost:3000";
+const realtimeUrl = process.env.DESKTOP_REALTIME_URL || "ws://localhost:4200/ws";
+for (const u of [apiUrl, realtimeUrl]) new URL(u); // fail the build on a malformed URL
+
 const results = await Promise.all([
   build({
     ...common,
@@ -44,6 +53,10 @@ const results = await Promise.all([
     format: "cjs",
     target: "node22",
     external: ["electron"],
+    define: {
+      __KIVRA_API_URL__: JSON.stringify(apiUrl),
+      __KIVRA_REALTIME_URL__: JSON.stringify(realtimeUrl),
+    },
   }),
   build({
     ...common,

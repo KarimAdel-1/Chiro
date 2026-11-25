@@ -43,9 +43,10 @@ import { TokenStore } from "./token-store";
  */
 
 const dev = !app.isPackaged;
-const API_URL = process.env.KIVRA_API_URL ?? (dev ? "http://localhost:3000" : "https://kivra.app");
-const REALTIME_URL =
-  process.env.KIVRA_REALTIME_URL ?? (dev ? "ws://localhost:4200/ws" : "wss://kivra.app/ws");
+// The servers come from the build (build.mjs); only a development run may override them, so a
+// local environment variable can't send a packaged app's sign-in or token elsewhere.
+const API_URL = (dev && process.env.KIVRA_API_URL) || __KIVRA_API_URL__;
+const REALTIME_URL = (dev && process.env.KIVRA_REALTIME_URL) || __KIVRA_REALTIME_URL__;
 // Tests point the app at a throwaway profile; packaged builds always use the real one.
 if (dev && process.env.KIVRA_USER_DATA) app.setPath("userData", process.env.KIVRA_USER_DATA);
 // Tests only: Chromium's synthetic microphone (a tone) instead of a real device.

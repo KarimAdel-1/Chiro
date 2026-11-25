@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { WebSessionVerifier } from "../src/session-verifier";
+import { VerifierUnavailable, WebSessionVerifier } from "../src/session-verifier";
 
 const USER_ID = "33333333-3333-4333-8333-333333333333";
 
@@ -52,8 +52,10 @@ describe("WebSessionVerifier", () => {
     },
   );
 
-  it("fails closed when the web app is unreachable", async () => {
+  it("an unreachable web app is 'unavailable', not 'signed out' (the upgrade still fails closed)", async () => {
     const down = new WebSessionVerifier("http://127.0.0.1:1", 500);
-    expect(await down.verify({ cookie: "session=valid" })).toBeNull();
+    await expect(down.verify({ cookie: "session=valid" })).rejects.toBeInstanceOf(
+      VerifierUnavailable,
+    );
   });
 });

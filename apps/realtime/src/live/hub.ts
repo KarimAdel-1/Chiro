@@ -206,8 +206,13 @@ export class LiveSession {
   async start(): Promise<void> {
     this.stat = await this.scoped((s) => loadStaticContext(s, this.session));
     const ai = this.hub.opts.ai;
+    // What earlier runs of this session already spent (a rejoin after a restart starts a new
+    // run): the session budget covers the whole interview, not each run (Req 24.2).
+    const remaining = Math.max(0, this.hub.opts.sessionBudgetUsd - Number(this.session.aiCostUsd));
     if (!ai || !this.stat) {
       this.copilot = "ai_off";
+    } else if (remaining < 0.01) {
+      this.copilot = "fallback_only";
     } else {
       try {
         this.run = await ai.runner.startLive(
@@ -216,7 +221,7 @@ export class LiveSession {
           { sessionId: this.session.id },
           {
             idempotencyKey: this.session.id,
-            budgetUsd: this.hub.opts.sessionBudgetUsd,
+            budgetUsd: remaining,
             role: this.role,
           },
         );
@@ -342,8 +347,13 @@ export class LiveSession {
 
   /* ---------------------------------------------------------------------------- messages */
 
-  async handle(msg: ClientMessage): Promise<void> {
+  /** Record client contact (throttled in the repository). */
+  touch(): void {
     void this.scoped((s) => touchSession(s, this.session.id)).catch(() => {});
+  }
+
+  async handle(msg: ClientMessage): Promise<void> {
+    this.touch();
     switch (msg.type) {
       case "segment.final":
         return this.onSegment(msg);
@@ -1038,7 +1048,13 @@ export class LiveHub {
   /** Every 30 s: finish sessions that ended elsewhere (End route, sweep) or lost their socket. */
   async sweep(maxIdleMs = REPLAY_MS): Promise<void> {
     for (const live of [...this.sessions.values()]) {
-      const cur = await live.scoped((s) => getSession(s, live.session.id)).catch(() => null);
+      let cur;
+      try {
+        cur = await live.scoped((s) => getSession(s, live.session.id));
+      } catch {
+        // A database blip says nothing about the session: never end live interviews on it.
+        continue;
+      }
       const idle =
         !live.socket && live.lastSocketAt !== null && this.now() - live.lastSocketAt > maxIdleMs;
       if (!cur || cur.status !== "in_progress" || idle) await live.finish();

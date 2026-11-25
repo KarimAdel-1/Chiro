@@ -7,8 +7,22 @@ import { z } from "zod";
  */
 export type SessionIdentity = { userId: string };
 
+/**
+ * The web app couldn't answer (network error, timeout, 5xx). Not the same as "signed out": a
+ * running socket keeps going through a short outage instead of losing its interview.
+ */
+export class VerifierUnavailable extends Error {
+  constructor() {
+    super("session check unavailable");
+    this.name = "VerifierUnavailable";
+  }
+}
+
 export interface SessionVerifier {
-  /** Returns the identity for these upgrade-request headers, or null. Never throws for "signed out". */
+  /**
+   * The identity for these headers, or null when the session isn't valid (signed out, revoked).
+   * Throws `VerifierUnavailable` when the web app can't answer.
+   */
   verify(headers: { cookie?: string; authorization?: string }): Promise<SessionIdentity | null>;
 }
 
@@ -26,8 +40,9 @@ export class WebSessionVerifier implements SessionVerifier {
     authorization?: string;
   }): Promise<SessionIdentity | null> {
     if (!headers.cookie && !headers.authorization) return null;
+    let res: Response;
     try {
-      const res = await fetch(new URL("/api/v1/me", this.appUrl), {
+      res = await fetch(new URL("/api/v1/me", this.appUrl), {
         headers: {
           ...(headers.cookie ? { cookie: headers.cookie } : {}),
           ...(headers.authorization ? { authorization: headers.authorization } : {}),
@@ -35,12 +50,14 @@ export class WebSessionVerifier implements SessionVerifier {
         cache: "no-store",
         signal: AbortSignal.timeout(this.timeoutMs),
       });
-      if (!res.ok) return null;
-      const parsed = MeResponse.safeParse(await res.json());
-      return parsed.success ? { userId: parsed.data.user.id } : null;
     } catch {
-      // Web app unreachable or slow: fail closed.
-      return null;
+      // Web app unreachable or slow: unknown, not "signed out" (callers decide; the upgrade
+      // fails closed).
+      throw new VerifierUnavailable();
     }
+    if (res.status >= 500) throw new VerifierUnavailable();
+    if (!res.ok) return null;
+    const parsed = MeResponse.safeParse(await res.json().catch(() => null));
+    return parsed.success ? { userId: parsed.data.user.id } : null;
   }
 }

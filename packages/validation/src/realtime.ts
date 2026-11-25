@@ -22,6 +22,8 @@ export const CLOSE_INVALID_MESSAGE = 4400;
 export const CLOSE_UNAUTHENTICATED = 4401;
 export const CLOSE_JOIN_REFUSED = 4403;
 export const CLOSE_REPLACED = 4409;
+/** The server can't check the session right now (web app down): reconnect with backoff. */
+export const CLOSE_TRY_AGAIN = 1013;
 
 export const MAX_MESSAGE_BYTES = 64 * 1024;
 /** Messages per second before `RATE_LIMITED` (the socket stays open). */

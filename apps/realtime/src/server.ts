@@ -13,6 +13,7 @@ import {
   ClientMessage,
   CLOSE_INVALID_MESSAGE,
   CLOSE_JOIN_REFUSED,
+  CLOSE_TRY_AGAIN,
   CLOSE_UNAUTHENTICATED,
   MAX_MESSAGE_BYTES,
   MAX_MESSAGES_PER_SECOND,
@@ -127,14 +128,29 @@ export async function startRealtime(options: {
     // Messages are handled one at a time per socket, in order.
     let queue: Promise<void> = Promise.resolve();
 
+    // Every tick: a WebSocket ping (a socket that didn't answer the last one is dead and is
+    // dropped, so its session can be cleaned up), and the identity re-check. A signed-out or
+    // revoked session closes at once; a web app that can't answer is tolerated for two ticks
+    // and then the socket closes with "try again later", so the client reconnects. A live,
+    // verified socket counts as client contact, so a long silent stretch isn't "abandoned".
+    let alive = true;
+    let unavailable = 0;
+    ws.on("pong", () => (alive = true));
     const recheck = setInterval(() => {
-      void verifier
-        .verify(headers)
-        .catch(() => null)
-        .then((id) => {
+      if (!alive) return ws.terminate();
+      alive = false;
+      ws.ping();
+      void verifier.verify(headers).then(
+        (id) => {
+          unavailable = 0;
           if (!id || id.userId !== identity.userId)
-            ws.close(CLOSE_UNAUTHENTICATED, "session ended");
-        });
+            return ws.close(CLOSE_UNAUTHENTICATED, "session ended");
+          joined?.touch();
+        },
+        () => {
+          if (++unavailable >= 3) ws.close(CLOSE_TRY_AGAIN, "session check unavailable");
+        },
+      );
     }, live.recheckMs ?? 60_000);
     recheck.unref?.();
 
