@@ -5,6 +5,8 @@
 //                           no admin rights, unsigned, the kiviro:// scheme registered, a SHA-256
 //                           file and third-party notices. Structure after Jitsi Meet Electron's
 //                           electron-builder setup (protocols at install time); our own config.
+//   node build.mjs --mac    and the macOS disk images in release/ (Intel and Apple Silicon),
+//                           unsigned: run on a Mac (electron-builder can't make a .dmg elsewhere).
 // After building, the output is scanned (task 22.4): a key-shaped string or the provider key's
 // variable name anywhere in the bundle fails the build.
 import { createHash } from "node:crypto";
@@ -22,6 +24,7 @@ const out = join(here, "dist");
 const web = join(here, "..", "web");
 
 const win = process.argv.includes("--win");
+const mac = process.argv.includes("--mac");
 
 const pkg = JSON.parse(await readFile(join(here, "package.json"), "utf8"));
 await rm(out, { recursive: true, force: true });
@@ -138,6 +141,7 @@ if (failures.length) {
 console.warn(`desktop ${pkg.version} built into dist/`);
 
 if (win) await packageWindows(results);
+if (mac) await packageMac(results);
 
 /** Third-party packages bundled into the app, with their licence texts (task 26.1). */
 async function notices(metafiles) {
@@ -251,5 +255,79 @@ async function packageWindows(metafiles) {
         .digest("hex");
       await writeFile(join(here, "release", `${f}.sha256`), `${hash}  ${f}\n`);
       console.warn(`installer: release/${f}\nsha256: ${hash}`);
+    }
+}
+
+/**
+ * The macOS disk images: the same staged app as Windows, a .dmg per architecture, unsigned
+ * (without an Apple Developer ID, Gatekeeper asks: right-click the app, then Open). The
+ * microphone and screen-recording prompts explain why they're needed.
+ */
+async function packageMac(metafiles) {
+  const { build: builder, Platform, Arch } = await import("electron-builder");
+  const stage = join(here, "release", "app");
+  await rm(join(here, "release"), { recursive: true, force: true });
+  await mkdir(stage, { recursive: true });
+  await cp(out, join(stage, "dist"), { recursive: true });
+  await writeFile(
+    join(stage, "package.json"),
+    JSON.stringify(
+      {
+        name: "kiviro",
+        productName: "Kiviro",
+        version: pkg.version,
+        description: "Kiviro: interview copilot for the desktop.",
+        author: "Kiviro",
+        license: pkg.license,
+        main: "dist/main.cjs",
+      },
+      null,
+      2,
+    ),
+  );
+  await writeFile(join(stage, "THIRD_PARTY_NOTICES.txt"), await notices(metafiles));
+  await builder({
+    projectDir: stage,
+    targets: Platform.MAC.createTarget(["dmg"], Arch.x64, Arch.arm64),
+    publish: "never",
+    config: {
+      appId: "app.kiviro.desktop",
+      productName: "Kiviro",
+      artifactName: "Kiviro-${version}-${arch}.${ext}",
+      directories: { output: join(here, "release") },
+      files: ["dist/**/*", "package.json", "THIRD_PARTY_NOTICES.txt"],
+      extraResources: [{ from: "THIRD_PARTY_NOTICES.txt", to: "THIRD_PARTY_NOTICES.txt" }],
+      electronVersion: JSON.parse(
+        await readFile(join(here, "node_modules", "electron", "package.json"), "utf8"),
+      ).version,
+      npmRebuild: false,
+      asar: true,
+      protocols: [{ name: "Kiviro", schemes: ["kiviro"] }],
+      mac: {
+        icon: join(here, "build-assets", "icon-1024.png"),
+        category: "public.app-category.business",
+        identity: null, // unsigned until there's an Apple Developer ID
+        extendInfo: {
+          NSMicrophoneUsageDescription:
+            "Kiviro transcribes the interview after the candidate is told and agrees.",
+          NSAudioCaptureUsageDescription:
+            "Kiviro hears the call's audio (the candidate) to transcribe the interview.",
+        },
+      },
+      dmg: { title: "Kiviro ${version}" },
+    },
+  });
+  for (const f of await readdir(join(here, "release")))
+    if (f.endsWith(".dmg")) {
+      const hash = createHash("sha256")
+        .update(await readFile(join(here, "release", f)))
+        .digest("hex");
+      await writeFile(
+        join(here, "release", `${f}.sha256`),
+        `${hash}  ${f}
+`,
+      );
+      console.warn(`disk image: release/${f}
+sha256: ${hash}`);
     }
 }

@@ -14,7 +14,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "node build.mjs && playwright test -c playwright.config.ts",
-    "build:win": "node build.mjs --win"
+    "build:win": "node build.mjs --win",
+    "build:mac": "node build.mjs --mac"
   },
   "dependencies": {
     "@ii/shared": "workspace:*",

@@ -28,6 +28,11 @@ jobs:
       - run: pnpm --filter @ii/desktop test
       - run: pnpm licenses:check
       - run: pnpm --filter @ii/desktop build:win
+        env:
+          # The servers the installed app talks to (D38): repository variables, set once the
+          # deployment exists. Empty means the local stack (localhost).
+          DESKTOP_API_URL: ${{ vars.DESKTOP_API_URL }}
+          DESKTOP_REALTIME_URL: ${{ vars.DESKTOP_REALTIME_URL }}
       - uses: actions/upload-artifact@v4
         with:
           name: kiviro-windows-installer
@@ -53,3 +58,43 @@ jobs:
               --notes "Windows installer (unsigned, per-user). Check the SHA-256 file before installing."
           fi
           gh release upload "$TAG" apps/desktop/release/*.exe apps/desktop/release/*.sha256 --clobber
+
+  # The macOS disk images (Intel and Apple Silicon), unsigned. Needs a Mac runner: electron-builder
+  # can't make a .dmg elsewhere. Waits for the Windows job, which creates the draft release.
+  mac:
+    needs: windows
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ii/desktop typecheck
+      - run: pnpm --filter @ii/desktop test
+      - run: pnpm --filter @ii/desktop build:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          DESKTOP_API_URL: ${{ vars.DESKTOP_API_URL }}
+          DESKTOP_REALTIME_URL: ${{ vars.DESKTOP_REALTIME_URL }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kiviro-macos-disk-images
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.dmg.sha256
+          if-no-files-found: error
+      - name: Attach to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          if [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" != "true" ]; then
+            echo "Release $TAG is already published; refusing to replace its files." >&2
+            exit 1
+          fi
+          gh release upload "$TAG" apps/desktop/release/*.dmg apps/desktop/release/*.dmg.sha256 --clobber
