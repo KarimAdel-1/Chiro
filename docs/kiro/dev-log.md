@@ -850,3 +850,10 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - The classifier prompt's sentence about the blocklist isn't true outside English. It needs new prompt versions and a paid eval run.
   - Hiring managers see the AI's verdicts after approval (a product decision).
   - Production deployment, backups, the CI production build, and the sample-data dashboard and "Ask Copilot" screens.
+
+### 2026-11-26 · The app's screens in five languages
+
+- **What changed:** the web app's screens (dashboard, interviews, practice room, review and report, candidates, roles, rubric, policy, settings, sign-in and invitations) read their words from `apps/web/messages/{en,es,fr,ar,de}.json` through next-intl. The language is a cookie set from the account menu, falling back to the browser's language, then English; URLs don't change. Arabic lays the app out right to left and uses IBM Plex Sans Arabic beside Geist. The marketing site stays English.
+- **Details:** dates and "Today/Tomorrow" follow the UI language; default stage and round names translate until someone renames them; the live panels shared with the desktop app take their words from a provider, so the desktop app stays English. A key missing in a translation shows the English text.
+- **Checks:** 1,275 strings per language; every message formats in all five locales (a script runs each through the ICU formatter); unit tests render components with the English messages; screenshots of the dashboard in Arabic and the interviews page in Spanish. Translations were written by hand, no paid calls.
+- **Not translated:** AI-written content (it follows the interview language, ADR-029), workspace data, audit-log descriptions and API error messages.
