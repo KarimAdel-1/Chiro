@@ -900,3 +900,28 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **D39:** reports are visible and downloadable before approval, marked "AI report · not reviewed yet".
 - **Research:** `docs/architecture/research-2026-11-29.md` covers transcription and diarization options, the Kanban library, scroll containment, and external sourcing (no LinkedIn scraping; a consented, partner-based plan).
 - **Tests:** web unit 98, AI 285, all passing. Two review-screen tests and the audit allow-list were stale after earlier changes (ADR-030, ADR-032) and were brought up to date.
+
+### 2026-11-29 · Fewer tokens, cleaner live transcript, simulated candidates' CVs, every screen in the chosen language
+
+- **ADR-035, token use:**
+  - Prompt caching fixed. OpenAI's default cache point sits at a prompt's changing end, so nothing was reused; explicit points after the stable part now serve 99% of repeat input from cache. They're sent to gpt-5.6+ only, because gpt-5-nano rejected them (this broke the safety check until fixed).
+  - One call for all competencies.
+  - Cheaper tier for the report checker, the communication rating and the speaker split.
+  - Candidate-only text for the CV and policy checks.
+  - Flex tier for worker jobs.
+  - Owner's Arabic interview: analysis $0.195 to $0.107, final transcript $0.194 to $0.148, speaker labels 99% unchanged, verdicts consistent.
+- **Quality fixes found by the recording runs:**
+  - The final transcript reserved a flat $3 and was refused by the daily limit on busy days; it now reserves by length.
+  - Quotes now match through punctuation (dropped quotes on the Arabic run went from 4 to 0).
+  - Exchanges that start on a candidate line get their question.
+- **Live transcript:** one label per line, "You" or "Candidate"; clicking the label switches the speaker.
+- **Practice:**
+  - "Make the candidate harder (optional)" replaces "Weak spots to include".
+  - Simulated candidates have a full one-page CV (prompt v2), shown with "View CV" in the owner's template layout and marked as not a real person.
+- **Languages:**
+  - The interviews board showed raw keys after the Kanban's messages replaced it; restored.
+  - A key check (now a unit test) finds unused, missing and untranslated keys.
+  - Hard-coded English translated: tab titles, sign-in page, labels.
+  - API errors follow the UI language (49 codes).
+  - An overflow sweep over 10 pages × 5 languages × desktop and phone found one issue (wrapping fixed).
+- **D40:** no desktop download link in the app; the installer is shared from GitHub by the owner.
