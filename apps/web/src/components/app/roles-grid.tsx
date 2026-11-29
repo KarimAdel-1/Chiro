@@ -1,6 +1,7 @@
 "use client";
 
 import type { JobRoleStatus } from "@ii/shared";
+import { GhostEmpty } from "./ghost-empty";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -168,16 +169,9 @@ export function RolesGrid({
         </AnimatePresence>
       </motion.ul>
       {roles.length === 0 ? (
-        <div className="py-14 text-center text-[13px] text-subtle">
-          {filtered ? (
-            <p>{tr("noMatch")}</p>
-          ) : (
-            <div className="flex flex-col items-center gap-4">
-              <p>{tr("none")}</p>
-              {emptyAction}
-            </div>
-          )}
-        </div>
+        <GhostEmpty action={filtered ? undefined : emptyAction}>
+          {filtered ? tr("noMatch") : tr("none")}
+        </GhostEmpty>
       ) : null}
     </div>
   );

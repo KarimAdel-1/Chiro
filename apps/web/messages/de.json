@@ -100,7 +100,7 @@
     "schedule": "Terminplan",
     "openInterviews": "Interviews öffnen",
     "all": "Alle",
-    "nothingScheduled": "Nichts geplant.",
+    "nothingScheduled": "Nichts geplant. Selbst Geister führen einen Kalender.",
     "thisWeek": "Diese Woche",
     "lastWeek": "Letzte Woche",
     "nextOn": "Nächster: {day}"
@@ -149,7 +149,7 @@
       "done": "Abgeschlossen"
     },
     "empty": {
-      "upcoming": "Keine Interviews geplant.",
+      "upcoming": "Keine Interviews geplant. Der Kalender ist still wie eine Gruft.",
       "review": "Nichts zu prüfen. Interviews erscheinen hier nach der Sitzung.",
       "done": "Noch keine abgeschlossenen Interviews."
     },
@@ -403,7 +403,7 @@
     "leftOut": "Von den Prüfungen ausgeschlossen:",
     "confirmedScore": "Bestätigte Punktzahl",
     "confirmedOf": "{n} von {total} Einstufungen bestätigt",
-    "analysing": "Das Interview wird analysiert. Das dauert meist eine Minute.",
+    "analysing": "Wir hören das Interview noch einmal durch. Das dauert meist eine Minute.",
     "didntFinish": "Die Analyse wurde nicht abgeschlossen.",
     "tryAgainDot": "Versuche es erneut.",
     "failure": {
@@ -585,8 +585,8 @@
     "searchPlaceholder": "Nach Name oder Stelle suchen",
     "removeRole": "Stellenfilter entfernen",
     "noRole": "Noch keine Stelle",
-    "noMatch": "Keine passenden Kandidaten.",
-    "none": "Noch keine Kandidaten.",
+    "noMatch": "Niemand passt. Der Geist hat in jeder Ecke gesucht; versuch eine andere Suche.",
+    "none": "Noch spukt hier keine Kandidatin und kein Kandidat. Füge jemanden hinzu.",
     "selectAll": "Alle auswählen",
     "name": "Name",
     "sortScore": "Nach bestätigter Punktzahl sortieren",
@@ -733,7 +733,7 @@
     "aiGenerated": "Von KI erstellt",
     "cites": "Zitiert die Zeile im Lebenslauf, auf die es sich stützt",
     "notAnalysed": "Noch nicht analysiert. Chiro vergleicht den Lebenslauf mit jeder Anforderung, sobald er gelesen ist, und zitiert die Zeile, auf die es sich stützt.",
-    "analysing": "Der Lebenslauf wird für diese Stelle analysiert…",
+    "analysing": "Wir spüren auf, wie der Lebenslauf zur Rolle passt …",
     "starting": "Wird gestartet…",
     "again": "Erneut analysieren",
     "analyse": "Lebenslauf für diese Stelle analysieren"
@@ -774,7 +774,7 @@
     "lastGenerated": "Zuletzt erstellt",
     "seededCites": "Jeder Punkt nennt seine Quelle; du entscheidest, was du fragst.",
     "aiCites": "KI-Entwürfe nennen ihre Quellen; du entscheidest, was du fragst.",
-    "generating": "Der Plan wird erstellt. Er erscheint hier, sobald er fertig ist; du kannst diese Seite verlassen.",
+    "generating": "Der Plan wird zusammengenäht. Er erscheint hier, sobald er fertig ist; du kannst die Seite verlassen.",
     "mixOff": "Die Aufteilung zwischen technischen und verhaltensbasierten Fragen weicht um mehr als eine Frage von deiner Wahl ab.",
     "cvVsReq": "Lebenslauf vs. Anforderungen",
     "cvVsReqSub": "Wie der Lebenslauf jede Anforderung abdeckt",
@@ -908,8 +908,8 @@
     "competencies": "{n, plural, one {# Kompetenz} other {# Kompetenzen}}",
     "noRubric": "Noch kein Raster",
     "candidatesFor": "Kandidaten für {title}",
-    "noMatch": "Keine passenden Stellen.",
-    "none": "Noch keine Stellen. Lege eine an, um Kandidaten hinzuzufügen."
+    "noMatch": "Keine Rolle passt. Versuch eine andere Suche.",
+    "none": "Noch keine Rollen. Lege eine an und füge Personen hinzu."
   },
   "role": {
     "title": "Stelle",
@@ -1221,7 +1221,7 @@
     "groundedBadge": "Antworten aus den Daten deines Workspace",
     "failed": "Das konnte ich gerade nicht beantworten. Versuch es noch einmal oder frag anders.",
     "busy": "Zu viele Fragen in kurzer Zeit. Warte eine Minute und versuch es erneut.",
-    "thinking": "Copilot sieht sich deine Daten an",
+    "thinking": "Copilot ortet deine Daten per Echo …",
     "moveProposal": "{name} nach {stage} verschieben?",
     "confirmMove": "Verschieben bestätigen",
     "moving": "Wird verschoben …",
@@ -1238,7 +1238,7 @@
       "draft": "Entwurf",
       "approved": "Freigegeben"
     },
-    "none": "Noch keine Berichte. Nach einem Interview wird die Prüfung hier entworfen, damit der Interviewer sie bestätigt.",
+    "none": "Noch keine Berichte. Nach einem Interview wird die Auswertung hier entworfen und bestätigt.",
     "emptyTab": "In diesem Tab ist nichts.",
     "version": "Version {v}",
     "updated": "Aktualisiert"
@@ -1506,7 +1506,7 @@
     "resend": "Link erneut senden"
   },
   "error": {
-    "title": "Diese Seite konnte nicht geladen werden",
+    "title": "Etwas hat diese Seite erschreckt",
     "body": "Versuche es erneut. Wenn es weiterhin passiert, wende dich an den Support",
     "reference": "mit der Referenz <code>{ref}</code>",
     "retry": "Erneut versuchen"
@@ -1607,5 +1607,17 @@
     "skills": "Kenntnisse",
     "languages": "Sprachen",
     "certificates": "Zertifikate"
+  },
+  "notFound": {
+    "title": "Diese Seite ist im Nebel verschwunden",
+    "body": "Vielleicht wurde sie verschoben, oder du hast keinen Zugriff.",
+    "home": "Zur Startseite",
+    "app": "App öffnen"
+  },
+  "rootError": {
+    "title": "Etwas hat die App erschreckt",
+    "body": "Versuch es erneut. Wenn es wieder passiert, wende dich an den Support",
+    "ref": "mit der Referenz",
+    "retry": "Erneut versuchen"
   }
 }

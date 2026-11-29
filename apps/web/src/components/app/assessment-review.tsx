@@ -1,6 +1,7 @@
 "use client";
 
 import { LEVEL_POINTS, RATING_LEVELS, type RatingLevel } from "@ii/shared";
+import { BatLoader } from "@ii/ui";
 import type { AnswerVerdict } from "@ii/validation";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
@@ -417,14 +418,7 @@ function StatePanel({
   return (
     <Panel className="p-6 sm:p-8">
       {s === "queued" || s === "running" ? (
-        <div className="flex items-center gap-3 text-[14px]">
-          <motion.span
-            className="h-4 w-4 rounded-full border-2 border-ink/20 border-t-ink"
-            animate={{ rotate: 360 }}
-            transition={{ repeat: Infinity, duration: 0.9, ease: "linear" }}
-          />
-          {t("analysing")}
-        </div>
+        <BatLoader label={t("analysing")} />
       ) : s === "failed" ? (
         <div className="grid gap-3 text-[14px]">
           <p>

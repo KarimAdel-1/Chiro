@@ -100,7 +100,7 @@
     "schedule": "Schedule",
     "openInterviews": "Open interviews",
     "all": "All",
-    "nothingScheduled": "Nothing scheduled.",
+    "nothingScheduled": "Nothing scheduled. Even ghosts keep a calendar.",
     "thisWeek": "This week",
     "lastWeek": "Last week",
     "nextOn": "Next: {day}"
@@ -149,7 +149,7 @@
       "done": "Completed"
     },
     "empty": {
-      "upcoming": "No interviews scheduled.",
+      "upcoming": "No interviews scheduled. The calendar is quiet as a crypt.",
       "review": "Nothing to review. Interviews appear here after the session.",
       "done": "No completed interviews yet."
     },
@@ -403,7 +403,7 @@
     "leftOut": "Left out by the checks:",
     "confirmedScore": "Confirmed score",
     "confirmedOf": "{n} of {total} ratings confirmed",
-    "analysing": "Analysing the interview. This usually takes a minute.",
+    "analysing": "Listening back through the interview. This usually takes a minute.",
     "didntFinish": "The analysis didn't finish.",
     "tryAgainDot": "Try again.",
     "failure": {
@@ -585,8 +585,8 @@
     "searchPlaceholder": "Search by name or role",
     "removeRole": "Remove role filter",
     "noRole": "No role yet",
-    "noMatch": "No candidates match.",
-    "none": "No candidates yet.",
+    "noMatch": "No one matches. The ghost checked every corner; try another search.",
+    "none": "No candidates haunting this list yet. Add one to get started.",
     "selectAll": "Select all",
     "name": "Name",
     "sortScore": "Sort by confirmed score",
@@ -733,7 +733,7 @@
     "aiGenerated": "AI generated",
     "cites": "Cites the CV line it relies on",
     "notAnalysed": "Not analysed yet. Chiro compares the CV with each requirement as soon as the CV is read, citing the CV line it relies on.",
-    "analysing": "Analysing the CV against this role…",
+    "analysing": "Sniffing out how the CV fits this role…",
     "starting": "Starting…",
     "again": "Analyse again",
     "analyse": "Analyse CV against this role"
@@ -774,7 +774,7 @@
     "lastGenerated": "Last generated",
     "seededCites": "Every item cites its source; you decide what to ask.",
     "aiCites": "AI drafts cite their sources; you decide what to ask.",
-    "generating": "The plan is being generated. It appears here when it's ready; you can leave this page.",
+    "generating": "Stitching the plan together. It appears here when it’s ready; you can leave this page.",
     "mixOff": "The technical and behavioural split is off by more than one question from what you chose.",
     "cvVsReq": "CV vs requirements",
     "cvVsReqSub": "How the CV covers each requirement",
@@ -908,8 +908,8 @@
     "competencies": "{n, plural, one {# competency} other {# competencies}}",
     "noRubric": "No rubric yet",
     "candidatesFor": "candidates for {title}",
-    "noMatch": "No roles match.",
-    "none": "No roles yet. Create one to start adding candidates."
+    "noMatch": "No roles match. Try another search.",
+    "none": "No roles yet. Create one and start adding candidates."
   },
   "role": {
     "title": "Role",
@@ -1221,7 +1221,7 @@
     "groundedBadge": "Answers from your workspace's data",
     "failed": "I couldn't answer that just now. Try again, or ask it another way.",
     "busy": "Too many questions in a short time. Wait a minute and try again.",
-    "thinking": "Copilot is looking at your data",
+    "thinking": "Echolocating through your data…",
     "moveProposal": "Move {name} to {stage}?",
     "confirmMove": "Confirm move",
     "moving": "Moving…",
@@ -1506,7 +1506,7 @@
     "resend": "Resend link"
   },
   "error": {
-    "title": "This page couldn't load",
+    "title": "Something spooked this page",
     "body": "Try again. If it keeps happening, contact support",
     "reference": "with reference <code>{ref}</code>",
     "retry": "Try again"
@@ -1607,5 +1607,17 @@
     "skills": "Skills",
     "languages": "Languages",
     "certificates": "Certificates"
+  },
+  "notFound": {
+    "title": "This page vanished into the fog",
+    "body": "It may have moved, or you may not have access to it.",
+    "home": "Go home",
+    "app": "Open the app"
+  },
+  "rootError": {
+    "title": "Something spooked the app",
+    "body": "Try again. If it keeps happening, contact support",
+    "ref": "with reference",
+    "retry": "Try again"
   }
 }

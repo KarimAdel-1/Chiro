@@ -100,7 +100,7 @@
     "schedule": "Agenda",
     "openInterviews": "Abrir entrevistas",
     "all": "Todas",
-    "nothingScheduled": "Nada programado.",
+    "nothingScheduled": "Nada programado. Hasta los fantasmas llevan agenda.",
     "thisWeek": "Esta semana",
     "lastWeek": "Semana pasada",
     "nextOn": "Siguiente: {day}"
@@ -149,8 +149,8 @@
       "done": "Completadas"
     },
     "empty": {
-      "upcoming": "No hay entrevistas programadas.",
-      "review": "Nada que revisar. Las entrevistas aparecen aquí después de la sesión.",
+      "upcoming": "No hay entrevistas programadas. La agenda está callada como una cripta.",
+      "review": "Nada que revisar. Las entrevistas aparecen aquí tras la sesión.",
       "done": "Aún no hay entrevistas completadas."
     },
     "noInterviewer": "Sin entrevistador asignado",
@@ -403,7 +403,7 @@
     "leftOut": "Excluido por las comprobaciones:",
     "confirmedScore": "Puntuación confirmada",
     "confirmedOf": "{n} de {total} calificaciones confirmadas",
-    "analysing": "Analizando la entrevista. Suele tardar un minuto.",
+    "analysing": "Volvemos a escuchar la entrevista. Suele tardar un minuto.",
     "didntFinish": "El análisis no terminó.",
     "tryAgainDot": "Inténtalo de nuevo.",
     "failure": {
@@ -585,8 +585,8 @@
     "searchPlaceholder": "Buscar por nombre o puesto",
     "removeRole": "Quitar el filtro de puesto",
     "noRole": "Aún sin puesto",
-    "noMatch": "Ningún candidato coincide.",
-    "none": "Aún no hay candidatos.",
+    "noMatch": "Nadie coincide. El fantasma buscó en cada rincón; prueba otra búsqueda.",
+    "none": "Todavía no hay candidatos rondando esta lista. Añade uno para empezar.",
     "selectAll": "Seleccionar todos",
     "name": "Nombre",
     "sortScore": "Ordenar por puntuación confirmada",
@@ -733,7 +733,7 @@
     "aiGenerated": "Generado por IA",
     "cites": "Cita la línea del CV en la que se basa",
     "notAnalysed": "Aún sin analizar. Chiro compara el CV con cada requisito en cuanto lo lee y cita la línea del CV en la que se basa.",
-    "analysing": "Analizando el CV frente a este puesto…",
+    "analysing": "Rastreando cómo encaja el CV en este puesto…",
     "starting": "Iniciando…",
     "again": "Analizar de nuevo",
     "analyse": "Analizar el CV frente a este puesto"
@@ -774,7 +774,7 @@
     "lastGenerated": "Generado por última vez",
     "seededCites": "Cada elemento cita su fuente; tú decides qué preguntar.",
     "aiCites": "Los borradores de la IA citan sus fuentes; tú decides qué preguntar.",
-    "generating": "Se está generando el plan. Aparecerá aquí cuando esté listo; puedes salir de esta página.",
+    "generating": "Cosiendo el plan. Aparecerá aquí cuando esté listo; puedes salir de esta página.",
     "mixOff": "El reparto entre preguntas técnicas y conductuales se desvía en más de una pregunta de lo que elegiste.",
     "cvVsReq": "CV frente a requisitos",
     "cvVsReqSub": "Cómo cubre el CV cada requisito",
@@ -908,8 +908,8 @@
     "competencies": "{n, plural, one {# competencia} other {# competencias}}",
     "noRubric": "Aún sin rúbrica",
     "candidatesFor": "candidatos para {title}",
-    "noMatch": "Ningún puesto coincide.",
-    "none": "Aún no hay puestos. Crea uno para empezar a añadir candidatos."
+    "noMatch": "Ningún puesto coincide. Prueba otra búsqueda.",
+    "none": "Aún no hay puestos. Crea uno y empieza a añadir candidatos."
   },
   "role": {
     "title": "Puesto",
@@ -1221,7 +1221,7 @@
     "groundedBadge": "Respuestas con los datos de tu espacio",
     "failed": "No pude responder ahora. Inténtalo de nuevo o pregúntalo de otra forma.",
     "busy": "Demasiadas preguntas en poco tiempo. Espera un minuto y vuelve a intentarlo.",
-    "thinking": "Copilot está revisando tus datos",
+    "thinking": "Copilot ecolocaliza tus datos…",
     "moveProposal": "¿Mover a {name} a {stage}?",
     "confirmMove": "Confirmar",
     "moving": "Moviendo…",
@@ -1238,8 +1238,8 @@
       "draft": "Borrador",
       "approved": "Aprobado"
     },
-    "none": "Aún no hay informes. Tras una entrevista, su revisión se redacta aquí para que el entrevistador la confirme.",
-    "emptyTab": "Nada en esta pestaña.",
+    "none": "Aún no hay informes. Tras una entrevista, su revisión se redacta aquí para que la confirme el entrevistador.",
+    "emptyTab": "No hay nada en esta pestaña.",
     "version": "versión {v}",
     "updated": "Actualizado"
   },
@@ -1506,7 +1506,7 @@
     "resend": "Reenviar el enlace"
   },
   "error": {
-    "title": "Esta página no se pudo cargar",
+    "title": "Algo asustó a esta página",
     "body": "Inténtalo de nuevo. Si sigue ocurriendo, contacta con soporte",
     "reference": "con la referencia <code>{ref}</code>",
     "retry": "Reintentar"
@@ -1607,5 +1607,17 @@
     "skills": "Habilidades",
     "languages": "Idiomas",
     "certificates": "Certificados"
+  },
+  "notFound": {
+    "title": "Esta página se desvaneció en la niebla",
+    "body": "Puede que se haya movido o que no tengas acceso.",
+    "home": "Ir al inicio",
+    "app": "Abrir la aplicación"
+  },
+  "rootError": {
+    "title": "Algo asustó a la aplicación",
+    "body": "Inténtalo de nuevo. Si vuelve a pasar, contacta con soporte",
+    "ref": "con la referencia",
+    "retry": "Intentar de nuevo"
   }
 }

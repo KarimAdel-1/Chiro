@@ -100,7 +100,7 @@
     "schedule": "Agenda",
     "openInterviews": "Ouvrir les entretiens",
     "all": "Tous",
-    "nothingScheduled": "Rien de prévu.",
+    "nothingScheduled": "Rien de prévu. Même les fantômes tiennent un agenda.",
     "thisWeek": "Cette semaine",
     "lastWeek": "Semaine dernière",
     "nextOn": "Suivant : {day}"
@@ -149,9 +149,9 @@
       "done": "Terminés"
     },
     "empty": {
-      "upcoming": "Aucun entretien planifié.",
-      "review": "Rien à relire. Les entretiens apparaissent ici après la session.",
-      "done": "Aucun entretien terminé pour l'instant."
+      "upcoming": "Aucun entretien prévu. L’agenda est calme comme une crypte.",
+      "review": "Rien à évaluer. Les entretiens apparaissent ici après la session.",
+      "done": "Aucun entretien terminé pour l’instant."
     },
     "noInterviewer": "Aucun recruteur assigné",
     "minutes": "{n} min",
@@ -403,7 +403,7 @@
     "leftOut": "Écarté par les contrôles :",
     "confirmedScore": "Score confirmé",
     "confirmedOf": "{n} notes confirmées sur {total}",
-    "analysing": "Analyse de l'entretien. Cela prend généralement une minute.",
+    "analysing": "Nous réécoutons l’entretien. Cela prend généralement une minute.",
     "didntFinish": "L'analyse ne s'est pas terminée.",
     "tryAgainDot": "Réessayez.",
     "failure": {
@@ -585,8 +585,8 @@
     "searchPlaceholder": "Rechercher par nom ou poste",
     "removeRole": "Retirer le filtre de poste",
     "noRole": "Pas encore de poste",
-    "noMatch": "Aucun candidat ne correspond.",
-    "none": "Pas encore de candidats.",
+    "noMatch": "Personne ne correspond. Le fantôme a fouillé partout ; essayez une autre recherche.",
+    "none": "Aucun candidat ne hante encore cette liste. Ajoutez-en un pour commencer.",
     "selectAll": "Tout sélectionner",
     "name": "Nom",
     "sortScore": "Trier par score confirmé",
@@ -733,7 +733,7 @@
     "aiGenerated": "Généré par l'IA",
     "cites": "Cite la ligne du CV sur laquelle il s'appuie",
     "notAnalysed": "Pas encore analysé. Chiro compare le CV à chaque exigence dès qu'il l'a lu, en citant la ligne du CV sur laquelle il s'appuie.",
-    "analysing": "Analyse du CV pour ce poste…",
+    "analysing": "Nous flairons l’adéquation du CV avec ce poste…",
     "starting": "Démarrage…",
     "again": "Analyser à nouveau",
     "analyse": "Analyser le CV pour ce poste"
@@ -774,7 +774,7 @@
     "lastGenerated": "Dernière génération",
     "seededCites": "Chaque élément cite sa source ; c'est vous qui décidez quoi demander.",
     "aiCites": "Les brouillons de l'IA citent leurs sources ; c'est vous qui décidez quoi demander.",
-    "generating": "Le plan est en cours de génération. Il apparaîtra ici une fois prêt ; vous pouvez quitter cette page.",
+    "generating": "Nous assemblons le plan, point par point. Il apparaîtra ici une fois prêt ; vous pouvez quitter la page.",
     "mixOff": "La répartition entre questions techniques et comportementales s'écarte de plus d'une question de votre choix.",
     "cvVsReq": "CV et exigences",
     "cvVsReqSub": "Comment le CV couvre chaque exigence",
@@ -908,8 +908,8 @@
     "competencies": "{n, plural, one {# compétence} other {# compétences}}",
     "noRubric": "Pas encore de grille",
     "candidatesFor": "candidats pour {title}",
-    "noMatch": "Aucun poste ne correspond.",
-    "none": "Pas encore de poste. Créez-en un pour commencer à ajouter des candidats."
+    "noMatch": "Aucun poste ne correspond. Essayez une autre recherche.",
+    "none": "Aucun poste pour l’instant. Créez-en un et ajoutez des candidats."
   },
   "role": {
     "title": "Poste",
@@ -1221,7 +1221,7 @@
     "groundedBadge": "Réponses tirées des données de votre espace",
     "failed": "Je n’ai pas pu répondre pour l’instant. Réessayez ou formulez autrement.",
     "busy": "Trop de questions en peu de temps. Attendez une minute et réessayez.",
-    "thinking": "Copilot consulte vos données",
+    "thinking": "Copilot écholocalise vos données…",
     "moveProposal": "Déplacer {name} vers {stage} ?",
     "confirmMove": "Confirmer",
     "moving": "Déplacement…",
@@ -1238,7 +1238,7 @@
       "draft": "Brouillon",
       "approved": "Approuvé"
     },
-    "none": "Pas encore de rapports. Après un entretien, sa relecture est rédigée ici pour que le recruteur la confirme.",
+    "none": "Aucun rapport pour l’instant. Après un entretien, son bilan est rédigé ici pour que l’intervieweur le confirme.",
     "emptyTab": "Rien dans cet onglet.",
     "version": "version {v}",
     "updated": "Mis à jour"
@@ -1506,7 +1506,7 @@
     "resend": "Renvoyer le lien"
   },
   "error": {
-    "title": "Cette page n'a pas pu se charger",
+    "title": "Quelque chose a effrayé cette page",
     "body": "Réessayez. Si le problème persiste, contactez le support",
     "reference": "avec la référence <code>{ref}</code>",
     "retry": "Réessayer"
@@ -1607,5 +1607,17 @@
     "skills": "Compétences",
     "languages": "Langues",
     "certificates": "Certifications"
+  },
+  "notFound": {
+    "title": "Cette page s’est évanouie dans le brouillard",
+    "body": "Elle a peut-être été déplacée, ou vous n’y avez pas accès.",
+    "home": "Accueil",
+    "app": "Ouvrir l’application"
+  },
+  "rootError": {
+    "title": "Quelque chose a effrayé l’application",
+    "body": "Réessayez. Si cela se reproduit, contactez le support",
+    "ref": "avec la référence",
+    "retry": "Réessayer"
   }
 }

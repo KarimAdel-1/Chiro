@@ -1,6 +1,7 @@
 "use client";
 
 import { ANCHOR_LABELS, PLAN_QUESTION_LIMIT } from "@ii/shared";
+import { BatLoader } from "@ii/ui";
 import type {
   CoverageEntry,
   KeyPoint,
@@ -192,12 +193,7 @@ export function PrepPlan({
           {prepStatus.status === "failed" ? (
             <FormError>{prepErrorMessage(prepStatus.errorCode)}</FormError>
           ) : null}
-          {busy ? (
-            <p role="status" className="flex items-center gap-2 text-[13px] text-muted">
-              <span className="h-2 w-2 animate-pulse-soft rounded-full bg-accent" />
-              {t("generating")}
-            </p>
-          ) : null}
+          {busy ? <BatLoader size="sm" label={t("generating")} /> : null}
           {plan.generation?.mixOff ? (
             <p className="text-[12.5px] text-subtle">{t("mixOff")}</p>
           ) : null}

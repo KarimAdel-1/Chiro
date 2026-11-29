@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import { GhostEmpty } from "./ghost-empty";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -251,17 +252,23 @@ export function ScheduleWidget({
 
       <ul className="mt-2 min-h-[132px]">
         {list.length === 0 ? (
-          <li className="flex flex-col items-center gap-2 py-6 text-center text-[12.5px] text-subtle">
-            {t("nothingScheduled")}
-            {nextDay ? (
-              <button
-                type="button"
-                onClick={() => setDay(nextDay.offset)}
-                className="rounded-full border border-line/70 bg-white px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-surface"
-              >
-                {t("nextOn", { day: `${nextDay.weekday} ${nextDay.date}` })}
-              </button>
-            ) : null}
+          <li>
+            <GhostEmpty
+              compact
+              action={
+                nextDay ? (
+                  <button
+                    type="button"
+                    onClick={() => setDay(nextDay.offset)}
+                    className="rounded-full border border-line/70 bg-white px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-surface"
+                  >
+                    {t("nextOn", { day: `${nextDay.weekday} ${nextDay.date}` })}
+                  </button>
+                ) : undefined
+              }
+            >
+              {t("nothingScheduled")}
+            </GhostEmpty>
           </li>
         ) : (
           list.map((i, idx) => (

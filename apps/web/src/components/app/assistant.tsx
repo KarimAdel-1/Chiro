@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { BatLoader } from "@ii/ui";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -338,19 +339,9 @@ export function Assistant({
                   </motion.li>
                 ))}
                 {typing ? (
-                  <li className="flex gap-3" aria-label={t("thinking")}>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-aurora text-white">
-                      <Icon name="spark" className="h-4 w-4" />
-                    </span>
-                    <span className="flex items-center gap-1 rounded-[20px] bg-white/90 px-4 py-3">
-                      {[0, 1, 2].map((d) => (
-                        <motion.span
-                          key={d}
-                          className="h-1.5 w-1.5 rounded-full bg-muted"
-                          animate={{ opacity: [0.3, 1, 0.3] }}
-                          transition={{ duration: 1, repeat: Infinity, delay: d * 0.15 }}
-                        />
-                      ))}
+                  <li className="flex gap-3">
+                    <span className="rounded-[20px] bg-white/90 px-4 py-3">
+                      <BatLoader size="sm" label={t("thinking")} />
                     </span>
                   </li>
                 ) : null}

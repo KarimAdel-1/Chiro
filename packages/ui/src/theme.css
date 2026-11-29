@@ -240,3 +240,17 @@ select:focus-visible {
     opacity: 0;
   }
 }
+
+/* Chiro's ghost guide drifts up and down. */
+.chiro-float {
+  animation: chiro-float 3.2s ease-in-out infinite;
+}
+@keyframes chiro-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10%);
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { GhostEmpty } from "./ghost-empty";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -127,13 +128,13 @@ export function InterviewBoard({
             );
           })}
           {list.length === 0 ? (
-            <p className="py-14 text-center text-[13px] text-subtle">
+            <GhostEmpty>
               {tab === "upcoming"
                 ? tr("empty.upcoming")
                 : tab === "review"
                   ? tr("empty.review")
                   : tr("empty.done")}
-            </p>
+            </GhostEmpty>
           ) : null}
         </motion.div>
       </AnimatePresence>

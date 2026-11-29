@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BatLoader } from "@ii/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
@@ -97,7 +98,7 @@ export function AssessmentCard({
               : tr("didntFinish")}
           </p>
         ) : s === "queued" || s === "running" ? (
-          <p className="text-[13px] text-muted">{tr("analysing")}</p>
+          <BatLoader size="sm" label={tr("analysing")} />
         ) : (
           <p className="text-[13px] text-muted">
             {payload.canStart ? tr("noAnalysis") : t("appears")}

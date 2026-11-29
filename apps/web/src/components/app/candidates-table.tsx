@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { GhostEmpty } from "./ghost-empty";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
@@ -227,8 +228,8 @@ export function CandidatesTable({
             </li>
           ))}
           {rows.length === 0 ? (
-            <li className="py-12 text-center text-[13px] text-subtle">
-              {filtered ? t("noMatch") : t("none")}
+            <li>
+              <GhostEmpty>{filtered ? t("noMatch") : t("none")}</GhostEmpty>
             </li>
           ) : null}
         </ul>
@@ -331,9 +332,7 @@ export function CandidatesTable({
             </tbody>
           </table>
           {rows.length === 0 ? (
-            <p className="py-14 text-center text-[13px] text-subtle">
-              {filtered ? t("noMatch") : t("none")}
-            </p>
+            <GhostEmpty>{filtered ? t("noMatch") : t("none")}</GhostEmpty>
           ) : null}
         </div>
       </div>
