@@ -101,6 +101,7 @@ export class AgentExecutor {
       : (parsed.data as PromptVariables);
     const rendered = this.deps.prompts.render(agent.prompt.id, agent.prompt.version, vars, {
       language: ctx.language,
+      ...(agent.cacheBefore ? { cacheBefore: agent.cacheBefore } : {}),
     });
     const prompt = { id: rendered.id, version: rendered.version, hash: rendered.hash };
 
@@ -121,7 +122,9 @@ export class AgentExecutor {
     const tools = agent.tools.length ? this.deps.tools.specs(agent.tools) : undefined;
     const schemaName = agent.id.replace(/[^A-Za-z0-9_-]/g, "_");
     const toolCalls: ToolCallRecord[] = [];
-    let messages: readonly Message[] = [{ role: "user", content: rendered.input }];
+    let messages: readonly Message[] = [
+      { role: "user", content: rendered.input, cacheBreakpointAt: rendered.stableInputChars },
+    ];
 
     for (let iteration = 1; iteration <= agent.maxIterations; iteration++) {
       // Per-call input cap (agent budget): refuse before the gateway estimates cost.

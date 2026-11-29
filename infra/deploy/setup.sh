@@ -46,6 +46,8 @@ LLM_REASONING_FAST=
 LLM_REASONING_BALANCED=
 LLM_REASONING_ADVANCED=
 LLM_REASONING_SMALL=
+# ADR-035: "flex" runs the worker's background AI calls on OpenAI's cheaper, slower tier.
+LLM_BACKGROUND_SERVICE_TIER=flex
 STT_MODEL_REALTIME=
 # The final transcript from the recording (ADR-032), e.g. gpt-transcribe; empty = live only.
 STT_MODEL_BATCH=

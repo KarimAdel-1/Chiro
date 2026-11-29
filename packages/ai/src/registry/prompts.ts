@@ -55,6 +55,11 @@ export type RenderedPrompt = {
   hash: string;
   instructions: string;
   input: string;
+  /**
+   * Prompt caching: how many characters at the start of `input` stay the same from call to call
+   * (everything before the `cacheBefore` variable). Absent when nothing was asked.
+   */
+  stableInputChars?: number;
 };
 
 const INPUT_MARKER = "<!-- input -->";
@@ -184,7 +189,7 @@ export class PromptRegistry {
     id: string,
     version: number,
     vars: PromptVariables,
-    opts: { language?: string } = {},
+    opts: { language?: string; cacheBefore?: string } = {},
   ): RenderedPrompt {
     const t = this.get(id, version);
     const declared = [...t.variables, ...Object.keys(t.untrusted)];
@@ -209,8 +214,17 @@ export class PromptRegistry {
     }
     // One pass over the template: values are never re-scanned, so a value containing "{{x}}"
     // stays literal text.
-    const input =
-      t.input.replace(VAR_RE, (_, name: string) => values[name]!) + languageLine(opts.language);
+    let stableInputChars: number | undefined;
+    let out = "";
+    let last = 0;
+    for (const m of t.input.matchAll(VAR_RE)) {
+      out += t.input.slice(last, m.index);
+      if (opts.cacheBefore && m[1] === opts.cacheBefore && stableInputChars === undefined)
+        stableInputChars = out.length;
+      out += values[m[1]!]!;
+      last = m.index + m[0].length;
+    }
+    const input = out + t.input.slice(last) + languageLine(opts.language);
     return {
       id: t.id,
       version: t.version,
@@ -218,6 +232,7 @@ export class PromptRegistry {
       hash: promptHash(t.instructions, input),
       instructions: t.instructions,
       input,
+      ...(stableInputChars ? { stableInputChars } : {}),
     };
   }
 }

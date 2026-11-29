@@ -59,6 +59,8 @@ export function createAiRuntime(opts: {
   speech?: SpeechDeps;
   /** File transcription of recordings (ADR-032); the worker passes it. */
   transcriber?: TranscriberDeps;
+  /** ADR-035: the provider tier for the worker's background calls (`LLM_BACKGROUND_SERVICE_TIER`). */
+  backgroundServiceTier?: "flex";
   /** Provider tier for live calls (D27, `LLM_LIVE_SERVICE_TIER`). */
   liveServiceTier?: "priority" | "default";
 }): AiRuntime {
@@ -85,6 +87,7 @@ export function createAiRuntime(opts: {
     ledger: new DbUsageLedger(opts.db),
     ...(opts.speech ? { speech: opts.speech } : {}),
     ...(opts.transcriber ? { transcriber: opts.transcriber } : {}),
+    ...(opts.backgroundServiceTier ? { backgroundServiceTier: opts.backgroundServiceTier } : {}),
   });
   const executor = new AgentExecutor({ gateway, agents, prompts, tools });
   const safety = new SafetyFilter({ gateway, prompts });

@@ -270,8 +270,72 @@ export const competencyAssessorAgent: AgentDefinition<AssessorInput, RatingOutpu
   prompt: { id: "assessment.competency", version: 2 },
 };
 
+/* ADR-035: every competency in one call, so the transcript is read once, not once each. */
+
+const CompetenciesInput = z.object({
+  competencies: z.array(
+    z.object({
+      key: z.string(),
+      name: z.string(),
+      description: z.string(),
+      indicators: z.array(z.string()),
+      anchors: z.record(z.string(), z.string()),
+    }),
+  ),
+  answerReview: z.array(z.string()),
+  transcript: z.string(),
+});
+export type CompetenciesInput = z.infer<typeof CompetenciesInput>;
+
+export const CompetenciesOutput = z.object({
+  ratings: z.array(RatingOutputShape.extend({ key: z.string().max(8) })).max(20),
+});
+export type CompetenciesOutput = z.infer<typeof CompetenciesOutput>;
+
+export const competenciesAssessorAgent: AgentDefinition<CompetenciesInput, CompetenciesOutput> = {
+  id: "assessment.competencies_assessor",
+  version: 1,
+  description:
+    "Proposed rubric levels for all of a role's competencies in one call, with quotes for each.",
+  tier: "advanced",
+  prompt: { id: "assessment.competencies", version: 1 },
+  input: CompetenciesInput,
+  output: CompetenciesOutput,
+  tools: [],
+  maxIterations: 1,
+  budget: { maxInputTokens: 24_000, maxOutputTokens: 9_000, maxCostUsd: 0.2 },
+  timeoutMs: 150_000,
+  retry: { maxAttempts: 2 },
+  permissions: [],
+  // The transcript leads the input: a rerun of the same interview reuses it from cache.
+  cacheBefore: "answer_review",
+  promptVariables: (i) => ({
+    competencies: i.competencies
+      .map((c) =>
+        [
+          `## ${c.key} ${c.name}`,
+          c.description ? `description: ${c.description}` : "",
+          c.indicators.length
+            ? `indicators:\n${c.indicators.map((x) => `  - ${x}`).join("\n")}`
+            : "",
+          "rubric anchors:",
+          ...(["below", "partially_meets", "meets", "exceeds"] as const).map(
+            (l) => `  - ${l}: ${c.anchors[l] ?? ""}`,
+          ),
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      )
+      .join("\n\n"),
+    answer_review: list(i.answerReview.map((a) => `- ${a}`)),
+    transcript: { id: "transcript", text: i.transcript },
+  }),
+};
+
 export const communicationAssessorAgent: AgentDefinition<AssessorInput, RatingOutput> = {
   ...assessorBase,
+  // ADR-035: clarity and structure from content; the balanced tier is enough.
+  tier: "balanced",
   id: "assessment.communication_assessor",
   description:
     "Communication from transcript content only: clarity, structure, relevance, answering the question.",
@@ -465,7 +529,8 @@ export const criticAgent: AgentDefinition<CriticInput, CriticOutput> = {
   version: 1,
   description:
     "Checks a draft report against its findings and the policy: unsupported claims, bad quotes, biased wording.",
-  tier: "advanced",
+  // ADR-035: checking a draft against fixed rules doesn't need the strongest model.
+  tier: "balanced",
   // v2 (D17): the report now has an overview and a verdict; a supported level verdict is allowed.
   prompt: { id: "assessment.critic", version: 2 },
   input: CriticInput,
@@ -551,6 +616,7 @@ export const comparisonAgent: AgentDefinition<ComparisonInput, ComparisonOutput>
 
 export const ASSESSMENT_AGENTS = [
   exchangesAgent,
+  competenciesAssessorAgent,
   answerEvaluatorAgent,
   cvConsistencyAgent,
   competencyAssessorAgent,

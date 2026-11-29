@@ -41,6 +41,9 @@ if (env.AI_FAKE === "1") {
     ai = {
       provider: new OpenAiProvider({ apiKey: env.OPENAI_API_KEY }),
       models: loadModelConfig(process.env),
+      ...(env.LLM_BACKGROUND_SERVICE_TIER
+        ? { backgroundServiceTier: env.LLM_BACKGROUND_SERVICE_TIER }
+        : {}),
       // ADR-032: the final transcript from the recording, when a file model is set.
       ...(env.STT_MODEL_BATCH
         ? {

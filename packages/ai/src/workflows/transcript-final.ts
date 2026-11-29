@@ -95,7 +95,8 @@ export const transcriptTurnsAgent: AgentDefinition = {
   ...TRANSCRIPT_TURNS,
   description:
     "Splits an in-person interview transcript (one microphone) into interviewer and candidate turns.",
-  tier: "advanced",
+  // ADR-035: marking speaker changes in text is a simple task; checked on the Arabic interview.
+  tier: "balanced",
   prompt: { id: "transcript.turns", version: 1 },
   input: z.object({ context: z.string(), previous: z.string(), pieces: z.string() }),
   output: TurnsOutput,
@@ -289,7 +290,9 @@ async function splitBatch(
     {
       tier: transcriptTurnsAgent.tier,
       instructions: rendered.instructions,
-      messages: [{ role: "user", content: rendered.input }],
+      messages: [
+        { role: "user", content: rendered.input, cacheBreakpointAt: rendered.stableInputChars },
+      ],
       schema: TurnsOutput,
       schemaName: "transcript_turns",
       maxOutputTokens: transcriptTurnsAgent.budget.maxOutputTokens,

@@ -43,13 +43,14 @@ import type { SafetyCheckContext } from "../safety/classifier";
 import {
   answerEvaluatorAgent,
   communicationAssessorAgent,
-  competencyAssessorAgent,
+  competenciesAssessorAgent,
   criticAgent,
   cvConsistencyAgent,
   exchangesAgent,
   languageAssessorAgent,
   policyAgent,
   reportWriterAgent,
+  type CompetenciesOutput,
   type CriticOutput,
   type CvOutput,
   type EvaluatorOutput,
@@ -330,8 +331,11 @@ async function load(
 
 /* ----------------------------------------------------------------------------- analyse */
 
-function transcriptFor(l: Loaded): string {
-  const text = renderTranscript(l.segments).text;
+function transcriptFor(l: Loaded, opts: { candidateOnly?: boolean } = {}): string {
+  // ADR-035: steps that only ever quote the candidate (CV consistency, policy) read only the
+  // candidate's lines: about half the input, and nothing the interviewer said can be credited.
+  const segs = opts.candidateOnly ? l.segments.filter((x) => x.role === "candidate") : l.segments;
+  const text = renderTranscript(segs).text;
   return text.length > TRANSCRIPT_CHARS ? text.slice(0, TRANSCRIPT_CHARS) : text;
 }
 
@@ -347,6 +351,7 @@ async function analyse(
   const candidate = l.segments.filter((s) => s.role === "candidate");
   const byId = new Map(l.segments.map((s) => [s.id, s]));
   const transcript = transcriptFor(l);
+  const candidateLines = transcriptFor(l, { candidateOnly: true });
   const run = <O>(agentId: string, input: unknown) =>
     runtime.limit(
       async () =>
@@ -473,7 +478,7 @@ async function analyse(
     try {
       const out = await run<CvOutput>(cvConsistencyAgent.id, {
         facts: claims.map((f) => ({ id: f.id, text: f.text })),
-        transcript,
+        transcript: candidateLines,
       });
       const seen = new Set<string>();
       return out.checks.flatMap((c): NewCvCheck[] => {
@@ -512,14 +517,89 @@ async function analyse(
     }
   })();
 
-  const ratingTasks = l.targets.map(async (t): Promise<NewRating> => {
-    const base = {
-      target: t.target,
-      competencyId: t.competencyId,
-      languageId: t.languageId,
-      label: t.label,
-      weight: t.weight,
+  const ratingBase = (t: RatingTarget) => ({
+    target: t.target,
+    competencyId: t.competencyId,
+    languageId: t.languageId,
+    label: t.label,
+    weight: t.weight,
+  });
+  // A model's rating becomes a stored rating only with quotes found in the candidate's lines.
+  const toRating = (t: RatingTarget, out: RatingOutput): NewRating => {
+    const evidence = out.evidence.flatMap((e) => {
+      const loc = locateInSegments(e.quote, candidate);
+      if (!loc) {
+        bump("QUOTE_NOT_FOUND");
+        return [];
+      }
+      return [{ evidence: loc as Evidence, supports: e.supports }];
+    });
+    const limitations = out.limitations.map((x) => x.trim()).filter(Boolean);
+    let level = out.level;
+    if (level !== "not_assessed" && !evidence.some((e) => e.supports)) {
+      level = "not_assessed";
+      limitations.unshift("Not assessed: the quotes given couldn't be found in the transcript.");
+      bump("NO_EVIDENCE");
+    }
+    return {
+      ...ratingBase(t),
+      proposedLevel: level,
+      anchorLevel: level === "not_assessed" ? null : (out.anchorLevel ?? level),
+      rationale:
+        level === "not_assessed" && out.level !== "not_assessed" ? "" : out.rationale.trim(),
+      evidence,
+      limitations: limitations.slice(0, 4),
+      failed: false,
     };
+  };
+  const failedRating = (t: RatingTarget): NewRating => ({
+    ...ratingBase(t),
+    proposedLevel: "not_assessed",
+    anchorLevel: null,
+    rationale: "",
+    evidence: [],
+    limitations: [FAILED],
+    failed: true,
+  });
+
+  // ADR-035: the role's competencies in one call (the transcript read once); communication and
+  // the required languages keep their own assessors, which follow content-only rules.
+  const plain = l.targets.filter(
+    (t): t is Extract<RatingTarget, { target: "competency" }> =>
+      t.target === "competency" && !t.communication,
+  );
+  const competencyTask = (async (): Promise<Map<RatingTarget, NewRating>> => {
+    const out = new Map<RatingTarget, NewRating>();
+    if (!plain.length) return out;
+    try {
+      const res = await run<CompetenciesOutput>(competenciesAssessorAgent.id, {
+        competencies: plain.map((t, i) => ({
+          key: `c${i + 1}`,
+          name: t.label,
+          description: t.description,
+          indicators: t.indicators,
+          anchors: t.anchors,
+        })),
+        answerReview,
+        transcript,
+      });
+      for (const r of res.ratings) {
+        const t = plain[Number(r.key.replace(/^c/, "")) - 1];
+        if (!t || out.has(t)) {
+          bump(t ? "DUPLICATE" : "UNKNOWN_ID");
+          continue;
+        }
+        out.set(t, toRating(t, r));
+      }
+    } catch (err) {
+      if (fatal(err)) throw err;
+      bump("FAILED");
+    }
+    for (const t of plain) if (!out.has(t)) out.set(t, failedRating(t));
+    return out;
+  })();
+  const ratingTasks = l.targets.map(async (t): Promise<NewRating> => {
+    if (t.target === "competency" && !t.communication) return (await competencyTask).get(t)!;
     try {
       const out =
         t.target === "language"
@@ -528,56 +608,21 @@ async function analyse(
               level: t.level,
               transcript,
             })
-          : await run<RatingOutput>(
-              t.communication ? communicationAssessorAgent.id : competencyAssessorAgent.id,
-              {
-                competency: {
-                  name: t.label,
-                  description: t.description,
-                  indicators: t.indicators,
-                  anchors: t.anchors,
-                },
-                answerReview,
-                transcript,
+          : await run<RatingOutput>(communicationAssessorAgent.id, {
+              competency: {
+                name: t.label,
+                description: t.description,
+                indicators: t.indicators,
+                anchors: t.anchors,
               },
-            );
-      const evidence = out.evidence.flatMap((e) => {
-        const loc = locateInSegments(e.quote, candidate);
-        if (!loc) {
-          bump("QUOTE_NOT_FOUND");
-          return [];
-        }
-        return [{ evidence: loc as Evidence, supports: e.supports }];
-      });
-      const limitations = out.limitations.map((x) => x.trim()).filter(Boolean);
-      let level = out.level;
-      if (level !== "not_assessed" && !evidence.some((e) => e.supports)) {
-        level = "not_assessed";
-        limitations.unshift("Not assessed: the quotes given couldn't be found in the transcript.");
-        bump("NO_EVIDENCE");
-      }
-      return {
-        ...base,
-        proposedLevel: level,
-        anchorLevel: level === "not_assessed" ? null : (out.anchorLevel ?? level),
-        rationale:
-          level === "not_assessed" && out.level !== "not_assessed" ? "" : out.rationale.trim(),
-        evidence,
-        limitations: limitations.slice(0, 4),
-        failed: false,
-      };
+              answerReview,
+              transcript,
+            });
+      return toRating(t, out);
     } catch (err) {
       if (fatal(err)) throw err;
       bump("FAILED");
-      return {
-        ...base,
-        proposedLevel: "not_assessed",
-        anchorLevel: null,
-        rationale: "",
-        evidence: [],
-        limitations: [FAILED],
-        failed: true,
-      };
+      return failedRating(t);
     }
   });
 
@@ -596,7 +641,7 @@ async function analyse(
       const out = await run<PolicyOutput>(policyAgent.id, {
         criteria: l.criteria,
         facts: l.facts.map((f) => ({ id: f.id, text: f.text })),
-        transcript,
+        transcript: candidateLines,
       });
       const byCrit = new Map(out.checks.map((c) => [c.criterionId, c]));
       return l.criteria.map((c) => {

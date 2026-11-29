@@ -28,6 +28,11 @@ export type AgentDefinition<I = unknown, O = unknown> = {
   retry: { maxAttempts: number };
   /** The acting user needs all of these to run the agent. */
   permissions: readonly Permission[];
+  /**
+   * ADR-035: the prompt variable where the part that changes between calls begins; the input
+   * before it is a cache point (with the instructions, which always are).
+   */
+  cacheBefore?: string;
   /** Maps validated input to the prompt's variables. Default: the input object itself. */
   promptVariables?: (input: I) => PromptVariables;
 };
@@ -57,6 +62,10 @@ const Definition = z.strictObject({
   timeoutMs: z.number().int().min(1_000).max(300_000),
   retry: z.strictObject({ maxAttempts: z.number().int().min(1).max(5) }),
   permissions: z.array(z.enum(PERMISSIONS_LIST)).readonly(),
+  cacheBefore: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]*$/)
+    .optional(),
   promptVariables: z
     .custom<(input: unknown) => PromptVariables>((v) => typeof v === "function", "a function")
     .optional(),

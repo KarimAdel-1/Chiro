@@ -325,3 +325,28 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 
 **Date:** 29 November 2026 (the owner: evaluate interviews and produce reports automatically, without mandatory approval).
 **Decision:** the AI's report is there for everyone with access as soon as the analysis is stored, hiring managers included. The reports list, the review page and the PDF show it marked "AI report · not reviewed yet" until a person approves it. Approving stays one optional click that signs the report off and freezes it. People can still change verdicts and ratings (ADR-030) and edit the report.
+
+## ADR-035 — Fewer tokens for the same answers · Accepted
+
+**Date:** 29 November 2026 (the owner: token use is too high; optimise it).
+**Context:**
+
+- A day of real-recording tests cost about $3.50 in AI calls, roughly $0.40–0.50 per interview.
+- Almost no input was served from the provider's prompt cache. A probe showed why: OpenAI's newer models put one implicit cache point at the very end of a prompt, which always differs (the latest turn, the question), so every call wrote a fresh cache entry and nothing was reused. With an explicit cache point after the stable part, the second and third identical-prefix calls read 1,311 of 1,328 input tokens from cache, at 5% of the input price.
+
+**Decision:**
+
+1. **Prompt caching.**
+   - Every request sends the instructions as the first input item with a cache point, and an optional second cache point after the stable start of the input (`prompt_cache_options.mode: explicit`).
+   - The prompt key is the agent's ID.
+   - The renderer reports where the stable part ends (`cacheBefore`): before the conversation for the live copilot (suggestions, coverage, claims), and before the answer review for the merged competency call, whose transcript now leads the input.
+   - Prompt text and hashes don't change, so versions and evals stay valid.
+2. **Cheaper models where quality allows.** The report checker, the communication rating and the speaker split move from the advanced to the balanced tier. Answer verdicts and competency ratings stay on the advanced tier.
+3. **One call for all competencies** (`assessment.competencies` v1): the transcript is read once instead of once per competency, with the same rules as `assessment.competency` v2. Communication and required languages keep their own assessors, and every rating still needs quotes found in the candidate's lines.
+4. **Reasoning effort.** `LLM_REASONING_BALANCED=low` and `LLM_REASONING_ADVANCED=medium` (configuration).
+5. **Only what a step needs.** CV consistency and the policy check read only the candidate's lines. That's about half the input, and they can't credit what the interviewer said.
+6. **Rewrites only when needed.** Already the case: the report is rewritten once only when its check fails.
+7. **Speaker split on the balanced tier** (with item 2). The exchange grouping was already there.
+8. **Background jobs on the flex tier.** With `LLM_BACKGROUND_SERVICE_TIER=flex`, the worker's calls use OpenAI's cheaper, slower flex tier, and the last attempt always uses the standard tier, so a busy flex queue never fails a job. Live calls (copilot, Ask Copilot) never use flex. The usage ledger still records standard prices, so budgets err on the safe side.
+
+**Consequences:** cost and quality are checked on the owner's Arabic interview after the change (see the dev log). CI keeps the fake AI mode; quality runs use real models.

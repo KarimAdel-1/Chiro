@@ -161,6 +161,8 @@ export const workerEnv = baseEnv
     STT_MODEL_BATCH: z.string().optional(),
     /** ffmpeg binary that decodes recordings (ADR-032); default `ffmpeg` on the PATH. */
     FFMPEG_PATH: z.string().optional(),
+    /** ADR-035: "flex" runs the worker's AI calls on the cheaper, slower tier. */
+    LLM_BACKGROUND_SERVICE_TIER: z.literal("flex").optional(),
   })
   .extend(databaseEnv.shape)
   // CV extraction reads uploaded files (spec 04 task 7.4).

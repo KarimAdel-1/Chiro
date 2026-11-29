@@ -40,3 +40,28 @@ describe("Ask Copilot (ADR-034)", () => {
     expect(keys).toEqual(["answer", "candidates", "actions"]);
   });
 });
+
+describe("prompt caching (ADR-035)", () => {
+  it("marks where the stable part of a rendered input ends", () => {
+    const prompts = loadPromptRegistry(PROMPTS_DIR);
+    const vars = {
+      company_rules: "- be kind",
+      request: "Suggest the next questions.",
+      targets: { id: "targets", text: "- r1 TypeScript" },
+      cv_facts: { id: "cv-facts", text: "- f_1: Built a design system" },
+      plan: { id: "plan", text: "(no plan yet)" },
+      transcript: { id: "transcript", text: "[s1 00:01] candidate: hello" },
+    };
+    const r = prompts.render("copilot.suggest", 2, vars, { cacheBefore: "transcript" });
+    expect(r.stableInputChars).toBeGreaterThan(0);
+    const stable = r.input.slice(0, r.stableInputChars);
+    expect(stable).toContain("Built a design system");
+    expect(stable).not.toContain("hello");
+    expect(r.input.slice(r.stableInputChars)).toContain("hello");
+    // The same text and hash as without caching: prompt versions and evals don't change.
+    const plain = prompts.render("copilot.suggest", 2, vars);
+    expect(plain.input).toBe(r.input);
+    expect(plain.hash).toBe(r.hash);
+    expect(plain.stableInputChars).toBeUndefined();
+  });
+});

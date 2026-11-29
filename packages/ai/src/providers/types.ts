@@ -11,7 +11,13 @@ export type ImageInput = { dataUrl: string; detail: "low" | "high" | "auto" };
 export type Message =
   | { role: "system" | "assistant"; content: string }
   /** `images` follow the text, in order (CV OCR pages). */
-  | { role: "user"; content: string; images?: readonly ImageInput[] }
+  | {
+      role: "user";
+      content: string;
+      images?: readonly ImageInput[];
+      /** Prompt caching: the first this-many characters repeat across calls (cache point). */
+      cacheBreakpointAt?: number;
+    }
   /** A tool call the model made earlier (sent back so the model sees its own call). */
   | { role: "tool_call"; callId: string; name: string; arguments: string }
   | { role: "tool_result"; callId: string; content: string };
@@ -37,8 +43,13 @@ export type ProviderRequest = {
    */
   reasoningEffort?: ReasoningEffort;
   /** Provider processing tier for latency-critical live calls (spec 06 D27). */
-  serviceTier?: "priority" | "default";
+  serviceTier?: "priority" | "default" | "flex";
   tools?: ToolSpec[];
+  /**
+   * Prompt caching (ADR-035): requests with the same key and the same beginning reuse the
+   * provider's cache. The instructions and the stable start of the input are cache points.
+   */
+  cacheKey?: string;
 };
 
 export const REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high"] as const;

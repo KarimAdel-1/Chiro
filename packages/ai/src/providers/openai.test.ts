@@ -68,6 +68,33 @@ const req = (over: Partial<ProviderRequest> = {}): ProviderRequest => ({
 const signal = () => new AbortController().signal;
 
 describe("OpenAiProvider.complete", () => {
+  it("splits the user message at its stable part and sends the cache key (ADR-035)", async () => {
+    const { p, captured } = provider(() => json(200, responseBody([textItem("ok")])));
+    await p.complete(
+      {
+        model: "gpt-test-2026",
+        instructions: "rules",
+        messages: [{ role: "user", content: "role and plan|latest turn", cacheBreakpointAt: 14 }],
+        maxOutputTokens: 50,
+        cacheKey: "copilot.suggest",
+      },
+      signal(),
+    );
+    const body = captured[0]!.body;
+    expect(body.prompt_cache_key).toBe("copilot.suggest");
+    expect((body.input as unknown[])[1]).toEqual({
+      role: "user",
+      content: [
+        {
+          type: "input_text",
+          text: "role and plan|",
+          prompt_cache_breakpoint: { mode: "explicit" },
+        },
+        { type: "input_text", text: "latest turn" },
+      ],
+    });
+  });
+
   it("sends a no-retention Responses request and maps text + usage", async () => {
     const { p, captured } = provider(() => json(200, responseBody([textItem('{"ok":true}')])));
     const res = await p.complete(
@@ -79,9 +106,21 @@ describe("OpenAiProvider.complete", () => {
     const body = captured[0]!.body;
     expect(body.store).toBe(false);
     expect(body.model).toBe("gpt-test-2026");
-    expect(body.instructions).toBe("stable prefix");
     expect(body.max_output_tokens).toBe(200);
+    // ADR-035: the instructions lead the input with an explicit cache point.
+    expect(body.instructions).toBeUndefined();
+    expect(body.prompt_cache_options).toEqual({ mode: "explicit" });
     expect(body.input).toEqual([
+      {
+        role: "developer",
+        content: [
+          {
+            type: "input_text",
+            text: "stable prefix",
+            prompt_cache_breakpoint: { mode: "explicit" },
+          },
+        ],
+      },
       { role: "developer", content: "policy" },
       { role: "user", content: "question" },
     ]);
@@ -142,7 +181,7 @@ describe("OpenAiProvider.complete", () => {
         strict: false,
       },
     ]);
-    expect((body.input as unknown[]).slice(1)).toEqual([
+    expect((body.input as unknown[]).slice(2)).toEqual([
       { type: "function_call", call_id: "call_8", name: "lookup", arguments: "{}" },
       { type: "function_call_output", call_id: "call_8", output: '{"found":false}' },
     ]);

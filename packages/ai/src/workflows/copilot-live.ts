@@ -116,7 +116,8 @@ export class CopilotEngine {
         plan: data("plan", v.plan),
         transcript: data("transcript", v.transcript),
       },
-      { language: pack.language },
+      // ADR-035: everything before the conversation repeats turn after turn (cache point).
+      { language: pack.language, cacheBefore: "transcript" },
     );
     const started = performance.now();
     const max = opts.max ?? 5;
@@ -156,7 +157,9 @@ export class CopilotEngine {
     const stream = this.deps.gateway.stream(this.callCtx(ctx, COPILOT_SUGGEST, rendered, 3_500), {
       tier: "fast",
       instructions: rendered.instructions,
-      messages: [{ role: "user", content: rendered.input }],
+      messages: [
+        { role: "user", content: rendered.input, cacheBreakpointAt: rendered.stableInputChars },
+      ],
       maxOutputTokens: 1_400,
     });
     void (async () => {
@@ -214,7 +217,7 @@ export class CopilotEngine {
         targets: data("targets", v.targets),
         transcript: data("transcript", v.transcript),
       },
-      { language: pack.language },
+      { language: pack.language, cacheBefore: "transcript" },
     );
     try {
       const out = await this.deps.gateway.structured(
@@ -222,7 +225,9 @@ export class CopilotEngine {
         {
           tier: "fast",
           instructions: rendered.instructions,
-          messages: [{ role: "user", content: rendered.input }],
+          messages: [
+            { role: "user", content: rendered.input, cacheBreakpointAt: rendered.stableInputChars },
+          ],
           schema: LiveCoverageOutput,
           schemaName: "coverage",
           maxOutputTokens: 600,
@@ -258,14 +263,16 @@ export class CopilotEngine {
         cv_facts: data("cv-facts", v.facts),
         transcript: data("transcript", v.transcript),
       },
-      { language: pack.language },
+      { language: pack.language, cacheBefore: "transcript" },
     );
     let out: ClaimsOutput;
     try {
       out = await this.deps.gateway.structured(this.callCtx(ctx, COPILOT_CLAIMS, rendered, 4_000), {
         tier: "fast",
         instructions: rendered.instructions,
-        messages: [{ role: "user", content: rendered.input }],
+        messages: [
+          { role: "user", content: rendered.input, cacheBreakpointAt: rendered.stableInputChars },
+        ],
         schema: ClaimsOutput,
         schemaName: "claims",
         maxOutputTokens: 700,
@@ -293,7 +300,9 @@ export class CopilotEngine {
         {
           tier: "fast",
           instructions: rendered.instructions,
-          messages: [{ role: "user", content: rendered.input }],
+          messages: [
+            { role: "user", content: rendered.input, cacheBreakpointAt: rendered.stableInputChars },
+          ],
           schema: SummaryOutput,
           schemaName: "summary",
           maxOutputTokens: 300,
@@ -330,7 +339,9 @@ export class CopilotEngine {
         {
           tier: "small",
           instructions: rendered.instructions,
-          messages: [{ role: "user", content: rendered.input }],
+          messages: [
+            { role: "user", content: rendered.input, cacheBreakpointAt: rendered.stableInputChars },
+          ],
           schema: SpeakerOutput,
           schemaName: "speaker",
           maxOutputTokens: 40,
@@ -359,7 +370,9 @@ export class CopilotEngine {
     return this.deps.gateway.structured(this.callCtx(ctx, COPILOT_TERM, rendered, 3_000), {
       tier: "fast",
       instructions: rendered.instructions,
-      messages: [{ role: "user", content: rendered.input }],
+      messages: [
+        { role: "user", content: rendered.input, cacheBreakpointAt: rendered.stableInputChars },
+      ],
       schema: TermOutput,
       schemaName: "term",
       maxOutputTokens: 120,
@@ -415,7 +428,9 @@ export class CopilotEngine {
       {
         tier: "fast",
         instructions: rendered.instructions,
-        messages: [{ role: "user", content: rendered.input }],
+        messages: [
+          { role: "user", content: rendered.input, cacheBreakpointAt: rendered.stableInputChars },
+        ],
         maxOutputTokens: 450,
       },
     ))

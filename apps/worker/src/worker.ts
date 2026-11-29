@@ -53,6 +53,8 @@ export async function startWorker(options: {
     cancelPollMs?: number;
     /** ADR-032: file transcription for the final transcript. */
     transcriber?: { provider: FileTranscriber; model: string };
+    /** ADR-035: the provider tier for background calls. */
+    backgroundServiceTier?: "flex";
   };
   /** ffmpeg binary for decoding recordings (ADR-032). */
   ffmpeg?: string;
@@ -94,6 +96,9 @@ export async function startWorker(options: {
         promptsDir: PROMPTS_DIR,
         cancelPollMs: options.ai.cancelPollMs,
         ...(options.ai.transcriber ? { transcriber: options.ai.transcriber } : {}),
+        ...(options.ai.backgroundServiceTier
+          ? { backgroundServiceTier: options.ai.backgroundServiceTier }
+          : {}),
         // Same transaction as the run row: the job exists only if the run does.
         enqueue: async (scope, payload) => {
           await boss.send(JOBS.aiWorkflowRun, payload, { db: fromDrizzle(scope.tx, sql) });

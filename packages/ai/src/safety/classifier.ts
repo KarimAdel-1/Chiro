@@ -204,7 +204,9 @@ export class SafetyFilter {
         {
           tier: this.deps.live?.tier ?? "small",
           instructions: rendered.instructions,
-          messages: [{ role: "user", content: rendered.input }],
+          messages: [
+            { role: "user", content: rendered.input, cacheBreakpointAt: rendered.stableInputChars },
+          ],
           schema: this.deps.live ? LiveVerdicts : Verdicts,
           schemaName: "safety_verdicts",
           // Room for a short reasoning pass as well as the verdicts (the live check measured

@@ -56,8 +56,18 @@ export class OpenAiProvider implements LlmProvider {
   private body(req: ProviderRequest): ResponseCreateParamsNonStreaming {
     return {
       model: req.model,
-      instructions: req.instructions,
-      input: toInput(req.messages),
+      // ADR-035: the instructions go first as a developer message ending in a cache point, and
+      // the user message can carry a second one after its stable part. OpenAI's default single
+      // cache point sits at the end of the prompt, which always changes, so nothing was reused.
+      input: [
+        {
+          role: "developer",
+          content: [{ type: "input_text", text: req.instructions, ...BREAKPOINT }],
+        },
+        ...toInput(req.messages),
+      ] as ResponseInputItem[],
+      prompt_cache_options: { mode: "explicit" },
+      ...(req.cacheKey ? { prompt_cache_key: req.cacheKey } : {}),
       max_output_tokens: req.maxOutputTokens,
       // Never stored on the provider side (spec.md §10: provider no-retention terms).
       store: false,
@@ -156,6 +166,18 @@ export class OpenAiProvider implements LlmProvider {
   }
 }
 
+/** Marks the end of a reusable prompt prefix (OpenAI explicit prompt caching). */
+const BREAKPOINT = { prompt_cache_breakpoint: { mode: "explicit" as const } };
+
+/** Split text at a cache point: the stable start (with the breakpoint), then the rest. */
+function cachedText(text: string, at: number | undefined) {
+  if (!at || at <= 0 || at >= text.length) return null;
+  return [
+    { type: "input_text" as const, text: text.slice(0, at), ...BREAKPOINT },
+    { type: "input_text" as const, text: text.slice(at) },
+  ];
+}
+
 function toInput(messages: Message[]): ResponseInputItem[] {
   return messages.map((m): ResponseInputItem => {
     if (m.role === "tool_call") {
@@ -163,6 +185,10 @@ function toInput(messages: Message[]): ResponseInputItem[] {
     }
     if (m.role === "tool_result") {
       return { type: "function_call_output", call_id: m.callId, output: m.content };
+    }
+    if (m.role === "user" && !m.images?.length) {
+      const parts = cachedText(m.content, m.cacheBreakpointAt);
+      if (parts) return { role: "user", content: parts } as ResponseInputItem;
     }
     if (m.role === "user" && m.images?.length) {
       return {

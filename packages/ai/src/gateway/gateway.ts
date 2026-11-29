@@ -85,6 +85,12 @@ export type TranscriberDeps = { provider: FileTranscriber; model: string };
 
 type Deps = {
   provider: LlmProvider;
+  /**
+   * ADR-035: the provider tier for calls that aren't live (the worker's jobs). "flex" is cheaper
+   * and slower; the last attempt always uses the standard tier, so a busy flex queue never fails
+   * a job. Unset: standard.
+   */
+  backgroundServiceTier?: "flex";
   speech?: SpeechDeps;
   transcriber?: TranscriberDeps;
   router: ModelRouter;
@@ -99,7 +105,7 @@ type Target = {
   price: ModelPrice;
   fallback: boolean;
   reasoningEffort: ReasoningEffort | null;
-  serviceTier?: "priority" | "default" | null;
+  serviceTier?: "priority" | "default" | "flex" | null;
 };
 type Counter = { n: number };
 
@@ -141,6 +147,8 @@ export class AiGateway {
     const base: Omit<ProviderRequest, "model"> = {
       instructions: req.instructions,
       messages: req.messages,
+      // ADR-035: one cache key per agent, so its calls share the cached instructions.
+      cacheKey: ctx.agent.id,
       maxOutputTokens: req.maxOutputTokens,
       output: { name: schemaName, schema: req.schema },
       ...(req.tools?.length ? { tools: req.tools } : {}),
@@ -161,6 +169,7 @@ export class AiGateway {
       : "The response was withheld by the provider's content filter.";
     const repair: Omit<ProviderRequest, "model"> = {
       instructions: req.instructions,
+      cacheKey: ctx.agent.id,
       messages: [
         ...req.messages,
         { role: "assistant", content: first.text },
@@ -189,6 +198,8 @@ export class AiGateway {
     const base: Omit<ProviderRequest, "model"> = {
       instructions: req.instructions,
       messages: req.messages,
+      // ADR-035: one cache key per agent, so its calls share the cached instructions.
+      cacheKey: ctx.agent.id,
       maxOutputTokens: req.maxOutputTokens,
     };
     const counter: Counter = { n: 0 };
@@ -377,12 +388,13 @@ export class AiGateway {
   /** Primary × maxAttempts, then the fallback once (Req 1.5). */
   private plan(route: Route, ctx: CallContext): Target[] {
     const attempts = Math.max(1, ctx.retry?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS);
-    const plan: Target[] = Array.from({ length: attempts }, () => ({
+    const background = !ctx.live && attempts > 1 ? this.deps.backgroundServiceTier : undefined;
+    const plan: Target[] = Array.from({ length: attempts }, (_, i) => ({
       model: route.model,
       price: route.price,
       fallback: false,
       reasoningEffort: ctx.live?.reasoningEffort ?? route.reasoningEffort,
-      serviceTier: ctx.live?.serviceTier ?? null,
+      serviceTier: ctx.live?.serviceTier ?? (background && i < attempts - 1 ? background : null),
     }));
     if (route.fallback)
       plan.push({

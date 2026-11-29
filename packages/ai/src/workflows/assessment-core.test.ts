@@ -273,6 +273,14 @@ describe("assessment agents (task 4.2, 4.4)", () => {
         answerReview: ["Q: correct"],
         transcript: "[s1 00:00] candidate: hi",
       },
+      "assessment.competencies_assessor": {
+        competencies: [
+          { key: "c1", name: "Design", description: "", indicators: [], anchors: { meets: "m" } },
+          { key: "c2", name: "Testing", description: "", indicators: ["x"], anchors: {} },
+        ],
+        answerReview: ["Q: correct"],
+        transcript: "[s1 00:00] candidate: hi",
+      },
       "assessment.communication_assessor": {
         competency: { name: "Communication", description: "", indicators: [], anchors: {} },
         answerReview: [],
