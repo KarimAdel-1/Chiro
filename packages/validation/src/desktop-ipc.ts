@@ -172,6 +172,8 @@ export const CaptureCommand = z.discriminatedUnion("type", [
     stream: z.boolean(),
     /** Record each channel locally (MediaRecorder, 10 s chunks); false with recording off. */
     record: z.boolean(),
+    /** Development tests only: a WAV played into the system channel instead of the loopback. */
+    fakeSystemAudio: z.instanceof(Uint8Array).optional(),
   }),
   z.strictObject({ type: z.literal("stop") }),
   z.strictObject({ type: z.literal("pause"), paused: z.boolean() }),

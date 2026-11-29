@@ -113,6 +113,18 @@ describe("validateSuggestion", () => {
     expect(res.ok.limitedGuidance).toBe(false);
   });
 
+  it("a second gap question for a requirement that already has one is a repeat, however worded", () => {
+    const gap = { ...good, type: "cover_gap" as const, question: "How have you load-tested a service?" };
+    const fresh = pack();
+    expect("ok" in validateSuggestion(gap, fresh, buildIdMap(fresh))).toBe(true);
+    const p = { ...pack(), shownGapTargets: [R1] };
+    expect(validateSuggestion(gap, p, buildIdMap(p))).toEqual({ drop: "DUPLICATE" });
+    // Within one turn too.
+    expect(validateSuggestion(gap, fresh, buildIdMap(fresh), [], [R1])).toEqual({
+      drop: "DUPLICATE",
+    });
+  });
+
   it("drops made-up segment IDs, UUID fact IDs and quotes that aren't in the source", () => {
     const p = pack();
     const ids = buildIdMap(p);

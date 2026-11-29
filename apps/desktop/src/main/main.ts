@@ -160,7 +160,21 @@ function captureWindow(): BrowserWindow {
   return captureWin;
 }
 
-function sendCapture(cmd: CaptureCommand) {
+/** Tests only (dev + fake media): the "other side of the call" from a WAV file. */
+let fakeSystemAudio: Promise<Uint8Array<ArrayBuffer>> | null = null;
+function withFakeSystemAudio(cmd: CaptureCommand): Promise<CaptureCommand> | CaptureCommand {
+  const file = process.env.KIVIRO_FAKE_SYSTEM_AUDIO_FILE;
+  if (!dev || process.env.KIVIRO_FAKE_MEDIA !== "1" || !file) return cmd;
+  if (cmd.type !== "start" || cmd.mode !== "video_call") return cmd;
+  fakeSystemAudio ??= readFile(file).then((b) => new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer));
+  return fakeSystemAudio.then((bytes) => ({ ...cmd, fakeSystemAudio: bytes }));
+}
+
+function sendCapture(command: CaptureCommand) {
+  void Promise.resolve(withFakeSystemAudio(command)).then(sendCaptureNow);
+}
+
+function sendCaptureNow(cmd: CaptureCommand) {
   const w = captureWindow();
   if (w.webContents.isLoading())
     w.webContents.once("did-finish-load", () => w.webContents.send("capture-cmd", cmd));

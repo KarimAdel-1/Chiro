@@ -54,6 +54,12 @@ export type ContextPack = {
   coverage: CoverageItem[];
   /** Questions shown, asked or dismissed in the session (dedupe, D16). */
   shown: string[];
+  /**
+   * Requirements and competencies that already have a "requirement gap" suggestion the
+   * interviewer hasn't dismissed: another gap question for the same target is a repeat, however
+   * it's worded.
+   */
+  shownGapTargets?: string[];
   rules: string[];
   /** The candidate segment IDs of the turn just ended. */
   turnSegmentIds: string[];
@@ -272,6 +278,7 @@ export function validateSuggestion(
   pack: ContextPack,
   ids: IdMap,
   alsoShown: readonly string[] = [],
+  alsoGapTargets: readonly string[] = [],
 ): { ok: ValidSuggestion } | { drop: DropReason } {
   if (typeof raw.question !== "string" || typeof raw.why !== "string") return { drop: "SCHEMA" };
   const type = TYPES.find((t) => t === raw.type);
@@ -325,6 +332,11 @@ export function validateSuggestion(
   for (const text of [question, why, ...keyPoints.map((k) => k.text)])
     if (checkBlocklist(text, "question").blocked) return { drop: "BLOCKED" };
   if (isDuplicate(question, [...pack.shown, ...alsoShown])) return { drop: "DUPLICATE" };
+  if (type === "cover_gap") {
+    const covered = new Set([...(pack.shownGapTargets ?? []), ...alsoGapTargets]);
+    const own = gapTargets({ type, targets, sources });
+    if (own.length && own.every((t) => covered.has(t))) return { drop: "DUPLICATE" };
+  }
 
   const priority = raw.priority === 1 || raw.priority === 3 ? raw.priority : 2;
   const planSource = sources.find((s) => s.kind === "plan_item");
@@ -341,6 +353,15 @@ export function validateSuggestion(
       planItemId: planSource && planSource.kind === "plan_item" ? planSource.planItemId : null,
     },
   };
+}
+
+/** What a gap suggestion is about: its targets, else the requirements or competencies it cites. */
+export function gapTargets(s: { type: string; targets: string[]; sources: LiveSourceRef[] }) {
+  if (s.type !== "cover_gap") return [];
+  if (s.targets.length) return s.targets;
+  return s.sources.flatMap((x) =>
+    x.kind === "requirement" ? [x.requirementId] : x.kind === "competency" ? [x.competencyId] : [],
+  );
 }
 
 /* -------------------------------------------------------------------------------- fallback */

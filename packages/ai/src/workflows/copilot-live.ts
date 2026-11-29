@@ -26,6 +26,7 @@ import {
   containsForbiddenWord,
   parseSuggestionLine,
   renderPack,
+  gapTargets,
   validateSuggestion,
   type ContextPack,
   type CoverageChange,
@@ -119,6 +120,7 @@ export class CopilotEngine {
     const max = opts.max ?? 5;
     let kept = 0;
     const accepted: string[] = [];
+    const acceptedGaps: string[] = [];
     type Item = { ok: ValidSuggestion; atMs: number } | { drop: DropReason | "UNPARSEABLE" };
     // A small channel: the stream producer and the parallel safety checks push results; this
     // generator yields them in completion order, so a checked suggestion goes out at once.
@@ -136,10 +138,11 @@ export class CopilotEngine {
       const raw = parseSuggestionLine(line);
       if (!raw) return push({ drop: "UNPARSEABLE" });
       if (kept >= max) return;
-      const res = validateSuggestion(raw, pack, ids, accepted);
+      const res = validateSuggestion(raw, pack, ids, accepted, acceptedGaps);
       if ("drop" in res) return push(res);
       kept++;
       accepted.push(res.ok.question);
+      acceptedGaps.push(...gapTargets(res.ok));
       open++;
       void this.screen(ctx, res.ok)
         .catch(() => false) // the classifier failing means blocked (fail closed)

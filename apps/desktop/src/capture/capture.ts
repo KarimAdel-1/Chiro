@@ -21,6 +21,8 @@ type StartCommand = {
   micDeviceId: string | null;
   stream: boolean;
   record: boolean;
+  /** Development tests only: a WAV that stands in for the call's audio. */
+  fakeSystemAudio?: Uint8Array;
 };
 type Command =
   StartCommand | { type: "stop" } | { type: "pause"; paused: boolean } | { type: "restart" };
@@ -175,6 +177,23 @@ async function openSystem(): Promise<MediaStream | null> {
   }
 }
 
+/** Development tests only: the call's audio from a WAV, looped like Chromium's fake mic. */
+async function fakeSystem(c: AudioContext, wav: Uint8Array): Promise<MediaStream | null> {
+  try {
+    const buffer = await c.decodeAudioData(wav.slice().buffer);
+    const source = c.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const out = c.createMediaStreamDestination();
+    source.connect(out);
+    source.start();
+    return out.stream;
+  } catch {
+    window.kiviroCapture.failed("system_unavailable");
+    return null;
+  }
+}
+
 /** Opens the devices and connects them to the session's channels (start and restart). */
 async function connectDevices(c: AudioContext, cmd: StartCommand) {
   const mic = await openMic(cmd.micDeviceId);
@@ -183,7 +202,9 @@ async function connectDevices(c: AudioContext, cmd: StartCommand) {
     attach(c, "mic", mic, cmd.record);
   }
   if (cmd.mode === "video_call") {
-    const display = await openSystem();
+    const display = cmd.fakeSystemAudio
+      ? await fakeSystem(c, cmd.fakeSystemAudio)
+      : await openSystem();
     if (display) {
       streams.push(display);
       attach(c, "system", new MediaStream(display.getAudioTracks()), cmd.record);

@@ -214,13 +214,19 @@ export async function loadPack(
     roleTitle: stat.roleTitle,
     // The language actually spoken in the latest part of the conversation; the role's setting
     // until there's enough to tell (ADR-029: work in the speaking language).
+    // The last turn decides first, so a switch of language mid-interview is followed at once;
+    // a longer window when the last turn is too short to tell.
     language:
-      detectLanguage(
-        packSegments
-          .slice(-12)
-          .map((s) => s.text)
-          .join(" "),
-      ) ?? stat.language,
+      [2, 4, 12]
+        .map((n) =>
+          detectLanguage(
+            packSegments
+              .slice(-n)
+              .map((s) => s.text)
+              .join(" "),
+          ),
+        )
+        .find((l) => l !== null) ?? stat.language,
     requirements: stat.requirements,
     competencies: stat.competencies,
     facts: stat.facts,
@@ -240,6 +246,9 @@ export async function loadPack(
       overrides.map((o) => ({ targetId: o.targetId, state: o.state })),
     ),
     shown: suggestions.map((s) => s.question),
+    shownGapTargets: suggestions
+      .filter((s) => s.type === "cover_gap" && s.status !== "dismissed")
+      .flatMap((s) => s.targets),
     rules: [],
     turnSegmentIds,
   };
