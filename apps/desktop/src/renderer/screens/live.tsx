@@ -175,8 +175,9 @@ export function Live({
     setCompact(next);
   }
 
-  function markSpeaker(who: "interviewer" | "candidate") {
-    setSpeaking(who);
+  /** I / C mark who speaks from now on; A goes back to the AI's labels (ADR-031). */
+  function markSpeaker(who: "interviewer" | "candidate" | "auto") {
+    setSpeaking(who === "auto" ? null : who);
     void call("capture:speaker", { speaker: who });
   }
 
@@ -192,6 +193,7 @@ export function Live({
       if (mode !== "in_person") return;
       if (k === "i") markSpeaker("interviewer");
       if (k === "c") markSpeaker("candidate");
+      if (k === "u") markSpeaker("auto");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -262,6 +264,7 @@ export function Live({
           <span className="font-medium">Who&apos;s speaking?</span>
           {(
             [
+              ["auto", "Auto", "U"],
               ["interviewer", "You", "I"],
               ["candidate", briefing.candidate.name, "C"],
             ] as const
@@ -269,12 +272,14 @@ export function Live({
             <button
               key={who}
               type="button"
-              aria-pressed={speaking === who}
+              aria-pressed={who === "auto" ? speaking === null : speaking === who}
               aria-keyshortcuts={key}
               onClick={() => markSpeaker(who)}
               className={cx(
                 "flex h-9 items-center gap-2 rounded-full px-4",
-                speaking === who ? "bg-ink text-white" : "border border-line/70 bg-white text-ink",
+                (who === "auto" ? speaking === null : speaking === who)
+                  ? "bg-ink text-white"
+                  : "border border-line/70 bg-white text-ink",
               )}
             >
               {label}
@@ -283,8 +288,8 @@ export function Live({
           ))}
           <span className="text-[12px] text-subtle">
             {speaking
-              ? "New lines get this speaker. Fix any line in the transcript."
-              : 'Pick who\'s speaking: until then lines show "Speaker?" and suggestions wait.'}
+              ? "New lines get this speaker until you press Auto. Fix any line in the transcript."
+              : "Kiviro tells who's speaking. Press I or C to set it yourself; fix any line in the transcript."}
           </span>
         </div>
       ) : null}

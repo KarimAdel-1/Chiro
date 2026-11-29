@@ -93,6 +93,9 @@ export const TermOutput = z.discriminatedUnion("kind", [
 ]);
 export type TermOutput = z.infer<typeof TermOutput>;
 
+export const SpeakerOutput = z.object({ speaker: z.enum(["interviewer", "candidate", "unsure"]) });
+export type SpeakerOutput = z.infer<typeof SpeakerOutput>;
+
 export const PersonaOutput = z.object({
   name: z.string().min(3).max(60),
   seniority: z.string().min(2).max(40),
@@ -125,6 +128,7 @@ export const COPILOT_COVERAGE = { id: "copilot.coverage", version: 1 } as const;
 export const COPILOT_CLAIMS = { id: "copilot.claims", version: 1 } as const;
 export const COPILOT_SUMMARISE = { id: "copilot.summarise", version: 1 } as const;
 export const COPILOT_TERM = { id: "copilot.term_explain", version: 1 } as const;
+export const COPILOT_SPEAKER = { id: "copilot.speaker", version: 1 } as const;
 export const PRACTICE_CANDIDATE = { id: "practice.candidate", version: 1 } as const;
 export const PRACTICE_PERSONA = { id: "practice.persona_cv", version: 1 } as const;
 export const PRACTICE_VOICE = { id: "practice.voice", version: 1 } as const;
@@ -190,6 +194,18 @@ export const copilotTermAgent: AgentDefinition = {
   timeoutMs: 3_000,
 };
 
+export const copilotSpeakerAgent: AgentDefinition = {
+  ...base,
+  ...COPILOT_SPEAKER,
+  description: "In person on one microphone: who said the newest line, interviewer or candidate.",
+  tier: "small",
+  prompt: { id: "copilot.speaker", version: 1 },
+  input: PassThrough,
+  output: SpeakerOutput,
+  budget: { maxInputTokens: 1_500, maxOutputTokens: 40, maxCostUsd: 0.001 },
+  timeoutMs: 2_500,
+};
+
 export const practiceCandidateAgent: AgentDefinition = {
   ...base,
   ...PRACTICE_CANDIDATE,
@@ -228,6 +244,7 @@ export const COPILOT_AGENTS = [
   copilotClaimsAgent,
   copilotSummariseAgent,
   copilotTermAgent,
+  copilotSpeakerAgent,
   practiceCandidateAgent,
   practicePersonaAgent,
 ];

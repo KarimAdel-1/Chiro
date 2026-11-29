@@ -35,7 +35,8 @@ export const IPC_INVOKE = {
   /** Stops the audio check (nothing was recorded, stored or sent). */
   "capture:stopCheck": z.strictObject({}),
   /** In person: who is speaking now, until speaker labels exist (D29). */
-  "capture:speaker": z.strictObject({ speaker: z.enum(["interviewer", "candidate"]) }),
+  /** "auto": back to the AI's labels (ADR-031). */
+  "capture:speaker": z.strictObject({ speaker: z.enum(["interviewer", "candidate", "auto"]) }),
   "capture:pause": z.strictObject({}),
   /** After a device failure: reopen the devices (Req 12.7). */
   "capture:restart": z.strictObject({}),

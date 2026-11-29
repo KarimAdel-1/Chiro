@@ -140,6 +140,28 @@ export async function setSegmentSpeaker(
   return row ?? null;
 }
 
+/** ADR-031: a speaker label the AI set (in person, one microphone); not a person's edit. */
+export async function labelSegmentSpeaker(
+  scope: Scope,
+  sessionId: string,
+  segmentId: string,
+  speaker: "interviewer" | "candidate",
+): Promise<TranscriptSegment | null> {
+  const [row] = await scope.tx
+    .update(transcriptSegments)
+    .set({ speaker })
+    .where(
+      and(
+        eq(transcriptSegments.workspaceId, ws(scope)),
+        eq(transcriptSegments.sessionId, sessionId),
+        eq(transcriptSegments.id, segmentId),
+        eq(transcriptSegments.speaker, "pending"),
+      ),
+    )
+    .returning();
+  return row ?? null;
+}
+
 export async function editSegmentText(
   scope: Scope,
   sessionId: string,

@@ -22,6 +22,9 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       // Lenis turns smoothing OFF when the OS asks for reduced motion (Windows "Animation effects"
       // off) unless told otherwise. Our motion policy (ADR-018) is always on.
       respectReducedMotion: false,
+      // A scrollable card under the pointer (the live transcript and suggestions, coverage,
+      // drawers) scrolls itself instead of the page.
+      allowNestedScroll: true,
     });
     lenis.on("scroll", ScrollTrigger.update);
     const tick = (time: number) => lenis.raf(time * 1000);

@@ -491,7 +491,10 @@ export function PracticeLive({
         onExplain={ended ? undefined : explain}
         className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:h-[calc(100dvh-14rem)] lg:min-h-[480px] lg:grid-cols-[280px_minmax(0,1fr)_minmax(0,1.1fr)] xl:grid-cols-[300px_minmax(0,1fr)_420px]"
       >
-        <div className="order-3 flex min-h-0 min-w-0 flex-col gap-4 md:col-span-2 md:h-auto lg:order-none lg:col-span-1 lg:overflow-y-auto lg:[scrollbar-width:thin]">
+        <div
+          data-lenis-prevent
+          className="order-3 flex min-h-0 min-w-0 flex-col gap-4 md:col-span-2 md:h-auto lg:order-none lg:col-span-1 lg:overflow-y-auto lg:[scrollbar-width:thin]"
+        >
           <PersonaCard
             name={initial.persona.name}
             role={initial.roleTitle}

@@ -18,6 +18,8 @@ import {
   PRACTICE_CANDIDATE,
   SummaryOutput,
   TermOutput,
+  SpeakerOutput,
+  COPILOT_SPEAKER,
 } from "./copilot-agents";
 import {
   applyCoverage,
@@ -298,6 +300,43 @@ export class CopilotEngine {
         },
       );
       return out.summary.trim().split(/\s+/).slice(0, 150).join(" ");
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * In person on one microphone (ADR-031): who said the newest line, from the last few lines.
+   * Null when unsure or when the call fails; the line then waits for a person's label.
+   */
+  async speakerOf(
+    ctx: LiveCallContext,
+    input: { roleTitle: string; recent: { role: string; text: string }[]; line: string },
+  ): Promise<"interviewer" | "candidate" | null> {
+    const rendered = this.deps.prompts.render(COPILOT_SPEAKER.id, COPILOT_SPEAKER.version, {
+      context: `Interview for: ${input.roleTitle.slice(0, 120)}`,
+      recent: data(
+        "recent",
+        input.recent
+          .slice(-6)
+          .map((r) => `[${r.role}] ${r.text.slice(0, 400)}`)
+          .join("\n") || "(none yet)",
+      ),
+      line: data("line", input.line.slice(0, 800)),
+    });
+    try {
+      const out = await this.deps.gateway.structured(
+        this.callCtx(ctx, COPILOT_SPEAKER, rendered, 2_500),
+        {
+          tier: "small",
+          instructions: rendered.instructions,
+          messages: [{ role: "user", content: rendered.input }],
+          schema: SpeakerOutput,
+          schemaName: "speaker",
+          maxOutputTokens: 40,
+        },
+      );
+      return out.speaker === "unsure" ? null : out.speaker;
     } catch {
       return null;
     }

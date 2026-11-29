@@ -152,6 +152,7 @@ export function TranscriptPanel({
       <ol
         ref={list}
         aria-live="polite"
+        data-lenis-prevent
         className="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pe-1 [scrollbar-width:thin]"
       >
         {lines.length === 0 ? (
@@ -477,6 +478,7 @@ export function SuggestionsPanel({
       ) : null}
       <div
         ref={list}
+        data-lenis-prevent
         onWheel={() => (touched.current = Date.now())}
         onTouchStart={() => (touched.current = Date.now())}
         onPointerDown={() => (touched.current = Date.now())}

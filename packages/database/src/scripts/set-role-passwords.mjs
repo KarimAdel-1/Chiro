@@ -27,7 +27,9 @@ for (const [role, password] of [
   // Role names are fixed above; the password goes in as an escaped literal.
   const literal = client.escapeLiteral(password);
   await client.query(
-    rowCount ? `ALTER ROLE ${role} PASSWORD ${literal}` : `CREATE ROLE ${role} LOGIN PASSWORD ${literal}`,
+    rowCount
+      ? `ALTER ROLE ${role} PASSWORD ${literal}`
+      : `CREATE ROLE ${role} LOGIN PASSWORD ${literal}`,
   );
 }
 await client.end();

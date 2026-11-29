@@ -589,8 +589,8 @@ export class CaptureController {
   }
 
   /** In person: the interviewer marks who is speaking now (one click, Req 8.4). */
-  setSpeaker(speaker: "interviewer" | "candidate"): { speaker: string } {
-    this.inPersonSpeaker = speaker;
+  setSpeaker(speaker: "interviewer" | "candidate" | "auto"): { speaker: string } {
+    this.inPersonSpeaker = speaker === "auto" ? null : speaker;
     return { speaker };
   }
 

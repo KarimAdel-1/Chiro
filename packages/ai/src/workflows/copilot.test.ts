@@ -114,7 +114,11 @@ describe("validateSuggestion", () => {
   });
 
   it("a second gap question for a requirement that already has one is a repeat, however worded", () => {
-    const gap = { ...good, type: "cover_gap" as const, question: "How have you load-tested a service?" };
+    const gap = {
+      ...good,
+      type: "cover_gap" as const,
+      question: "How have you load-tested a service?",
+    };
     const fresh = pack();
     expect("ok" in validateSuggestion(gap, fresh, buildIdMap(fresh))).toBe(true);
     const p = { ...pack(), shownGapTargets: [R1] };

@@ -26,6 +26,7 @@ import {
   setSessionCopilotRun,
   setSegmentSpeaker,
   setSpeakerRole,
+  labelSegmentSpeaker,
   touchSession,
   transitionSession,
   withWorkspace,
@@ -533,11 +534,40 @@ export class LiveSession {
       map: new Map((await listSpeakers(s, this.session.id)).map((x) => [x.speaker, x.role])),
     }));
     this.send({ type: "segment.ack", seq: msg.seq, segmentId: segment.id });
+    let role = speakerRole(segment, map);
+    // ADR-031: in person on one microphone, an unlabelled line gets its speaker from the AI
+    // (the interviewer can still mark or correct it). Lines are handled in order.
+    if (msg.speaker === "pending" && this.session.captureMode === "in_person") {
+      const auto = await this.autoSpeaker(msg.text).catch(() => null);
+      if (auto) {
+        const row = await this.scoped((s) =>
+          labelSegmentSpeaker(s, this.session.id, segment.id, auto),
+        );
+        if (row) {
+          role = auto;
+          this.push({ type: "transcript.updated", serverSeq: 0, segmentId: row.id, speaker: auto });
+        }
+      }
+    }
+    this.recentLines = [...this.recentLines, { role, text: msg.text }].slice(-6);
     this.turns.push({
       segmentId: segment.id,
-      role: speakerRole(segment, map),
+      role,
       text: msg.text,
       silenceMs: msg.silenceMs,
+    });
+  }
+
+  /** The last few lines with their roles, for telling who said the next one (ADR-031). */
+  private recentLines: { role: string; text: string }[] = [];
+
+  private async autoSpeaker(text: string): Promise<"interviewer" | "candidate" | null> {
+    const ai = this.hub.opts.ai;
+    if (!this.run || !ai || !this.stat || text.trim().length < 2) return null;
+    return ai.copilot.speakerOf(this.liveCtx(0.002), {
+      roleTitle: this.stat.roleTitle,
+      recent: this.recentLines,
+      line: text,
     });
   }
 
