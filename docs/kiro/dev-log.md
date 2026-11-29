@@ -886,3 +886,17 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - Scroll stays inside cards.
   - A regex with stray control characters would have sent no keywords; caught by lint.
 - **Checks:** AI suite 282 passing (new: transcript-final helpers, exchange pairing), typechecks for every package, migrations 0018–0020 applied locally.
+
+### 2026-11-29 · Pipeline board, simpler roles, a real Ask Copilot, reports without the approval gate
+
+- **Board (D38):** the candidates page switches between List and Board. Cards drag between stage columns with dnd-kit (mouse, touch and keyboard). Moves show at once and are undone if the server refuses. Checked in the browser: a drag from Applied to Screening was still there after a reload.
+- **Roles (D38):** the form asks for the title, job description and language; everything else is under "More details". A role created with a description starts its AI scorecard draft at once.
+- **Ask Copilot (ADR-034):** read-only tools bound to the asker's visibility, no ranking, stage moves proposed and confirmed in the chat. Live checks on the demo data:
+  - "React and TypeScript on their CV" found the right two candidates;
+  - "who is best" was answered with evidence side by side, no pick;
+  - "move Maya to offer" came back as a confirm card.
+  - A first version declined to propose the move; the prompt now requires the action.
+  - $0.002–0.007 per question.
+- **D39:** reports are visible and downloadable before approval, marked "AI report · not reviewed yet".
+- **Research:** `docs/architecture/research-2026-11-29.md` covers transcription and diarization options, the Kanban library, scroll containment, and external sourcing (no LinkedIn scraping; a consented, partner-based plan).
+- **Tests:** web unit 98, AI 285, all passing. Two review-screen tests and the audit allow-list were stale after earlier changes (ADR-030, ADR-032) and were brought up to date.
