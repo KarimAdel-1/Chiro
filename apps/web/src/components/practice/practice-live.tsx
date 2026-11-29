@@ -16,6 +16,7 @@ import {
   type SuggestionAction,
   type TranscriptLine,
 } from "@ii/ui/live";
+import { PersonaCvButton } from "./persona-cv";
 import type {
   CoverageItem,
   PracticeSessionView,
@@ -503,6 +504,7 @@ export function PracticeLive({
             weakSpots={initial.weakSpots.map((w) =>
               SPOT_KINDS.has(w.kind) ? tp(`spots.${w.kind}.label`) : w.kind,
             )}
+            action={<PersonaCvButton name={initial.persona.name} cv={initial.persona.cv} />}
           />
           <CoveragePanel rows={rows} onSet={ended ? undefined : setCoverageBy} />
         </div>

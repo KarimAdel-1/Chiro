@@ -1595,5 +1595,17 @@
     "REPORT_APPROVED": "Ce rapport est approuvé et ne peut pas être modifié.",
     "INTERNAL": "Une erreur s’est produite de notre côté. Réessayez dans un instant.",
     "NETWORK": "Impossible de joindre Kiviro. Vérifiez votre connexion et réessayez."
+  },
+  "personaCv": {
+    "view": "Voir le CV",
+    "title": "CV de {name}",
+    "simulated": "Candidat simulé · pas une vraie personne",
+    "present": "Aujourd’hui",
+    "summary": "Résumé",
+    "experience": "Expérience professionnelle",
+    "education": "Formation",
+    "skills": "Compétences",
+    "languages": "Langues",
+    "certificates": "Certifications"
   }
 }

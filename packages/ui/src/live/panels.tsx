@@ -628,6 +628,7 @@ export function PersonaCard({
   background,
   weakSpots,
   className,
+  action,
 }: {
   name: string;
   role: string;
@@ -635,6 +636,8 @@ export function PersonaCard({
   background: string;
   weakSpots: string[];
   className?: string;
+  /** E.g. "View CV": shown under the background. */
+  action?: ReactNode;
 }) {
   const t = useLiveStrings();
   return (
@@ -652,6 +655,7 @@ export function PersonaCard({
         {t.persona}
       </Pill>
       <p className="mt-3 text-[13px] leading-[1.55] text-muted">{background}</p>
+      {action ? <div className="mt-3">{action}</div> : null}
       {weakSpots.length ? (
         <>
           <p className="mt-4 text-[12px] font-medium text-ink">{t.weakSpots}</p>

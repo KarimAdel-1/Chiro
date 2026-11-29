@@ -533,6 +533,16 @@ const FAKE_PERSONA = {
         ],
       },
     ],
+    education: [
+      {
+        institution: "Lakeside Institute of Technology (fictional)",
+        qualification: "B.Sc. Computer Science",
+        start: "2017",
+        end: "2021",
+      },
+    ],
+    languages: [{ name: "English", level: "Fluent" }],
+    certificates: [],
   },
   scriptedAnswers: [
     "Sure. I build web services for a retail company, mostly APIs and their tests.",

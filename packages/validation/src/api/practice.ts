@@ -22,6 +22,33 @@ export const CreatePersonaBody = z.strictObject({
 });
 export type CreatePersonaBody = z.infer<typeof CreatePersonaBody>;
 
+/** A simulated candidate's CV, laid out as a one-page CV ("View CV"). All fictional. */
+export const PersonaCv = z.strictObject({
+  headline: z.string(),
+  summary: z.string(),
+  experience: z.array(
+    z.strictObject({
+      company: z.string(),
+      title: z.string(),
+      start: z.string().nullable(),
+      end: z.string().nullable(),
+      points: z.array(z.string()),
+    }),
+  ),
+  education: z.array(
+    z.strictObject({
+      institution: z.string(),
+      qualification: z.string().nullable(),
+      start: z.string().nullable(),
+      end: z.string().nullable(),
+    }),
+  ),
+  skills: z.array(z.string()),
+  languages: z.array(z.strictObject({ name: z.string(), level: z.string() })),
+  certificates: z.array(z.string()),
+});
+export type PersonaCv = z.infer<typeof PersonaCv>;
+
 /** A persona as the setup screen shows it. Always "Simulated candidate" in the UI. */
 export const PersonaView = z.strictObject({
   id: z.uuid(),
@@ -32,6 +59,7 @@ export const PersonaView = z.strictObject({
   strengths: z.array(z.string()),
   gaps: z.array(z.string()),
   origin: z.enum(["seed", "generated"]),
+  cv: PersonaCv,
 });
 export type PersonaView = z.infer<typeof PersonaView>;
 

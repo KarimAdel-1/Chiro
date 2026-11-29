@@ -118,6 +118,19 @@ export const PersonaOutput = z.object({
       )
       .min(1)
       .max(3),
+    // v2: the rest of a one-page CV (all fictional).
+    education: z
+      .array(
+        z.object({
+          institution: z.string().max(100),
+          qualification: z.string().max(100),
+          start: z.string().max(10),
+          end: z.string().max(10),
+        }),
+      )
+      .max(2),
+    languages: z.array(z.object({ name: z.string().max(40), level: z.string().max(40) })).max(4),
+    certificates: z.array(z.string().max(100)).max(4),
   }),
   scriptedAnswers: z.array(z.string().max(500)).min(3).max(8),
 });
@@ -130,7 +143,7 @@ export const COPILOT_SUMMARISE = { id: "copilot.summarise", version: 1 } as cons
 export const COPILOT_TERM = { id: "copilot.term_explain", version: 1 } as const;
 export const COPILOT_SPEAKER = { id: "copilot.speaker", version: 1 } as const;
 export const PRACTICE_CANDIDATE = { id: "practice.candidate", version: 1 } as const;
-export const PRACTICE_PERSONA = { id: "practice.persona_cv", version: 1 } as const;
+export const PRACTICE_PERSONA = { id: "practice.persona_cv", version: 2 } as const;
 export const PRACTICE_VOICE = { id: "practice.voice", version: 1 } as const;
 export const LIVE_CLASSIFIER_AGENT_ID = "safety.classify_live";
 
@@ -223,16 +236,21 @@ export const practicePersonaAgent: AgentDefinition = {
   ...PRACTICE_PERSONA,
   description: "A fictional persona with a synthetic CV for one role (D17).",
   tier: "balanced",
-  prompt: { id: "practice.persona_cv", version: 1 },
+  // v2: a full one-page CV (education, languages, certificates), shown as "View CV".
+  prompt: { id: "practice.persona_cv", version: 2 },
   input: PassThrough,
   output: PersonaOutput,
-  budget: { maxInputTokens: 3_000, maxOutputTokens: 3_000, maxCostUsd: 0.05 },
+  // v2 writes a full CV: more output room.
+  budget: { maxInputTokens: 3_000, maxOutputTokens: 4_500, maxCostUsd: 0.06 },
   timeoutMs: 60_000,
   retry: { maxAttempts: 2 },
   promptVariables: (i) => {
-    const input = i as { seniority?: string; roleText?: string };
+    const input = i as { seniority?: string; roleText?: string; takenNames?: string[] };
+    const taken = (input.takenNames ?? []).slice(0, 20);
     return {
-      request: `Seniority: ${input.seniority ?? "mid"}.`,
+      request:
+        `Seniority: ${input.seniority ?? "mid"}.` +
+        (taken.length ? ` Use a different name from these: ${taken.join(", ")}.` : ""),
       role: { id: "role", text: input.roleText ?? "" },
     };
   },

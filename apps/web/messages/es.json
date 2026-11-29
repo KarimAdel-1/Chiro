@@ -1595,5 +1595,17 @@
     "REPORT_APPROVED": "Este informe está aprobado y no puede cambiarse.",
     "INTERNAL": "Algo salió mal por nuestra parte. Inténtalo de nuevo en un momento.",
     "NETWORK": "No se puede conectar con Kiviro. Revisa tu conexión e inténtalo de nuevo."
+  },
+  "personaCv": {
+    "view": "Ver CV",
+    "title": "CV de {name}",
+    "simulated": "Candidato simulado · no es una persona real",
+    "present": "Actualidad",
+    "summary": "Resumen",
+    "experience": "Experiencia profesional",
+    "education": "Formación",
+    "skills": "Habilidades",
+    "languages": "Idiomas",
+    "certificates": "Certificados"
   }
 }

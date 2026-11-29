@@ -1595,5 +1595,17 @@
     "REPORT_APPROVED": "This report is approved and can't be changed.",
     "INTERNAL": "Something went wrong on our side. Try again in a moment.",
     "NETWORK": "Can't reach Kiviro. Check your connection and try again."
+  },
+  "personaCv": {
+    "view": "View CV",
+    "title": "{name}’s CV",
+    "simulated": "Simulated candidate · not a real person",
+    "present": "Present",
+    "summary": "Summary",
+    "experience": "Professional experience",
+    "education": "Education",
+    "skills": "Skills",
+    "languages": "Languages",
+    "certificates": "Certificates"
   }
 }

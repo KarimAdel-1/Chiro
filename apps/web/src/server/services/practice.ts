@@ -64,6 +64,44 @@ async function requirePracticeRole(scope: Scope, role: Role, roleId: string) {
   return r;
 }
 
+type Fact = { text?: string } | undefined;
+const textOf = (f: unknown) => (f && typeof f === "object" ? ((f as Fact)?.text ?? "") : "");
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+
+/** A persona's stored profile as a one-page CV; older personas simply have fewer sections. */
+export function personaCv(profile: Record<string, unknown>): PersonaView["cv"] {
+  return {
+    headline: textOf(profile.headline),
+    summary: textOf(profile.summary),
+    experience: list(profile.experience).map((raw) => {
+      const e = raw as Record<string, unknown>;
+      return {
+        company: textOf(e.company),
+        title: textOf(e.title),
+        start: str(e.start),
+        end: str(e.end),
+        points: list(e.points).map(textOf).filter(Boolean),
+      };
+    }),
+    education: list(profile.education).map((raw) => {
+      const e = raw as Record<string, unknown>;
+      return {
+        institution: textOf(e.institution),
+        qualification: textOf(e.qualification) || null,
+        start: str(e.start),
+        end: str(e.end),
+      };
+    }),
+    skills: list(profile.skills).map(textOf).filter(Boolean),
+    languages: list(profile.languages).flatMap((raw) => {
+      const l = raw as Record<string, unknown>;
+      return typeof l.name === "string" ? [{ name: l.name, level: String(l.level ?? "") }] : [];
+    }),
+    certificates: list(profile.certificates).map(textOf).filter(Boolean),
+  };
+}
+
 export function toPersonaView(p: PracticePersona): PersonaView {
   return {
     id: p.id,
@@ -74,6 +112,7 @@ export function toPersonaView(p: PracticePersona): PersonaView {
     strengths: p.strengths,
     gaps: p.gaps,
     origin: p.origin,
+    cv: personaCv(p.profile),
   };
 }
 

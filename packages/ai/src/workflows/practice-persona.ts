@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { getRole, insertPersona, listRequirements, recordAudit } from "@ii/database";
+import { getRole, insertPersona, listPersonas, listRequirements, recordAudit } from "@ii/database";
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import type { AgentExecutor } from "../runtime/executor";
 import { WorkflowError } from "../runtime/nodes";
@@ -42,7 +42,16 @@ export function personaProfile(out: PersonaOutput) {
       end: e.end === "present" || /^\d{4}-\d{2}$/.test(e.end) ? e.end : undefined,
       points: e.points.map(fact),
     })),
-    education: [],
+    education: out.cv.education.map((e, i) => ({
+      id: `ed_${i + 1}`,
+      institution: fact(e.institution),
+      ...(e.qualification ? { qualification: fact(e.qualification) } : {}),
+      ...(/^\d{4}(-\d{2})?$/.test(e.start) ? { start: e.start } : {}),
+      ...(/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(e.end) ? { end: e.end } : {}),
+    })),
+    // Shown on the simulated candidate's CV; not part of the parsed profile schema.
+    languages: out.cv.languages.map((l) => ({ name: l.name, level: l.level })),
+    certificates: out.cv.certificates.map(fact),
     claims: [],
   };
 }
@@ -64,12 +73,15 @@ export function practicePersonaWorkflow(deps: {
               description: r.description,
               language: r.interviewLanguage,
               requirements: await listRequirements(scope, r.id),
+              // Names already used for this role, so a new candidate gets a different one.
+              takenNames: (await listPersonas(scope, r.id)).map((x) => x.name),
             };
           });
           const res = await deps.executor.run<PersonaOutput>(
             PRACTICE_PERSONA.id,
             {
               seniority: s.seniority,
+              takenNames: role.takenNames,
               roleText: [
                 `Title: ${role.title}`,
                 role.description ? `Description: ${role.description}` : "",

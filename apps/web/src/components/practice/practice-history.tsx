@@ -40,11 +40,11 @@ export function PracticeHistory({
                 className="flex flex-wrap items-center gap-3 rounded-2xl bg-white/80 px-4 py-3 text-[13px] transition-colors hover:bg-white"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">
+                  <span className="block font-medium break-words sm:truncate">
                     {s.personaName ?? t("persona")}
                     <span className="font-normal text-subtle"> · {t("persona")}</span>
                   </span>
-                  <span className="block truncate text-[12.5px] text-muted">
+                  <span className="block text-[12.5px] break-words text-muted sm:truncate">
                     {s.roleTitle ?? t("role")} · <LocalDateTime iso={s.startedAt} />
                     {s.durationMs
                       ? ` · ${t("minutes", { n: Math.max(1, Math.round(s.durationMs / 60_000)) })}`

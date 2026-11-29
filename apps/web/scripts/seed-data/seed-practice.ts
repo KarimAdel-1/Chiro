@@ -69,10 +69,27 @@ export const SEED_PERSONAS: SeedPersona[] = [
           end: "2021-02",
           points: [
             fact("f_samr0pt04", "Built the shipment tracking API used by three partner apps."),
+            fact("f_samr0pt05", "Cut the API's p95 latency from 800 ms to 180 ms with caching."),
           ],
         },
       ],
-      education: [],
+      education: [
+        {
+          id: "ed_1",
+          institution: fact("f_samr0edu1", "Lakeside Institute of Technology (fictional)"),
+          qualification: fact("f_samr0edq1", "B.Sc. Computer Science"),
+          start: "2014",
+          end: "2018",
+        },
+      ],
+      languages: [
+        { name: "English", level: "Native" },
+        { name: "Spanish", level: "Conversational" },
+      ],
+      certificates: [
+        fact("f_samr0cer1", "AWS Certified Developer – Associate"),
+        fact("f_samr0cer2", "PostgreSQL Associate Certification"),
+      ],
       claims: [],
     },
     scriptedAnswers: [
@@ -109,10 +126,41 @@ export const SEED_PERSONAS: SeedPersona[] = [
               "Designed the delivery events stream on Kafka for a team of 4 engineers.",
             ),
             fact("f_priy0pt02", "Built the partner API with gRPC and REST gateways."),
+            fact(
+              "f_priy0pt03",
+              "Reduced failed deliveries reported by partners by 15% with retry rules.",
+            ),
+          ],
+        },
+        {
+          id: "e_2",
+          company: fact("f_priy0com2", "Woodgrove Analytics (fictional)"),
+          title: fact("f_priy0tit2", "Junior Software Engineer"),
+          start: "2020-07",
+          end: "2021-12",
+          points: [
+            fact("f_priy0pt04", "Wrote Go services that imported data from 12 client systems."),
+            fact(
+              "f_priy0pt05",
+              "Added integration tests that caught schema changes before release.",
+            ),
           ],
         },
       ],
-      education: [],
+      education: [
+        {
+          id: "ed_1",
+          institution: fact("f_priy0edu1", "Northbridge University (fictional)"),
+          qualification: fact("f_priy0edq1", "B.Eng. Software Engineering"),
+          start: "2016",
+          end: "2020",
+        },
+      ],
+      languages: [
+        { name: "English", level: "Fluent" },
+        { name: "German", level: "Basic" },
+      ],
+      certificates: [fact("f_priy0cer1", "Confluent Certified Developer for Apache Kafka")],
       claims: [],
     },
     scriptedAnswers: [
@@ -149,10 +197,38 @@ export const SEED_PERSONAS: SeedPersona[] = [
           points: [
             fact("f_jord0pt01", "Rebuilt the booking flow in React and cut load time by 40%."),
             fact("f_jord0pt02", "Led a team of 6 engineers on the checkout redesign."),
+            fact(
+              "f_jord0pt03",
+              "Introduced a shared component library used by four product teams.",
+            ),
+          ],
+        },
+        {
+          id: "e_2",
+          company: fact("f_jord0com2", "Proseware Media (fictional)"),
+          title: fact("f_jord0tit2", "Frontend Engineer"),
+          start: "2017-04",
+          end: "2020-08",
+          points: [
+            fact(
+              "f_jord0pt04",
+              "Moved the article pages from jQuery to React with server rendering.",
+            ),
+            fact("f_jord0pt05", "Set up Playwright tests for the subscription flow."),
           ],
         },
       ],
-      education: [],
+      education: [
+        {
+          id: "ed_1",
+          institution: fact("f_jord0edu1", "Riverside College of Design and Computing (fictional)"),
+          qualification: fact("f_jord0edq1", "B.Sc. Interactive Media"),
+          start: "2013",
+          end: "2017",
+        },
+      ],
+      languages: [{ name: "English", level: "Native" }],
+      certificates: [fact("f_jord0cer1", "Google Mobile Web Specialist")],
       claims: [],
     },
     scriptedAnswers: [

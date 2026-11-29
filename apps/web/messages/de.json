@@ -1595,5 +1595,17 @@
     "REPORT_APPROVED": "Dieser Bericht ist freigegeben und kann nicht geändert werden.",
     "INTERNAL": "Bei uns ist etwas schiefgelaufen. Versuch es gleich noch einmal.",
     "NETWORK": "Kiviro ist nicht erreichbar. Prüfe deine Verbindung und versuch es erneut."
+  },
+  "personaCv": {
+    "view": "Lebenslauf ansehen",
+    "title": "Lebenslauf von {name}",
+    "simulated": "Simulierter Kandidat · keine echte Person",
+    "present": "Heute",
+    "summary": "Profil",
+    "experience": "Berufserfahrung",
+    "education": "Ausbildung",
+    "skills": "Kenntnisse",
+    "languages": "Sprachen",
+    "certificates": "Zertifikate"
   }
 }

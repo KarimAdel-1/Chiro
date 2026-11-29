@@ -1,6 +1,7 @@
 "use client";
 
 import { PersonaCard } from "@ii/ui/live";
+import { PersonaCvButton } from "./persona-cv";
 import type { PersonaView, WeakSpot } from "@ii/validation";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -242,6 +243,7 @@ export function PracticeSetup({
           seniority={persona.seniority}
           background={persona.background}
           weakSpots={SPOTS.filter((s) => spots.has(s.kind)).map((s) => t(`spots.${s.kind}.label`))}
+          action={<PersonaCvButton name={persona.name} cv={persona.cv} />}
         />
       ) : null}
     </div>
