@@ -8,12 +8,14 @@ import {
   insertInitialStageChange,
   insertNote,
   isUniqueViolation,
+  latestProfile,
   recordAudit,
   type Application,
   type Scope,
 } from "@ii/database";
 import { errors, type Role } from "@ii/shared";
 import type { AddNoteInput, CreateApplicationInput } from "@ii/validation";
+import { aiEnabled, getWorkflowStarter } from "../ai";
 import { visibleRoleIds } from "./visibility";
 
 /**
@@ -42,6 +44,20 @@ export async function startApplication(
     resourceId: row.id,
     metadata: { candidateId: input.candidateId, roleId: input.roleId, stageId: stage.id },
   });
+  // A candidate whose CV is already parsed: compare it with this job's requirements now, with
+  // no click (the owner, 29 Nov 2026). A CV uploaded later starts it after its parse (worker).
+  if (aiEnabled() && (await latestProfile(scope, input.candidateId))) {
+    try {
+      await getWorkflowStarter().start(
+        { workspaceId: scope.ctx.workspaceId, userId },
+        "interview.cv_analysis",
+        { applicationId: row.id },
+        { idempotencyKey: `interview.cv_analysis:${row.id}:auto:apply` },
+      );
+    } catch {
+      // Never blocks adding the candidate; the profile still offers "Analyse again".
+    }
+  }
   return row;
 }
 

@@ -155,6 +155,31 @@ body {
   border-radius: 6px;
 }
 
+/* Text fields: no outline ring (it read as the browser's own). A bordered field gets a soft
+   accent glow; a borderless field inside a pill (search, ask, chat inputs) makes the pill glow
+   instead. Keyboard users still see clearly where they are. */
+input:not([type="checkbox"], [type="radio"], [type="range"]):focus,
+textarea:focus,
+select:focus,
+[contenteditable="true"]:focus {
+  outline: none;
+}
+input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [class*="bg-transparent"]
+  ):focus-visible,
+textarea:not([class*="bg-transparent"]):focus-visible,
+select:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+:is(label, form, div):has(> input[class*="bg-transparent"]:focus-visible),
+:is(label, form, div):has(> textarea[class*="bg-transparent"]:focus-visible) {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
 /* Display type: tight, confident headings used on every page. */
 /* Scale measured from designs/landing: hero headline ≈ 4.2vw, section titles ≈ 2.6vw. */
 @utility text-display {

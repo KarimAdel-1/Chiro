@@ -1,5 +1,8 @@
 import { AiError, isAiError, type AiRuntime } from "@ii/ai";
 import {
+  getDocument,
+  getWorkflowRun,
+  listApplicationsForCandidate,
   getCurrentAssessment,
   getInterview,
   getSession,
@@ -44,7 +47,41 @@ export async function processWorkflowRun(deps: AiJobDeps, job: Pick<Job<unknown>
     { jobId: job.id, runId, status: result.status, code: result.errorCode ?? undefined },
     "ai.workflow.run done",
   );
+  if (result.status === "succeeded")
+    await analyseAfterParse(deps, workspaceId, runId).catch((err: unknown) =>
+      deps.logger.warn(
+        { runId, code: isAiError(err) ? err.code : "error" },
+        "cv analysis not started",
+      ),
+    );
   return { outcome: result.status, code: result.errorCode ?? undefined };
+}
+
+/**
+ * The owner (29 Nov 2026): no "Analyse CV" click. Once a CV is parsed, compare it with the
+ * requirements of every job the candidate is in (an active stage). Idempotent per parse run.
+ */
+async function analyseAfterParse(deps: AiJobDeps, workspaceId: string, runId: string) {
+  const apps = await withWorkspace(deps.db, system(workspaceId), async (s) => {
+    const run = await getWorkflowRun(s, runId);
+    if (run?.type !== "cv.parse") return [];
+    const documentId = run.inputRef.documentId;
+    if (typeof documentId !== "string") return [];
+    const doc = await getDocument(s, documentId);
+    if (!doc) return [];
+    return (await listApplicationsForCandidate(s, doc.candidateId, null)).filter(
+      (a) => a.stageKind === "active",
+    );
+  });
+  for (const a of apps) {
+    const { run, created } = await deps.ai.runner.start(
+      system(workspaceId),
+      "interview.cv_analysis",
+      { applicationId: a.id },
+      { idempotencyKey: `interview.cv_analysis:${a.id}:auto:${runId}` },
+    );
+    deps.logger.info({ runId: run.id, applicationId: a.id, created }, "cv analysis started");
+  }
 }
 
 export async function processWorkflowRunFailed(

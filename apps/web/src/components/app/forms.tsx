@@ -249,7 +249,9 @@ export function Dialog({
                   <span className="sr-only">{tc("close")}</span>
                 </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
+                {children}
+              </div>
               {footer ? (
                 <div className="flex justify-end gap-2 border-t border-line px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                   {footer}

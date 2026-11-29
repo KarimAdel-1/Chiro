@@ -1116,7 +1116,7 @@ function SourceDrawer({
                 <span className="sr-only">{t("close")}</span>
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 text-[13.5px]">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 text-[13.5px]">
               {source.kind === "cv" ? (
                 <CvText state={cv} source={source} />
               ) : source.kind === "requirement" ? (

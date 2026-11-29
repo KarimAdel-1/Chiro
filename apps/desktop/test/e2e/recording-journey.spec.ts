@@ -112,14 +112,15 @@ const wavSeconds = (bytes: Buffer) => (bytes.length - 44) / 2 / 24_000;
 
 const files = DIR
   ? (await readdir(DIR).catch(() => [] as string[]))
-      .filter((f) => /^(tech|hr)\d+\.wav$/.test(f))
+      .filter((f) => /^(tech|hr|ar)\d+\.wav$/.test(f))
       .filter((f) => !ONLY || ONLY.includes(basename(f, ".wav")))
       .sort()
   : [];
 
 for (const file of files) {
   const name = basename(file, ".wav");
-  const kind = name.startsWith("tech") ? "tech" : "hr";
+  // Arabic recordings (ar*) are technical interviews.
+  const kind = name.startsWith("hr") ? "hr" : "tech";
   test(`recording: ${name}`, async () => {
     const wav = await readFile(join(DIR, file));
     const seconds = wavSeconds(wav);

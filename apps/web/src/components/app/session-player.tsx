@@ -182,7 +182,7 @@ export function SessionPlayer({
           className="hidden"
         />
       ))}
-      <ol className="grid max-h-[520px] gap-1 overflow-y-auto pe-1">
+      <ol className="grid max-h-[520px] gap-1 overflow-y-auto overscroll-contain pe-1">
         {items.map((it) =>
           it.kind === "pause" ? (
             <li key={`p-${it.p.fromMs}`} className="py-1 text-center text-[11.5px] text-subtle">

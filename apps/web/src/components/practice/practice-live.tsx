@@ -493,7 +493,7 @@ export function PracticeLive({
       >
         <div
           data-lenis-prevent
-          className="order-3 flex min-h-0 min-w-0 flex-col gap-4 md:col-span-2 md:h-auto lg:order-none lg:col-span-1 lg:overflow-y-auto lg:[scrollbar-width:thin]"
+          className="order-3 flex min-h-0 min-w-0 flex-col gap-4 md:col-span-2 md:h-auto lg:order-none lg:col-span-1 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]"
         >
           <PersonaCard
             name={initial.persona.name}

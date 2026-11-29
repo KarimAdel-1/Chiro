@@ -153,7 +153,7 @@ export function TranscriptPanel({
         ref={list}
         aria-live="polite"
         data-lenis-prevent
-        className="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pe-1 [scrollbar-width:thin]"
+        className="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain pe-1 [scrollbar-width:thin]"
       >
         {lines.length === 0 ? (
           <li className="text-[13px] text-subtle">{t.nothingSaid}</li>
@@ -482,7 +482,7 @@ export function SuggestionsPanel({
         onWheel={() => (touched.current = Date.now())}
         onTouchStart={() => (touched.current = Date.now())}
         onPointerDown={() => (touched.current = Date.now())}
-        className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pe-1 [scrollbar-width:thin]"
+        className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pe-1 [scrollbar-width:thin]"
       >
         {visible.length === 0 ? (
           <p className="text-[13px] text-subtle">{t.suggestionsEmpty}</p>

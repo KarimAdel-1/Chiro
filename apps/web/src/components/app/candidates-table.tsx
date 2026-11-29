@@ -561,7 +561,7 @@ function CandidateDrawer({
             exit={{ x: uiDir(locale) === "rtl" ? "-105%" : "105%" }}
             transition={{ duration: 0.45, ease: EASE_OUT }}
           >
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto overscroll-contain">
               <div className="px-6 pt-6">
                 <div className="flex items-start justify-between">
                   <Avatar name={row.fullName} size={68} />
