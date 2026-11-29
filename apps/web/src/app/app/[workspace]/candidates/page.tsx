@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { AddCandidateButton } from "@/components/app/add-candidate";
 import { AskCopilot } from "@/components/app/ask-copilot";
+import { CandidatesBoard } from "@/components/app/candidates-board";
+import { ViewToggle } from "@/components/app/view-toggle";
 import { CandidatesTable } from "@/components/app/candidates-table";
 import { BigStat, Columns, PageIntro } from "@/components/app/kit";
 import { PermissionDenied } from "@/components/app/permission-denied";
@@ -63,6 +65,15 @@ export default async function CandidatesPage({
       ? 100
       : 0;
   const roleFilter = query.role ? (roles.find((r) => r.id === query.role) ?? null) : null;
+  // The view is part of the URL; the role filter and search carry over.
+  const viewHref = (view: "list" | "board") => {
+    const p = new URLSearchParams();
+    if (query.q) p.set("q", query.q);
+    if (query.role) p.set("role", query.role);
+    if (view === "board") p.set("view", "board");
+    const qs = p.toString();
+    return `${base}/candidates${qs ? `?${qs}` : ""}`;
+  };
 
   return (
     <Columns
@@ -91,33 +102,51 @@ export default async function CandidatesPage({
           </>
         }
       />
-      {can(workspace.role, "candidates.manage") ? (
-        <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ViewToggle
+          label={t("viewLabel")}
+          current={query.view === "board" ? "board" : "list"}
+          options={[
+            { id: "list", label: t("viewList"), href: viewHref("list"), icon: "menu" },
+            { id: "board", label: t("viewBoard"), href: viewHref("board"), icon: "layers" },
+          ]}
+        />
+        {can(workspace.role, "candidates.manage") ? (
           <AddCandidateButton
             workspaceId={workspace.workspaceId}
             base={base}
             roles={roles.map((r) => ({ id: r.id, title: r.title }))}
             defaultRoleId={roleFilter?.id}
           />
-        </div>
-      ) : null}
-      <CandidatesTable
-        base={base}
-        workspaceId={workspace.workspaceId}
-        list={list}
-        stages={stages}
-        filters={{
-          q: query.q,
-          role: query.role,
-          stage: query.stage,
-          page: query.page,
-          sort: query.sort,
-        }}
-        roleFilter={roleFilter ? { id: roleFilter.id, title: roleFilter.title } : null}
-        canMove={can(workspace.role, "pipeline.move")}
-        schedule={scheduleOptions ? { options: scheduleOptions, currentUserId: user.id } : null}
-        aiEnabled={aiEnabled()}
-      />
+        ) : null}
+      </div>
+      {query.view === "board" ? (
+        <CandidatesBoard
+          base={base}
+          workspaceId={workspace.workspaceId}
+          rows={list.rows}
+          stages={stages}
+          canMove={can(workspace.role, "pipeline.move")}
+        />
+      ) : (
+        <CandidatesTable
+          base={base}
+          workspaceId={workspace.workspaceId}
+          list={list}
+          stages={stages}
+          filters={{
+            q: query.q,
+            role: query.role,
+            stage: query.stage,
+            page: query.page,
+            sort: query.sort,
+          }}
+          roleFilter={roleFilter ? { id: roleFilter.id, title: roleFilter.title } : null}
+          canMove={can(workspace.role, "pipeline.move")}
+          schedule={scheduleOptions ? { options: scheduleOptions, currentUserId: user.id } : null}
+          aiEnabled={aiEnabled()}
+        />
+      )}
     </Columns>
   );
 }

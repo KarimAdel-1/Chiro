@@ -10,7 +10,8 @@
     "./safety": "./src/safety/light.ts",
     "./prep": "./src/prep.ts",
     "./assessment": "./src/assessment.ts",
-    "./stt": "./src/stt.ts"
+    "./stt": "./src/stt.ts",
+    "./assistant": "./src/assistant.ts"
   },
   "scripts": {
     "lint": "eslint src",

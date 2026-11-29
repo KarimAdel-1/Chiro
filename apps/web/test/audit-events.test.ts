@@ -41,6 +41,8 @@ const REQUIRED = [
 const ALSO_ALLOWED = new Set([
   "session.completed", // the worker completes a synced session (no person acted)
   "practice.persona_created", // a simulated candidate was written for a role
+  "transcript.finalized", // ADR-032: the worker stored the final transcript from the recording
+  "transcript.final_failed", // ADR-032: it could not; the live transcript is used
 ]);
 
 const SPEC06 =

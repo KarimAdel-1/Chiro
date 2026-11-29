@@ -76,21 +76,20 @@
   },
   "askCopilot": {
     "title": "Ask Copilot",
-    "preview": "Preview",
     "open": "Open the assistant",
     "headline": "Ready to prepare your next <b>interview</b> or revisit your pipeline?",
     "chips": {
       "gaps": {
-        "label": "Find gaps",
-        "prompt": "Which competencies are least covered this week?"
+        "label": "Find candidates",
+        "prompt": "Which candidates have React and TypeScript on their CV?"
       },
       "pipeline": {
         "label": "My pipeline",
         "prompt": "Summarise my pipeline by stage"
       },
       "insights": {
-        "label": "Insights",
-        "prompt": "What is slowing down hiring this month?"
+        "label": "Who's waiting",
+        "prompt": "Which candidates have been in the same stage for more than 7 days?"
       }
     },
     "askAnything": "Ask anything",
@@ -148,38 +147,20 @@
     "assignedHint": "Interviews assigned to you appear here."
   },
   "board": {
-    "tabs": {
-      "upcoming": "Upcoming",
-      "review": "Awaiting review",
-      "done": "Completed"
-    },
-    "empty": {
-      "upcoming": "No interviews scheduled.",
-      "review": "Nothing to review. Interviews appear here after the session.",
-      "done": "No completed interviews yet."
-    },
-    "noInterviewer": "No interviewer assigned",
-    "minutes": "{n} min",
-    "inPerson": "In person",
-    "videoCall": "Video call",
-    "inProgress": "In progress",
-    "syncing": "Syncing",
-    "briefing": "Briefing",
-    "startTitle": "Opens the Kiviro desktop app in a new tab",
-    "startLabel": "Start in the Kiviro app: {name} (opens a new tab)",
-    "start": "Start",
-    "failed": "Failed",
-    "failure": {
-      "UPLOAD_FAILED": "The recording didn't upload. The desktop app retries it.",
-      "UPLOAD_ABANDONED": "The desktop app didn't finish syncing within 7 days.",
-      "CHECKSUM_MISMATCH": "The recording arrived damaged.",
-      "default": "The session didn't finish."
-    },
-    "coverage": "Coverage {n}%",
-    "review": "Review",
-    "open": "Open",
-    "done": "Done",
-    "report": "Report"
+    "label": "Pipeline board",
+    "hint": "Drag a card to another stage to move the candidate. With a keyboard: focus a card, press Space, use the arrow keys, press Space again.",
+    "readOnly": "You can see the pipeline; moving candidates needs the pipeline permission.",
+    "empty": "No applications yet. Add a candidate to a role to see them here.",
+    "emptyColumn": "Drop a card here",
+    "count": "{n}",
+    "days": "{n, plural, =0 {Today} one {# day} other {# days}} in stage",
+    "moveFailed": "Couldn’t move {name}: {reason}",
+    "srInstructions": "Press Space to pick up the card. Use the arrow keys to move it to another stage, Space to drop it, Escape to cancel.",
+    "srPicked": "Picked up {name}.",
+    "srOver": "{name} is over {stage}.",
+    "srNowhere": "{name} is not over a stage.",
+    "srDropped": "{name} moved to {stage}.",
+    "srCancelled": "Move of {name} cancelled."
   },
   "denied": {
     "title": "You don't have access to {what}",
@@ -663,7 +644,10 @@
     "subtitle": "Great talent awaits. Let's hire with evidence.",
     "newApplied": "New applied",
     "inReview": "In review",
-    "offered": "Offered"
+    "offered": "Offered",
+    "viewLabel": "View",
+    "viewList": "List",
+    "viewBoard": "Board"
   },
   "candidate": {
     "title": "Candidate",
@@ -951,7 +935,12 @@
     "description": "Job description",
     "hiringManagers": "Hiring managers",
     "noHm": "No members have the hiring manager role yet. Invite one in Settings.",
-    "hmHint": "Hiring managers see only the roles they are assigned to."
+    "hmHint": "Hiring managers see only the roles they are assigned to.",
+    "descriptionHint": "Paste the job ad. With a description, the AI drafts the role’s scorecard as soon as you create it.",
+    "descriptionPlaceholder": "What the person will do, what they need to know, what’s a plus…",
+    "moreDetails": "More details",
+    "moreDetailsHint": "Team, level, location, salary, status, hiring managers (optional)",
+    "detailsFilled": "{n} filled"
   },
   "requirements": {
     "title": "Requirements",
@@ -1189,36 +1178,37 @@
     "quotaHint": "Empty: no limit."
   },
   "assistant": {
-    "answer": {
-      "gaps": "Testing and Statistics are the least covered: 3 of this week's 6 interviews ended with them not assessed. I can add a question for each to the next briefings.",
-      "pipeline": "12 candidates across 7 roles: 2 new, 2 in screening, 4 interviewing, 2 in assessment, 1 offer and 1 hire. Backend Engineer has the most activity this week.",
-      "insights": "Reports wait longest: two are still drafts after 2+ days. Approving them would move Daniel Reyes and Priya Nair to the next stage sooner."
-    },
     "card": {
       "gaps": {
-        "title": "Interview prep",
-        "body": "Gaps between a CV and the role, claims to verify and a question plan."
+        "title": "Find candidates",
+        "body": "Search CVs by skill, role, stage or score."
       },
       "pipeline": {
         "title": "My pipeline",
-        "body": "Where every candidate is, who owns the next step and what waits on you."
+        "body": "How many candidates are in each stage, role by role."
       },
       "insights": {
-        "title": "Hiring insights",
-        "body": "Time to hire, coverage and review speed across roles and interviewers."
+        "title": "Who's waiting",
+        "body": "Candidates stuck in a stage, so nobody is forgotten."
       }
     },
-    "previewAnswer": "This assistant is a preview: it shows sample answers and isn't connected to your workspace yet. For real answers, use the live copilot in an interview or a practice session.",
     "newChat": "New chat",
     "previous": "Previous chats",
     "settings": "Settings",
     "liveTitle": "Live in the interview",
     "liveBody": "The desktop copilot suggests the next question as the candidate speaks.",
     "history": "History",
-    "previewBadge": "Preview · sample answers, not your workspace's data",
     "headline": "Ready to prepare your next interview<br></br> or <b>revisit your pipeline?</b>",
     "send": "Send",
-    "closeHistory": "Close history"
+    "closeHistory": "Close history",
+    "groundedBadge": "Answers from your workspace's data",
+    "failed": "I couldn't answer that just now. Try again, or ask it another way.",
+    "busy": "Too many questions in a short time. Wait a minute and try again.",
+    "thinking": "Copilot is looking at your data",
+    "moveProposal": "Move {name} to {stage}?",
+    "confirmMove": "Confirm move",
+    "moving": "Moving…",
+    "moved": "Moved. The pipeline is updated."
   },
   "reports": {
     "title": "Reports",

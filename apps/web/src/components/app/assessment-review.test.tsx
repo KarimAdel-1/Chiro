@@ -220,7 +220,8 @@ describe("review states before a review exists", () => {
 describe("the reviewer's gates", () => {
   it("drafts are marked; accept-all waits until every rating was opened; approve waits for all", () => {
     renderReview(payload());
-    expect(screen.getByText(/Drafted by AI/)).toBeTruthy();
+    // ADR-030: the AI's scores count straight away; the review says so.
+    expect(screen.getByText(/Scored by AI. If you disagree/)).toBeTruthy();
     const acceptAll = screen.getByRole("button", { name: "Open each rating first (2 left)" });
     expect((acceptAll as HTMLButtonElement).disabled).toBe(true);
     const approve = screen.getByRole("button", { name: /Approve report/ });
@@ -326,7 +327,7 @@ describe("the reviewer's gates", () => {
 });
 
 describe("score breakdown", () => {
-  it("shows confirmed points per competency, coverage against the threshold, and the draft apart", () => {
+  it("shows confirmed points per competency and coverage against the threshold", () => {
     renderReview(
       payload({
         assessment: view({
@@ -350,8 +351,8 @@ describe("score breakdown", () => {
     expect(design.textContent).toContain("100");
     const comms = within(panel).getByText("Communication").closest("li")!;
     expect(comms.textContent).toContain("—");
-    expect(within(panel).getByText("Draft score from proposals")).toBeTruthy();
-    expect(within(panel).getByText("81")).toBeTruthy();
+    // ADR-030: with a confirmed score, the separate draft box is no longer shown.
+    expect(within(panel).queryByText("Draft score from proposals")).toBeNull();
   });
 
   it("below the coverage threshold says Insufficient evidence; knock-outs are flagged, not decided", () => {
@@ -406,7 +407,7 @@ describe("read-only view (hiring manager, D7)", () => {
       }),
     );
     expect(screen.queryByText(/Draft score/)).toBeNull();
-    expect(screen.queryByText(/Drafted by AI/)).toBeNull();
+    expect(screen.queryByText(/Scored by AI. If you disagree/)).toBeNull();
     expect(screen.queryByText(/Only reviewers see the draft/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Approve|Re-run|Accept all|Edit/ })).toBeNull();
     for (const radio of screen.getAllByRole("radio")) {

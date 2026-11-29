@@ -76,21 +76,20 @@
   },
   "askCopilot": {
     "title": "Preguntar al Copiloto",
-    "preview": "Vista previa",
     "open": "Abrir el asistente",
     "headline": "¿Listo para preparar tu próxima <b>entrevista</b> o revisar tu proceso?",
     "chips": {
       "gaps": {
-        "label": "Buscar carencias",
-        "prompt": "¿Qué competencias están menos cubiertas esta semana?"
+        "label": "Buscar candidatos",
+        "prompt": "¿Qué candidatos tienen React y TypeScript en el CV?"
       },
       "pipeline": {
         "label": "Mi proceso",
         "prompt": "Resume mi proceso por etapa"
       },
       "insights": {
-        "label": "Análisis",
-        "prompt": "¿Qué está frenando la contratación este mes?"
+        "label": "Quién espera",
+        "prompt": "¿Qué candidatos llevan más de 7 días en la misma etapa?"
       }
     },
     "askAnything": "Pregunta lo que quieras",
@@ -148,38 +147,20 @@
     "assignedHint": "Aquí aparecen las entrevistas que tienes asignadas."
   },
   "board": {
-    "tabs": {
-      "upcoming": "Próximas",
-      "review": "Pendientes de revisión",
-      "done": "Completadas"
-    },
-    "empty": {
-      "upcoming": "No hay entrevistas programadas.",
-      "review": "Nada que revisar. Las entrevistas aparecen aquí después de la sesión.",
-      "done": "Aún no hay entrevistas completadas."
-    },
-    "noInterviewer": "Sin entrevistador asignado",
-    "minutes": "{n} min",
-    "inPerson": "En persona",
-    "videoCall": "Videollamada",
-    "inProgress": "En curso",
-    "syncing": "Sincronizando",
-    "briefing": "Briefing",
-    "startTitle": "Abre la app de escritorio de Kiviro en una pestaña nueva",
-    "startLabel": "Iniciar en la app de Kiviro: {name} (abre una pestaña nueva)",
-    "start": "Iniciar",
-    "failed": "Error",
-    "failure": {
-      "UPLOAD_FAILED": "La grabación no se subió. La app de escritorio lo vuelve a intentar.",
-      "UPLOAD_ABANDONED": "La app de escritorio no terminó de sincronizar en 7 días.",
-      "CHECKSUM_MISMATCH": "La grabación llegó dañada.",
-      "default": "La sesión no terminó."
-    },
-    "coverage": "Cobertura {n} %",
-    "review": "Revisar",
-    "open": "Abrir",
-    "done": "Hecha",
-    "report": "Informe"
+    "label": "Tablero del proceso",
+    "hint": "Arrastra una tarjeta a otra etapa para mover a la persona. Con teclado: enfoca la tarjeta, pulsa Espacio, usa las flechas y vuelve a pulsar Espacio.",
+    "readOnly": "Puedes ver el proceso; mover candidatos requiere el permiso del proceso.",
+    "empty": "Aún no hay candidaturas. Añade un candidato a un puesto para verlo aquí.",
+    "emptyColumn": "Suelta una tarjeta aquí",
+    "count": "{n}",
+    "days": "{n, plural, =0 {Hoy} one {# día} other {# días}} en la etapa",
+    "moveFailed": "No se pudo mover a {name}: {reason}",
+    "srInstructions": "Pulsa Espacio para tomar la tarjeta. Usa las flechas para llevarla a otra etapa, Espacio para soltarla y Escape para cancelar.",
+    "srPicked": "{name} seleccionado.",
+    "srOver": "{name} está sobre {stage}.",
+    "srNowhere": "{name} no está sobre ninguna etapa.",
+    "srDropped": "{name} movido a {stage}.",
+    "srCancelled": "Se canceló mover a {name}."
   },
   "denied": {
     "title": "No tienes acceso a {what}",
@@ -663,7 +644,10 @@
     "subtitle": "El gran talento te espera. Contratemos con evidencias.",
     "newApplied": "Nuevas candidaturas",
     "inReview": "En revisión",
-    "offered": "Con oferta"
+    "offered": "Con oferta",
+    "viewLabel": "Vista",
+    "viewList": "Lista",
+    "viewBoard": "Tablero"
   },
   "candidate": {
     "title": "Candidato",
@@ -951,7 +935,12 @@
     "description": "Descripción del puesto",
     "hiringManagers": "Responsables de contratación",
     "noHm": "Aún ningún miembro tiene el rol de responsable de contratación. Invita a uno en Ajustes.",
-    "hmHint": "Los responsables de contratación solo ven los puestos que tienen asignados."
+    "hmHint": "Los responsables de contratación solo ven los puestos que tienen asignados.",
+    "descriptionHint": "Pega el anuncio del puesto. Con una descripción, la IA redacta la ficha de evaluación en cuanto lo creas.",
+    "descriptionPlaceholder": "Qué hará la persona, qué necesita saber, qué suma…",
+    "moreDetails": "Más detalles",
+    "moreDetailsHint": "Equipo, nivel, ubicación, salario, estado, responsables de contratación (opcional)",
+    "detailsFilled": "{n} completados"
   },
   "requirements": {
     "title": "Requisitos",
@@ -1189,36 +1178,37 @@
     "quotaHint": "Vacío: sin límite."
   },
   "assistant": {
-    "answer": {
-      "gaps": "Testing y Estadística son las menos cubiertas: 3 de las 6 entrevistas de esta semana terminaron sin evaluarlas. Puedo añadir una pregunta para cada una en los próximos briefings.",
-      "pipeline": "12 candidatos en 7 puestos: 2 nuevos, 2 en cribado, 4 en entrevistas, 2 en evaluación, 1 oferta y 1 contratación. Backend Engineer es el que más actividad tiene esta semana.",
-      "insights": "Los informes son lo que más espera: dos siguen en borrador tras más de 2 días. Aprobarlos haría pasar antes a Daniel Reyes y Priya Nair a la siguiente etapa."
-    },
     "card": {
       "gaps": {
-        "title": "Preparación de entrevistas",
-        "body": "Carencias entre un CV y el puesto, afirmaciones por verificar y un plan de preguntas."
+        "title": "Buscar candidatos",
+        "body": "Busca en los CV por habilidad, puesto, etapa o puntuación."
       },
       "pipeline": {
         "title": "Mi proceso",
-        "body": "Dónde está cada candidato, de quién es el siguiente paso y qué espera de ti."
+        "body": "Cuántos candidatos hay en cada etapa, puesto por puesto."
       },
       "insights": {
-        "title": "Análisis de contratación",
-        "body": "Tiempo de contratación, cobertura y rapidez de revisión por puesto y entrevistador."
+        "title": "Quién espera",
+        "body": "Candidatos parados en una etapa, para no olvidar a nadie."
       }
     },
-    "previewAnswer": "Este asistente es una vista previa: muestra respuestas de ejemplo y aún no está conectado a tu espacio de trabajo. Para respuestas reales, usa el copiloto en directo en una entrevista o una sesión de práctica.",
     "newChat": "Nueva conversación",
     "previous": "Conversaciones anteriores",
     "settings": "Ajustes",
     "liveTitle": "En directo en la entrevista",
     "liveBody": "El copiloto de escritorio sugiere la siguiente pregunta mientras habla el candidato.",
     "history": "Historial",
-    "previewBadge": "Vista previa · respuestas de ejemplo, no los datos de tu espacio de trabajo",
     "headline": "¿Listo para preparar tu próxima entrevista<br></br> o <b>revisar tu proceso?</b>",
     "send": "Enviar",
-    "closeHistory": "Cerrar el historial"
+    "closeHistory": "Cerrar el historial",
+    "groundedBadge": "Respuestas con los datos de tu espacio",
+    "failed": "No pude responder ahora. Inténtalo de nuevo o pregúntalo de otra forma.",
+    "busy": "Demasiadas preguntas en poco tiempo. Espera un minuto y vuelve a intentarlo.",
+    "thinking": "Copilot está revisando tus datos",
+    "moveProposal": "¿Mover a {name} a {stage}?",
+    "confirmMove": "Confirmar",
+    "moving": "Moviendo…",
+    "moved": "Movido. El proceso está actualizado."
   },
   "reports": {
     "title": "Informes",

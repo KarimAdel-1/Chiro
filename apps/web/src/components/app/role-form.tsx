@@ -38,14 +38,27 @@ const EMPTY: RoleFormValues = {
   employmentType: null,
   locationType: null,
   salaryRange: null,
-  status: "draft",
+  // A new role is usually one you're hiring for now; it can be saved as a draft under details.
+  status: "open",
   interviewLanguage: "en",
   description: "",
   hiringManagerIds: [],
 };
 
+/** Fields under "More details": opened when one of them has an error. */
+const DETAIL_FIELDS = new Set([
+  "team",
+  "seniority",
+  "employmentType",
+  "locationType",
+  "salaryRange",
+  "status",
+  "hiringManagerIds",
+]);
+
 /**
- * Create or edit a job role (Req 2.1). Creating goes to the new role's page; editing refreshes
+ * Create or edit a job role (Req 2.1). The essentials (title, job description, interview
+ * language) come first; the rest is under "More details", with defaults (open, no team). Creating goes to the new role's page; editing refreshes
  * the current one. Field errors come from the API's validation response.
  */
 export function RoleFormDialog({
@@ -118,6 +131,14 @@ export function RoleFormDialog({
   }
 
   const formId = role ? `role-form-${role.id}` : "role-form-new";
+  const detailsFilled =
+    [
+      initial.team,
+      initial.seniority,
+      initial.employmentType,
+      initial.locationType,
+      initial.salaryRange,
+    ].filter(Boolean).length + initial.hiringManagerIds.length;
   return (
     <Dialog
       open={open}
@@ -148,43 +169,16 @@ export function RoleFormDialog({
           error={fields.title}
           className="sm:col-span-2"
         />
-        <TextInput
-          name="team"
-          label={t("team")}
-          defaultValue={initial.team ?? ""}
-          placeholder={t("teamPlaceholder")}
+        <TextArea
+          name="description"
+          label={t("description")}
+          hint={t("descriptionHint")}
+          placeholder={t("descriptionPlaceholder")}
+          defaultValue={initial.description}
+          error={fields.description}
+          rows={6}
+          className="sm:col-span-2"
         />
-        <TextInput
-          name="seniority"
-          label={t("seniority")}
-          defaultValue={initial.seniority ?? ""}
-          placeholder={t("seniorityPlaceholder")}
-        />
-        <TextInput
-          name="employmentType"
-          label={t("employment")}
-          defaultValue={initial.employmentType ?? ""}
-          placeholder={t("employmentPlaceholder")}
-        />
-        <TextInput
-          name="locationType"
-          label={t("location")}
-          defaultValue={initial.locationType ?? ""}
-          placeholder={t("locationPlaceholder")}
-        />
-        <TextInput
-          name="salaryRange"
-          label={t("salary")}
-          defaultValue={initial.salaryRange ?? ""}
-          placeholder="€60k – €75k"
-        />
-        <SelectInput name="status" label={t("status")} defaultValue={initial.status}>
-          {JOB_ROLE_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {tr(`tab.${s}`)}
-            </option>
-          ))}
-        </SelectInput>
         <SelectInput
           name="interviewLanguage"
           label={t("language")}
@@ -199,48 +193,95 @@ export function RoleFormDialog({
             </option>
           ))}
         </SelectInput>
-        <TextArea
-          name="description"
-          label={t("description")}
-          defaultValue={initial.description}
-          error={fields.description}
-          rows={6}
-          className="sm:col-span-2"
-        />
-        <fieldset className="sm:col-span-2">
-          <legend className="text-[12.5px] font-medium">{t("hiringManagers")}</legend>
-          {hiringManagers.length ? (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {hiringManagers.map((m) => {
-                const on = managers.includes(m.userId);
-                return (
-                  <label
-                    key={m.userId}
-                    className={cx(
-                      "flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] transition-colors",
-                      on ? "border-ink bg-ink text-white" : "border-line bg-white text-muted",
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      className="sr-only"
-                      checked={on}
-                      onChange={() =>
-                        setManagers((list) =>
-                          on ? list.filter((id) => id !== m.userId) : [...list, m.userId],
-                        )
-                      }
-                    />
-                    {m.name}
-                  </label>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="mt-1.5 text-[12px] text-subtle">{t("noHm")}</p>
-          )}
-          <p className="mt-2 text-[12px] text-subtle">{t("hmHint")}</p>
-        </fieldset>
+        <details
+          className="group rounded-2xl border border-line bg-white/60 sm:col-span-2"
+          open={Object.keys(fields).some((k) => DETAIL_FIELDS.has(k)) || undefined}
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[13px] font-medium">
+            <span>
+              {t("moreDetails")}
+              <span className="ms-2 font-normal text-subtle">
+                {detailsFilled ? t("detailsFilled", { n: detailsFilled }) : t("moreDetailsHint")}
+              </span>
+            </span>
+            <span aria-hidden className="text-subtle transition-transform group-open:rotate-180">
+              ▾
+            </span>
+          </summary>
+          <div className="grid gap-4 border-t border-line px-4 py-4 sm:grid-cols-2">
+            <TextInput
+              name="team"
+              label={t("team")}
+              defaultValue={initial.team ?? ""}
+              placeholder={t("teamPlaceholder")}
+            />
+            <TextInput
+              name="seniority"
+              label={t("seniority")}
+              defaultValue={initial.seniority ?? ""}
+              placeholder={t("seniorityPlaceholder")}
+            />
+            <TextInput
+              name="employmentType"
+              label={t("employment")}
+              defaultValue={initial.employmentType ?? ""}
+              placeholder={t("employmentPlaceholder")}
+            />
+            <TextInput
+              name="locationType"
+              label={t("location")}
+              defaultValue={initial.locationType ?? ""}
+              placeholder={t("locationPlaceholder")}
+            />
+            <TextInput
+              name="salaryRange"
+              label={t("salary")}
+              defaultValue={initial.salaryRange ?? ""}
+              placeholder="€60k – €75k"
+            />
+            <SelectInput name="status" label={t("status")} defaultValue={initial.status}>
+              {JOB_ROLE_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {tr(`tab.${s}`)}
+                </option>
+              ))}
+            </SelectInput>
+            <fieldset className="sm:col-span-2">
+              <legend className="text-[12.5px] font-medium">{t("hiringManagers")}</legend>
+              {hiringManagers.length ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {hiringManagers.map((m) => {
+                    const on = managers.includes(m.userId);
+                    return (
+                      <label
+                        key={m.userId}
+                        className={cx(
+                          "flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] transition-colors",
+                          on ? "border-ink bg-ink text-white" : "border-line bg-white text-muted",
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          className="sr-only"
+                          checked={on}
+                          onChange={() =>
+                            setManagers((list) =>
+                              on ? list.filter((id) => id !== m.userId) : [...list, m.userId],
+                            )
+                          }
+                        />
+                        {m.name}
+                      </label>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="mt-1.5 text-[12px] text-subtle">{t("noHm")}</p>
+              )}
+              <p className="mt-2 text-[12px] text-subtle">{t("hmHint")}</p>
+            </fieldset>
+          </div>
+        </details>
       </form>
     </Dialog>
   );

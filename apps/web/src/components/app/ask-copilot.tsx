@@ -49,9 +49,6 @@ export function AskCopilot({
             <Icon name="spark" className="h-[18px] w-[18px]" />
           </span>
           <span className="text-[14px] font-medium">{t("title")}</span>
-          <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px] text-muted">
-            {t("preview")}
-          </span>
         </div>
         <Link
           href={`${base}/assistant`}

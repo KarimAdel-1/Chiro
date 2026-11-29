@@ -59,6 +59,8 @@ export const CandidateListQuery = z.object({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   /** Spec 03 Req 6.6: people may sort by the confirmed score (never a ranking by the product). */
   sort: z.enum(["recent", "score"]).optional(),
+  /** The list (paged) or the pipeline board (every application of the visible roles). */
+  view: z.enum(["list", "board"]).optional(),
 });
 export type CandidateListQuery = z.infer<typeof CandidateListQuery>;
 

@@ -76,21 +76,20 @@
   },
   "askCopilot": {
     "title": "Demander au Copilote",
-    "preview": "Aperçu",
     "open": "Ouvrir l'assistant",
     "headline": "Prêt à préparer votre prochain <b>entretien</b> ou à revoir votre vivier ?",
     "chips": {
       "gaps": {
-        "label": "Repérer les lacunes",
-        "prompt": "Quelles compétences sont les moins couvertes cette semaine ?"
+        "label": "Trouver des candidats",
+        "prompt": "Quels candidats ont React et TypeScript dans leur CV ?"
       },
       "pipeline": {
-        "label": "Mon vivier",
-        "prompt": "Résume mon vivier par étape"
+        "label": "Mon suivi",
+        "prompt": "Résume mon suivi par étape"
       },
       "insights": {
-        "label": "Analyses",
-        "prompt": "Qu'est-ce qui ralentit le recrutement ce mois-ci ?"
+        "label": "Qui attend",
+        "prompt": "Quels candidats sont à la même étape depuis plus de 7 jours ?"
       }
     },
     "askAnything": "Posez votre question",
@@ -148,38 +147,20 @@
     "assignedHint": "Les entretiens qui vous sont assignés apparaissent ici."
   },
   "board": {
-    "tabs": {
-      "upcoming": "À venir",
-      "review": "À relire",
-      "done": "Terminés"
-    },
-    "empty": {
-      "upcoming": "Aucun entretien planifié.",
-      "review": "Rien à relire. Les entretiens apparaissent ici après la session.",
-      "done": "Aucun entretien terminé pour l'instant."
-    },
-    "noInterviewer": "Aucun recruteur assigné",
-    "minutes": "{n} min",
-    "inPerson": "En présentiel",
-    "videoCall": "Visioconférence",
-    "inProgress": "En cours",
-    "syncing": "Synchronisation",
-    "briefing": "Briefing",
-    "startTitle": "Ouvre l'application de bureau Kiviro dans un nouvel onglet",
-    "startLabel": "Démarrer dans l'application Kiviro : {name} (ouvre un nouvel onglet)",
-    "start": "Démarrer",
-    "failed": "Échec",
-    "failure": {
-      "UPLOAD_FAILED": "L'enregistrement n'a pas été envoyé. L'application de bureau réessaie.",
-      "UPLOAD_ABANDONED": "L'application de bureau n'a pas terminé la synchronisation en 7 jours.",
-      "CHECKSUM_MISMATCH": "L'enregistrement est arrivé endommagé.",
-      "default": "La session ne s'est pas terminée."
-    },
-    "coverage": "Couverture {n} %",
-    "review": "Relire",
-    "open": "Ouvrir",
-    "done": "Terminé",
-    "report": "Rapport"
+    "label": "Tableau du recrutement",
+    "hint": "Glissez une carte vers une autre étape pour déplacer la personne. Au clavier : sélectionnez la carte, Espace, flèches, puis Espace.",
+    "readOnly": "Vous voyez le recrutement ; déplacer des candidats demande la permission dédiée.",
+    "empty": "Aucune candidature pour l’instant. Ajoutez un candidat à un poste pour le voir ici.",
+    "emptyColumn": "Déposez une carte ici",
+    "count": "{n}",
+    "days": "{n, plural, =0 {Aujourd’hui} one {# jour} other {# jours}} dans l’étape",
+    "moveFailed": "Impossible de déplacer {name} : {reason}",
+    "srInstructions": "Espace pour prendre la carte. Flèches pour la déplacer vers une autre étape, Espace pour la déposer, Échap pour annuler.",
+    "srPicked": "{name} sélectionné.",
+    "srOver": "{name} est au-dessus de {stage}.",
+    "srNowhere": "{name} n’est au-dessus d’aucune étape.",
+    "srDropped": "{name} déplacé vers {stage}.",
+    "srCancelled": "Déplacement de {name} annulé."
   },
   "denied": {
     "title": "Vous n'avez pas accès à {what}",
@@ -663,7 +644,10 @@
     "subtitle": "De beaux talents vous attendent. Recrutons sur des faits.",
     "newApplied": "Nouvelles candidatures",
     "inReview": "En relecture",
-    "offered": "Offre faite"
+    "offered": "Offre faite",
+    "viewLabel": "Affichage",
+    "viewList": "Liste",
+    "viewBoard": "Tableau"
   },
   "candidate": {
     "title": "Candidat",
@@ -951,7 +935,12 @@
     "description": "Description du poste",
     "hiringManagers": "Responsables du recrutement",
     "noHm": "Aucun membre n'a encore le rôle de responsable du recrutement. Invitez-en un dans les paramètres.",
-    "hmHint": "Les responsables du recrutement ne voient que les postes qui leur sont assignés."
+    "hmHint": "Les responsables du recrutement ne voient que les postes qui leur sont assignés.",
+    "descriptionHint": "Collez l’annonce. Avec une description, l’IA rédige la grille d’évaluation dès la création du poste.",
+    "descriptionPlaceholder": "Ce que la personne fera, ce qu’elle doit savoir, ce qui est un plus…",
+    "moreDetails": "Plus de détails",
+    "moreDetailsHint": "Équipe, niveau, lieu, salaire, statut, responsables du recrutement (facultatif)",
+    "detailsFilled": "{n} renseignés"
   },
   "requirements": {
     "title": "Exigences",
@@ -1189,36 +1178,37 @@
     "quotaHint": "Vide : aucune limite."
   },
   "assistant": {
-    "answer": {
-      "gaps": "Les tests et les statistiques sont les moins couverts : 3 des 6 entretiens de la semaine se sont terminés sans les évaluer. Je peux ajouter une question pour chacun aux prochains briefings.",
-      "pipeline": "12 candidats sur 7 postes : 2 nouveaux, 2 en présélection, 4 en entretien, 2 en évaluation, 1 offre et 1 recrutement. Backend Engineer est le plus actif cette semaine.",
-      "insights": "Ce sont les rapports qui attendent le plus : deux sont encore en brouillon depuis plus de 2 jours. Les approuver ferait passer Daniel Reyes et Priya Nair plus vite à l'étape suivante."
-    },
     "card": {
       "gaps": {
-        "title": "Préparation d'entretien",
-        "body": "Les écarts entre un CV et le poste, les affirmations à vérifier et un plan de questions."
+        "title": "Trouver des candidats",
+        "body": "Cherchez dans les CV par compétence, poste, étape ou score."
       },
       "pipeline": {
-        "title": "Mon vivier",
-        "body": "Où en est chaque candidat, qui porte l'étape suivante et ce qui vous attend."
+        "title": "Mon suivi",
+        "body": "Combien de candidats à chaque étape, poste par poste."
       },
       "insights": {
-        "title": "Analyses du recrutement",
-        "body": "Délai de recrutement, couverture et rapidité de relecture par poste et par recruteur."
+        "title": "Qui attend",
+        "body": "Les candidats bloqués à une étape, pour n’oublier personne."
       }
     },
-    "previewAnswer": "Cet assistant est un aperçu : il affiche des réponses d'exemple et n'est pas encore relié à votre espace de travail. Pour de vraies réponses, utilisez le copilote en direct pendant un entretien ou un entraînement.",
     "newChat": "Nouvelle discussion",
     "previous": "Discussions précédentes",
     "settings": "Paramètres",
     "liveTitle": "En direct pendant l'entretien",
     "liveBody": "Le copilote de bureau suggère la question suivante pendant que le candidat parle.",
     "history": "Historique",
-    "previewBadge": "Aperçu · réponses d'exemple, pas les données de votre espace",
     "headline": "Prêt à préparer votre prochain entretien<br></br> ou à <b>revoir votre vivier ?</b>",
     "send": "Envoyer",
-    "closeHistory": "Fermer l'historique"
+    "closeHistory": "Fermer l'historique",
+    "groundedBadge": "Réponses tirées des données de votre espace",
+    "failed": "Je n’ai pas pu répondre pour l’instant. Réessayez ou formulez autrement.",
+    "busy": "Trop de questions en peu de temps. Attendez une minute et réessayez.",
+    "thinking": "Copilot consulte vos données",
+    "moveProposal": "Déplacer {name} vers {stage} ?",
+    "confirmMove": "Confirmer",
+    "moving": "Déplacement…",
+    "moved": "Déplacé. Le suivi est à jour."
   },
   "reports": {
     "title": "Rapports",

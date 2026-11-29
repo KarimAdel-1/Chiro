@@ -301,3 +301,22 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 
 **Date:** 29 November 2026 (the owner: "the suggested questions for Arabic should be English").
 **Decision:** the language the AI writes in for the interviewer (live suggestions, the analysis and report) follows the speaking language (ADR-029), except Arabic, which gets English (`aiWritingLanguage` in `@ii/shared`). Arabic tech and HR interviews are code-switched, and interviewers read English suggestions faster. Quotes stay in the language spoken. The practice candidate still speaks the role's language.
+
+## ADR-034 — Ask Copilot answers from the workspace's data · Accepted
+
+**Date:** 29 November 2026.
+**Context:** the assistant page was a preview with canned answers. The owner asked for a real recruiting agent: finding candidates in natural language, comparing them, pipeline insights, and actions with confirmation.
+**Decision:**
+
+- The `assistant.chat` agent (prompt v1, balanced tier, up to 6 tool turns) runs as a short live run per question (`assistant.chat`, $0.25 cap, the workspace's AI limits and the usage ledger apply), on the web app's `POST /api/v1/workspaces/{id}/assistant`. The AI code is loaded only by that route (`@ii/ai/assistant`); the prompts are read from the repository the app ships with.
+- Tools, all read-only and permissioned: `find_candidates` (name or role, role, stage, CV skills, confirmed score), `candidate_details` (CV profile, applications, scores, report summaries), `pipeline_overview` (stages with counts, roles). They're bound to what the asker may see: the roles a hiring manager is assigned to, and the reports their role may read (approved only for hiring managers).
+- It never ranks or recommends anyone: a comparison is the evidence side by side, and "who is best" is answered that way. Protected traits are never used or searched.
+- Actions: when asked to move someone, it returns a `move_stage` proposal. The route keeps it only for people allowed to move candidates, for an application they can see and a real stage. The person confirms in the chat, and the normal move API runs with its checks. Candidate links are kept only for candidates the asker can open.
+
+**Why:** grounded answers with the product's existing guardrails (permissions, budgets, ledger, untrusted-data wrapping), no new infrastructure.
+**Consequences:** a question costs well under a cent (measured: $0.002–0.007) and takes 5–15 s. Conversations aren't stored on the server; recent questions are remembered in the browser only. External sourcing (LinkedIn and others) is not done; see `docs/architecture/research-2026-11-29.md`.
+
+## D38 — Candidates: list and board; roles: essentials first · Accepted
+
+**Date:** 29 November 2026.
+**Decision:** the candidates page has a List and a Board view (`?view=board`). The board has one column per stage and a card per application, dragged with `@dnd-kit/core` (MIT; mouse, touch and keyboard). A move is shown at once, sent to the same API as the "Move stage" dialog, and undone if refused. The role form asks for the title, job description and interview language; team, level, location, salary, status (now "open" by default) and hiring managers are under "More details". A new role with a job description starts its AI scorecard draft straight away.

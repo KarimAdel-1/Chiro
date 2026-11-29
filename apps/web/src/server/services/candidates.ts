@@ -46,6 +46,8 @@ import { startApplication } from "./applications";
 import { visibleRoleIds } from "./visibility";
 
 export const CANDIDATE_PAGE_SIZE = 25;
+/** The board shows every application at once, up to this many (oldest stage changes last). */
+export const BOARD_LIMIT = 400;
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -71,14 +73,16 @@ export async function listCandidates(
   query: CandidateListQuery,
 ): Promise<CandidateListView> {
   const visibleIds = await visibleRoleIds(scope, role);
+  const board = query.view === "board";
   const { rows, total } = await listCandidateRows(scope, {
     visibleIds,
     q: query.q || undefined,
     roleId: query.role,
-    stageKey: query.stage,
+    // The board's columns are the stages, so it never filters by one.
+    stageKey: board ? undefined : query.stage,
     sort: query.sort,
-    limit: CANDIDATE_PAGE_SIZE,
-    offset: (query.page - 1) * CANDIDATE_PAGE_SIZE,
+    limit: board ? BOARD_LIMIT : CANDIDATE_PAGE_SIZE,
+    offset: board ? 0 : (query.page - 1) * CANDIDATE_PAGE_SIZE,
   });
   const byStage = await applicationCountsByStage(scope, visibleIds);
   // Spec 03 D9: confirmed scores only (never a draft).

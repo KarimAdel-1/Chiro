@@ -76,21 +76,20 @@
   },
   "askCopilot": {
     "title": "Copilot fragen",
-    "preview": "Vorschau",
     "open": "Assistent öffnen",
     "headline": "Bereit, dein nächstes <b>Interview</b> vorzubereiten oder deine Pipeline anzusehen?",
     "chips": {
       "gaps": {
-        "label": "Lücken finden",
-        "prompt": "Welche Kompetenzen sind diese Woche am wenigsten abgedeckt?"
+        "label": "Personen finden",
+        "prompt": "Welche Kandidat:innen haben React und TypeScript im Lebenslauf?"
       },
       "pipeline": {
         "label": "Meine Pipeline",
-        "prompt": "Fasse meine Pipeline nach Phase zusammen"
+        "prompt": "Fasse meine Pipeline nach Phasen zusammen"
       },
       "insights": {
-        "label": "Einblicke",
-        "prompt": "Was bremst die Einstellung diesen Monat?"
+        "label": "Wer wartet",
+        "prompt": "Wer ist seit mehr als 7 Tagen in derselben Phase?"
       }
     },
     "askAnything": "Frag etwas",
@@ -148,38 +147,20 @@
     "assignedHint": "Dir zugewiesene Interviews erscheinen hier."
   },
   "board": {
-    "tabs": {
-      "upcoming": "Anstehend",
-      "review": "Zur Prüfung",
-      "done": "Abgeschlossen"
-    },
-    "empty": {
-      "upcoming": "Keine Interviews geplant.",
-      "review": "Nichts zu prüfen. Interviews erscheinen hier nach der Sitzung.",
-      "done": "Noch keine abgeschlossenen Interviews."
-    },
-    "noInterviewer": "Kein Interviewer zugewiesen",
-    "minutes": "{n} Min.",
-    "inPerson": "Vor Ort",
-    "videoCall": "Videocall",
-    "inProgress": "Läuft",
-    "syncing": "Wird synchronisiert",
-    "briefing": "Briefing",
-    "startTitle": "Öffnet die Kiviro-Desktop-App in einem neuen Tab",
-    "startLabel": "In der Kiviro-App starten: {name} (öffnet einen neuen Tab)",
-    "start": "Starten",
-    "failed": "Fehlgeschlagen",
-    "failure": {
-      "UPLOAD_FAILED": "Die Aufnahme wurde nicht hochgeladen. Die Desktop-App versucht es erneut.",
-      "UPLOAD_ABANDONED": "Die Desktop-App hat die Synchronisierung nicht innerhalb von 7 Tagen abgeschlossen.",
-      "CHECKSUM_MISMATCH": "Die Aufnahme ist beschädigt angekommen.",
-      "default": "Die Sitzung wurde nicht abgeschlossen."
-    },
-    "coverage": "Abdeckung {n} %",
-    "review": "Prüfen",
-    "open": "Öffnen",
-    "done": "Erledigt",
-    "report": "Bericht"
+    "label": "Pipeline-Board",
+    "hint": "Ziehe eine Karte in eine andere Phase, um die Person zu verschieben. Mit der Tastatur: Karte fokussieren, Leertaste, Pfeiltasten, erneut Leertaste.",
+    "readOnly": "Du siehst die Pipeline; zum Verschieben brauchst du die Pipeline-Berechtigung.",
+    "empty": "Noch keine Bewerbungen. Füge eine Person zu einer Rolle hinzu, um sie hier zu sehen.",
+    "emptyColumn": "Karte hier ablegen",
+    "count": "{n}",
+    "days": "{n, plural, =0 {Heute} one {# Tag} other {# Tage}} in der Phase",
+    "moveFailed": "{name} konnte nicht verschoben werden: {reason}",
+    "srInstructions": "Leertaste nimmt die Karte auf. Mit den Pfeiltasten in eine andere Phase bewegen, Leertaste zum Ablegen, Escape zum Abbrechen.",
+    "srPicked": "{name} aufgenommen.",
+    "srOver": "{name} ist über {stage}.",
+    "srNowhere": "{name} ist über keiner Phase.",
+    "srDropped": "{name} nach {stage} verschoben.",
+    "srCancelled": "Verschieben von {name} abgebrochen."
   },
   "denied": {
     "title": "Du hast keinen Zugriff auf {what}",
@@ -663,7 +644,10 @@
     "subtitle": "Großartige Talente warten. Lass uns mit Belegen einstellen.",
     "newApplied": "Neu beworben",
     "inReview": "In Prüfung",
-    "offered": "Angebot"
+    "offered": "Angebot",
+    "viewLabel": "Ansicht",
+    "viewList": "Liste",
+    "viewBoard": "Board"
   },
   "candidate": {
     "title": "Kandidat",
@@ -951,7 +935,12 @@
     "description": "Stellenbeschreibung",
     "hiringManagers": "Hiring Manager",
     "noHm": "Noch hat kein Mitglied die Rolle Hiring Manager. Lade jemanden in den Einstellungen ein.",
-    "hmHint": "Hiring Manager sehen nur die Stellen, denen sie zugewiesen sind."
+    "hmHint": "Hiring Manager sehen nur die Stellen, denen sie zugewiesen sind.",
+    "descriptionHint": "Füge die Stellenanzeige ein. Mit Beschreibung entwirft die KI die Bewertungskarte, sobald du die Rolle anlegst.",
+    "descriptionPlaceholder": "Was die Person tun wird, was sie wissen muss, was ein Plus ist …",
+    "moreDetails": "Weitere Angaben",
+    "moreDetailsHint": "Team, Level, Ort, Gehalt, Status, Hiring Manager (optional)",
+    "detailsFilled": "{n} ausgefüllt"
   },
   "requirements": {
     "title": "Anforderungen",
@@ -1189,36 +1178,37 @@
     "quotaHint": "Leer: kein Limit."
   },
   "assistant": {
-    "answer": {
-      "gaps": "Testing und Statistik sind am wenigsten abgedeckt: 3 der 6 Interviews dieser Woche endeten, ohne sie zu bewerten. Ich kann für beide eine Frage in die nächsten Briefings aufnehmen.",
-      "pipeline": "12 Kandidaten auf 7 Stellen: 2 neu, 2 in der Vorauswahl, 4 im Interview, 2 in der Bewertung, 1 Angebot und 1 Einstellung. Backend Engineer hat diese Woche die meiste Aktivität.",
-      "insights": "Berichte warten am längsten: Zwei sind nach über 2 Tagen noch Entwürfe. Ihre Freigabe würde Daniel Reyes und Priya Nair schneller in die nächste Phase bringen."
-    },
     "card": {
       "gaps": {
-        "title": "Interviewvorbereitung",
-        "body": "Lücken zwischen Lebenslauf und Stelle, zu prüfende Angaben und ein Fragenplan."
+        "title": "Kandidat:innen finden",
+        "body": "Lebensläufe nach Skill, Rolle, Phase oder Score durchsuchen."
       },
       "pipeline": {
         "title": "Meine Pipeline",
-        "body": "Wo jeder Kandidat steht, wer den nächsten Schritt hat und was auf dich wartet."
+        "body": "Wie viele Personen in jeder Phase sind, Rolle für Rolle."
       },
       "insights": {
-        "title": "Einstellungseinblicke",
-        "body": "Zeit bis zur Einstellung, Abdeckung und Prüftempo über Stellen und Interviewer hinweg."
+        "title": "Wer wartet",
+        "body": "Personen, die in einer Phase feststecken, damit niemand vergessen wird."
       }
     },
-    "previewAnswer": "Dieser Assistent ist eine Vorschau: Er zeigt Beispielantworten und ist noch nicht mit deinem Arbeitsbereich verbunden. Für echte Antworten nutze den Live-Copilot in einem Interview oder einer Übung.",
     "newChat": "Neuer Chat",
     "previous": "Frühere Chats",
     "settings": "Einstellungen",
     "liveTitle": "Live im Interview",
     "liveBody": "Der Desktop-Copilot schlägt die nächste Frage vor, während der Kandidat spricht.",
     "history": "Verlauf",
-    "previewBadge": "Vorschau · Beispielantworten, nicht die Daten deines Arbeitsbereichs",
     "headline": "Bereit, dein nächstes Interview vorzubereiten<br></br> oder <b>deine Pipeline anzusehen?</b>",
     "send": "Senden",
-    "closeHistory": "Verlauf schließen"
+    "closeHistory": "Verlauf schließen",
+    "groundedBadge": "Antworten aus den Daten deines Workspace",
+    "failed": "Das konnte ich gerade nicht beantworten. Versuch es noch einmal oder frag anders.",
+    "busy": "Zu viele Fragen in kurzer Zeit. Warte eine Minute und versuch es erneut.",
+    "thinking": "Copilot sieht sich deine Daten an",
+    "moveProposal": "{name} nach {stage} verschieben?",
+    "confirmMove": "Verschieben bestätigen",
+    "moving": "Wird verschoben …",
+    "moved": "Verschoben. Die Pipeline ist aktualisiert."
   },
   "reports": {
     "title": "Berichte",

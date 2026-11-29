@@ -5,54 +5,137 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { RECENT_CHATS } from "@/lib/demo/app-data";
+import { api } from "@/lib/api-client";
 import { Icon, type IconName } from "../icons";
 import { EASE_OUT } from "../motion/reveal";
 import { cx } from "../ui";
 
-type Msg = { from: "you" | "copilot"; text: string; cites?: string[] };
+type Msg = {
+  from: "you" | "copilot";
+  text: string;
+  candidates?: { candidateId: string; name: string; note: string }[];
+  actions?: MoveAction[];
+  failed?: boolean;
+};
 
-/**
- * Sample answers for the suggested prompts. The assistant is a preview, not connected to the
- * workspace's data, and says so on screen (engineering review 09.3: no made-up citations).
- */
-const KEYS = ["gaps", "pipeline", "insights"] as const;
+type MoveAction = {
+  kind: "move_stage";
+  applicationId: string;
+  candidateName: string;
+  toStageId: string;
+  toStageLabel: string;
+  reason: string;
+};
 
-const CARDS: { icon: IconName; key: (typeof KEYS)[number] }[] = [
+type AskResponse =
+  | { ok: true; answer: string; candidates: Msg["candidates"]; actions: MoveAction[] }
+  | { ok: false; code: string };
+
+type Key = "gaps" | "pipeline" | "insights";
+
+const CARDS: { icon: IconName; key: Key }[] = [
   { icon: "search", key: "gaps" },
   { icon: "roles", key: "pipeline" },
-  { icon: "reports", key: "insights" },
+  { icon: "clock", key: "insights" },
 ];
 
-export function Assistant({ base, initial }: { base: string; initial?: string }) {
+const RECENT_KEY = "kiviro.assistant.recent";
+
+/**
+ * Ask Copilot (ADR-034): answers from the workspace's own data, through the assistant API. Each
+ * answer can link the candidates it's about and offer a stage move, which runs only when the
+ * person confirms it (the normal move API, with its permission checks). Recent questions are
+ * remembered in this browser only.
+ */
+export function Assistant({
+  base,
+  workspaceId,
+  initial,
+}: {
+  base: string;
+  workspaceId: string;
+  initial?: string;
+}) {
   const t = useTranslations("assistant");
   const ta = useTranslations("askCopilot");
-  const prompt = (k: (typeof KEYS)[number]) => ta(`chips.${k}.prompt`);
-  const canned = (text: string): Msg | null => {
-    const k = KEYS.find((x) => prompt(x) === text);
-    return k ? { from: "copilot", text: t(`answer.${k}`) } : null;
-  };
+  const prompt = (k: Key) => ta(`chips.${k}.prompt`);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [typing, setTyping] = useState(false);
   const [q, setQ] = useState("");
   const [history, setHistory] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [done, setDone] = useState<Record<string, string>>({});
   const started = useRef(false);
-  useEffect(() => setMounted(true), []);
+  const endRef = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    setMounted(true);
+    try {
+      setRecent(JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") as string[]);
+    } catch {
+      setRecent([]);
+    }
+  }, []);
+  useEffect(() => {
+    if (msgs.length) endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [msgs, typing]);
 
-  const ask = (text: string) => {
-    setMsgs((m) => [...m, { from: "you", text }]);
+  const remember = (text: string) =>
+    setRecent((list) => {
+      const next = [text, ...list.filter((x) => x !== text)].slice(0, 8);
+      try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      } catch {
+        // A private window: nothing to remember.
+      }
+      return next;
+    });
+
+  const ask = async (text: string, from: Msg[] = msgs) => {
+    if (typing) return;
+    const convo: Msg[] = [...from, { from: "you", text }];
+    setMsgs(convo);
+    if (!from.length) remember(text);
     setTyping(true);
-    window.setTimeout(() => {
-      setTyping(false);
-      setMsgs((m) => [...m, canned(text) ?? { from: "copilot", text: t("previewAnswer") }]);
-    }, 1100);
+    const res = await api<AskResponse>(`/workspaces/${workspaceId}/assistant`, {
+      method: "POST",
+      body: {
+        messages: convo
+          .filter((m) => !m.failed)
+          .slice(-20)
+          .map((m) => ({ from: m.from, text: m.text.slice(0, 4_000) })),
+      },
+    });
+    setTyping(false);
+    const reply: Msg =
+      res.ok && res.data.ok
+        ? {
+            from: "copilot",
+            text: res.data.answer,
+            candidates: res.data.candidates,
+            actions: res.data.actions,
+          }
+        : {
+            from: "copilot",
+            failed: true,
+            text: res.ok ? t("failed") : res.error.status === 429 ? t("busy") : res.error.message,
+          };
+    setMsgs([...convo, reply]);
+  };
+
+  const move = async (a: MoveAction) => {
+    setDone((d) => ({ ...d, [a.applicationId]: "moving" }));
+    const res = await api(`/workspaces/${workspaceId}/applications/${a.applicationId}/stage`, {
+      method: "POST",
+      body: { toStageId: a.toStageId },
+    });
+    setDone((d) => ({ ...d, [a.applicationId]: res.ok ? "moved" : res.error.message }));
   };
 
   useEffect(() => {
     if (initial && !started.current) {
       started.current = true;
-      ask(initial);
+      void ask(initial, []);
     }
   }, [initial]);
 
@@ -74,14 +157,11 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
         </button>
         <p className="mt-5 px-3 text-[11px] text-subtle">{t("previous")}</p>
         <ul className="mt-2 space-y-0.5">
-          {RECENT_CHATS.map((c) => (
+          {recent.map((c) => (
             <li key={c}>
               <button
                 type="button"
-                onClick={() => {
-                  setMsgs([]);
-                  ask(c);
-                }}
+                onClick={() => void ask(c, [])}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-[13px] text-muted hover:bg-white hover:text-ink"
               >
                 <Icon name="interviews" className="h-4 w-4 shrink-0" />
@@ -143,7 +223,7 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
                 className="m-auto w-full max-w-3xl py-6 text-center sm:py-10"
               >
                 <p className="mx-auto mb-5 w-fit rounded-full bg-accent-soft px-3 py-1 text-[12px] font-medium text-accent-strong">
-                  {t("previewBadge")}
+                  {t("groundedBadge")}
                 </p>
                 <h1 className="text-[26px] leading-tight font-light tracking-[-0.03em] sm:text-[40px]">
                   {t.rich("headline", {
@@ -156,7 +236,7 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
                     <motion.button
                       key={c.key}
                       type="button"
-                      onClick={() => ask(prompt(c.key))}
+                      onClick={() => void ask(prompt(c.key), [])}
                       initial={{ opacity: 0, y: 14 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.15 + i * 0.08 }}
@@ -196,27 +276,69 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
                     <div
                       className={cx(
                         "max-w-[80%] rounded-[20px] px-4 py-3 text-[14px] leading-relaxed",
-                        m.from === "you" ? "bg-ink text-white" : "bg-white/90 text-ink",
+                        m.from === "you"
+                          ? "bg-ink text-white"
+                          : m.failed
+                            ? "bg-danger-soft text-danger"
+                            : "bg-white/90 text-ink",
                       )}
                     >
-                      {m.text}
-                      {m.cites ? (
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {m.cites.map((c) => (
-                            <span
-                              key={c}
-                              className="flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[11px] text-accent-strong"
-                            >
-                              <Icon name="quote" className="h-3 w-3" /> {c}
-                            </span>
+                      <p dir="auto" className="whitespace-pre-line">
+                        {m.text}
+                      </p>
+                      {m.candidates?.length ? (
+                        <ul className="mt-3 grid gap-1.5">
+                          {m.candidates.map((c) => (
+                            <li key={c.candidateId}>
+                              <Link
+                                href={`${base}/candidates/${c.candidateId}`}
+                                className="flex items-center justify-between gap-3 rounded-2xl bg-accent-soft/60 px-3 py-2 text-[12.5px] hover:bg-accent-soft"
+                              >
+                                <span className="min-w-0">
+                                  <span className="font-medium">{c.name}</span>
+                                  <span className="ms-2 text-muted">{c.note}</span>
+                                </span>
+                                <Icon name="arrowUpRight" className="h-3.5 w-3.5 shrink-0" />
+                              </Link>
+                            </li>
                           ))}
-                        </div>
+                        </ul>
                       ) : null}
+                      {m.actions?.map((x) => {
+                        const state = done[x.applicationId];
+                        return (
+                          <div
+                            key={x.applicationId}
+                            className="mt-3 rounded-2xl border border-line bg-surface px-3 py-2.5 text-[12.5px]"
+                          >
+                            <p>
+                              {t("moveProposal", { name: x.candidateName, stage: x.toStageLabel })}
+                            </p>
+                            {x.reason ? <p className="mt-0.5 text-muted">{x.reason}</p> : null}
+                            {state === "moved" ? (
+                              <p className="mt-2 text-success">{t("moved")}</p>
+                            ) : state && state !== "moving" ? (
+                              <p role="alert" className="mt-2 text-danger">
+                                {state}
+                              </p>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={state === "moving"}
+                                onClick={() => void move(x)}
+                                className="mt-2 rounded-full bg-ink px-3.5 py-1.5 text-[12.5px] text-white disabled:opacity-60"
+                              >
+                                {state === "moving" ? t("moving") : t("confirmMove")}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </motion.li>
                 ))}
                 {typing ? (
-                  <li className="flex gap-3">
+                  <li className="flex gap-3" aria-label={t("thinking")}>
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-aurora text-white">
                       <Icon name="spark" className="h-4 w-4" />
                     </span>
@@ -232,6 +354,7 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
                     </span>
                   </li>
                 ) : null}
+                <li ref={endRef} aria-hidden className="h-px" />
               </motion.ol>
             )}
           </AnimatePresence>
@@ -240,8 +363,8 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!q.trim()) return;
-            ask(q.trim());
+            if (!q.trim() || typing) return;
+            void ask(q.trim());
             setQ("");
           }}
           className="sticky bottom-[calc(max(12px,env(safe-area-inset-bottom))+80px)] mx-auto flex w-full max-w-3xl items-center gap-2 md:static"
@@ -304,14 +427,13 @@ export function Assistant({ base, initial }: { base: string; initial?: string })
                     </button>
                     <p className="mt-5 px-2 text-[11px] text-subtle">{t("previous")}</p>
                     <ul className="mt-1">
-                      {RECENT_CHATS.map((c) => (
+                      {recent.map((c) => (
                         <li key={c}>
                           <button
                             type="button"
                             onClick={() => {
-                              setMsgs([]);
                               setHistory(false);
-                              ask(c);
+                              void ask(c, []);
                             }}
                             className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-[14px] text-muted active:bg-surface"
                           >
