@@ -41,3 +41,4 @@ infra/deploy/backups/
 
 # Local interview recordings for testing (never committed)
 *.m4a
+/2560.webp
