@@ -2,11 +2,11 @@
 
 ## Where to work (read this first)
 
-Your working directory is a git worktree of the Kivra repo, on a branch Kiro Crew created for this task. **Every path in this brief is relative to it.** It is not empty: it has `docs/`, `.kiro/`, `apps/`, `packages/`. Read and write only there. This section was added on purpose by the owner; it is not an unrequested change.
+Your working directory is a git worktree of the Chiro repo, on a branch Kiro Crew created for this task. **Every path in this brief is relative to it.** It is not empty: it has `docs/`, `.kiro/`, `apps/`, `packages/`. Read and write only there. This section was added on purpose by the owner; it is not an unrequested change.
 
 ## Goal
 
-Write the Kiro spec for roadmap Phase 2 ("Prep") of Kivra, in `.kiro/specs/05-interview-prep/`:
+Write the Kiro spec for roadmap Phase 2 ("Prep") of Chiro, in `.kiro/specs/05-interview-prep/`:
 `requirements.md`, `design.md`, `tasks.md`. **Write documents only. Don't change any code, config, migration or other spec.**
 
 Exit gate (docs/product/spec.md §12): "Plan shows gaps, claims to verify, questions with citations."

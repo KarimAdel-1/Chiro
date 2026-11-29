@@ -73,7 +73,7 @@ class Tap extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor("kiviro-tap", Tap);`;
+registerProcessor("chiro-tap", Tap);`;
 
 export type SttEvents = {
   onPartial: (text: string) => void;
@@ -117,7 +117,7 @@ export class BrowserStt {
       URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })),
     );
     const src = this.ctx.createMediaStreamSource(this.stream);
-    const tap = new AudioWorkletNode(this.ctx, "kiviro-tap");
+    const tap = new AudioWorkletNode(this.ctx, "chiro-tap");
     src.connect(tap);
     this.ws = new WebSocket("wss://api.openai.com/v1/realtime?intent=transcription", [
       "realtime",

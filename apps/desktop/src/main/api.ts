@@ -1,6 +1,6 @@
 /**
  * The desktop app's HTTP client (main only). Every request carries the bearer token and the
- * `KiviroDesktop/<version>` User-Agent; a 401 means the token was revoked or expired, so the
+ * `ChiroDesktop/<version>` User-Agent; a 401 means the token was revoked or expired, so the
  * caller signs the app out (Req 1.6). Error bodies keep only the code and the safe message.
  */
 
@@ -30,7 +30,7 @@ export function createApiClient(opts: {
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const token = await opts.getToken();
     const headers: Record<string, string> = {
-      "user-agent": `KiviroDesktop/${opts.version}`,
+      "user-agent": `ChiroDesktop/${opts.version}`,
       accept: "application/json",
     };
     if (token) headers.authorization = `Bearer ${token}`;

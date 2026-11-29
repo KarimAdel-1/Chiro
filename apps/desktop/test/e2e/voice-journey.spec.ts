@@ -22,13 +22,13 @@ import {
  * the microphone, the candidate on the call's audio).
  *
  * Needs the local stack with AI on (web, realtime, worker, `pnpm db:seed`) and the desktop app
- * built (`node build.mjs`). Runs only with KIVIRO_E2E_VOICE=1:
- *   KIVIRO_E2E_VOICE=1 SHOTS_DIR=… npx playwright test voice-journey
+ * built (`node build.mjs`). Runs only with CHIRO_E2E_VOICE=1:
+ *   CHIRO_E2E_VOICE=1 SHOTS_DIR=… npx playwright test voice-journey
  */
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
-const REALTIME = process.env.KIVIRO_REALTIME_URL ?? "ws://localhost:4200/ws";
+const REALTIME = process.env.CHIRO_REALTIME_URL ?? "ws://localhost:4200/ws";
 const PASSWORD = process.env.DEMO_PASSWORD ?? "demo-password-2026";
 const OWNER = "owner@northwind.example.com";
 const INTERVIEWER = "interviewer@northwind.example.com";
@@ -36,7 +36,7 @@ const MARK = "[e2e voice]";
 const SHOTS = process.env.SHOTS_DIR;
 const RATE = 24_000;
 
-test.skip(process.env.KIVIRO_E2E_VOICE !== "1", "paid: KIVIRO_E2E_VOICE=1 with the local stack");
+test.skip(process.env.CHIRO_E2E_VOICE !== "1", "paid: CHIRO_E2E_VOICE=1 with the local stack");
 test.setTimeout(1_800_000);
 
 /** The repository's .env (the OpenAI key and the speech model), without printing it. */
@@ -80,7 +80,7 @@ const GAP_S = 2.2;
 /** 24 kHz mono PCM16 for one line, cached outside the repository. */
 async function speak(env: Record<string, string>, line: Line): Promise<Buffer> {
   const model = env.TTS_MODEL || "gpt-4o-mini-tts";
-  const dir = join(tmpdir(), "kiviro-voice-journey");
+  const dir = join(tmpdir(), "chiro-voice-journey");
   await mkdir(dir, { recursive: true });
   const key = createHash("sha256").update(`${model}|${VOICE[line.who]}|${line.text}`).digest("hex");
   const file = join(dir, `${key.slice(0, 16)}.pcm`);
@@ -236,7 +236,7 @@ for (const mode of ["in_person", "video_call"] as const) {
     const interviewer = await signedIn(browser, INTERVIEWER);
     const iv = await schedule(owner);
 
-    const dir = await mkdtemp(join(tmpdir(), "kiviro-voice-"));
+    const dir = await mkdtemp(join(tmpdir(), "chiro-voice-"));
     const micFile = join(dir, "mic.wav");
     const callFile = join(dir, "call.wav");
     await writeFile(micFile, mode === "in_person" ? audio.room : audio.mic);
@@ -247,20 +247,20 @@ for (const mode of ["in_person", "video_call"] as const) {
       args: [join(dirname(fileURLToPath(import.meta.url)), "..", "..")],
       env: {
         ...(procEnv as Record<string, string>),
-        KIVIRO_API_URL: BASE,
-        KIVIRO_REALTIME_URL: REALTIME,
-        KIVIRO_USER_DATA: join(dir, "profile"),
-        KIVIRO_E2E_SIGN_IN_URL_FILE: urlFile,
-        KIVIRO_FAKE_MEDIA: "1",
-        KIVIRO_FAKE_AUDIO_FILE: micFile,
-        KIVIRO_FAKE_SYSTEM_AUDIO_FILE: callFile,
+        CHIRO_API_URL: BASE,
+        CHIRO_REALTIME_URL: REALTIME,
+        CHIRO_USER_DATA: join(dir, "profile"),
+        CHIRO_E2E_SIGN_IN_URL_FILE: urlFile,
+        CHIRO_FAKE_MEDIA: "1",
+        CHIRO_FAKE_AUDIO_FILE: micFile,
+        CHIRO_FAKE_SYSTEM_AUDIO_FILE: callFile,
       },
       timeout: 120_000,
     });
     const page = await app.firstWindow({ timeout: 120_000 });
     const result: Record<string, unknown> = { mode };
     try {
-      // Sign in through the browser and the kiviro:// link.
+      // Sign in through the browser and the chiro:// link.
       await page.getByRole("button", { name: "Sign in with your browser" }).click();
       await expect
         .poll(() => readFile(urlFile, "utf8").catch(() => ""), { timeout: 30_000 })
@@ -268,11 +268,11 @@ for (const mode of ["in_person", "video_call"] as const) {
       const web = await interviewer.newPage();
       await web.goto(await readFile(urlFile, "utf8"), { timeout: 300_000 });
       const deepLink = await web
-        .locator('a[href^="kiviro://auth"]')
+        .locator('a[href^="chiro://auth"]')
         .first()
         .getAttribute("href", { timeout: 120_000 });
       await app.evaluate(({ app: electronApp }, url) => {
-        electronApp.emit("second-instance", {}, ["kiviro", url], "");
+        electronApp.emit("second-instance", {}, ["chiro", url], "");
       }, deepLink!);
 
       // Briefing → capture setup → consent → live.

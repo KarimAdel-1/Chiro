@@ -2,11 +2,11 @@
 
 ## Where to work (read this first)
 
-Your working directory is a git worktree of the Kivra repo, on a branch Kiro Crew created for this task. **Every path in this brief is relative to it.** It is not empty: it has `docs/`, `.kiro/`, `apps/`, `packages/`. Read and write only there. This section was added on purpose by the owner; it is not an unrequested change.
+Your working directory is a git worktree of the Chiro repo, on a branch Kiro Crew created for this task. **Every path in this brief is relative to it.** It is not empty: it has `docs/`, `.kiro/`, `apps/`, `packages/`. Read and write only there. This section was added on purpose by the owner; it is not an unrequested change.
 
 ## Goal
 
-Write the Kiro spec for roadmap Phase 3 ("Desktop app + live copilot") of Kivra, in `.kiro/specs/06-desktop-live-copilot/`: `requirements.md`, `design.md`, `tasks.md`. **Write documents only. Don't change any code, config, migration or other spec.**
+Write the Kiro spec for roadmap Phase 3 ("Desktop app + live copilot") of Chiro, in `.kiro/specs/06-desktop-live-copilot/`: `requirements.md`, `design.md`, `tasks.md`. **Write documents only. Don't change any code, config, migration or other spec.**
 
 Exit gate (docs/product/spec.md §12): "Live mock interview produces cited suggestions within the latency target; recording and session details appear on the dashboard afterwards."
 

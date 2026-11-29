@@ -928,7 +928,7 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-29 · Kiviro becomes Chiro: a pixel bat, a ghost guide and light Kiroween touches
 
-- **D41, name and mark:** the product is now **Chiro** (from Chiroptera, bats: they find their way by listening, like the copilot). Only visible text changed (183 places); hidden identifiers such as the `kiviro://` link scheme, the desktop user agent and env names stay, so nothing breaks. The logo is an original 19×10 pixel bat in pumpkin-to-violet (`PixelBat` in `@ii/ui`), drawn in three wing frames so the same mark is also the loader. Icons for the web and desktop app were rendered from it.
+- **D41, name and mark:** the product is now **Chiro** (from Chiroptera, bats: they find their way by listening, like the copilot). The rename covers everything, visible text and internal names alike: the `chiro://` desktop link scheme, the desktop user agent, `CHIRO_*` env names, the locale cookie and deploy paths. An installer built before the rename still opens `kiviro://` links, so it must be rebuilt. The logo is an original 19×10 pixel bat in pumpkin-to-violet (`PixelBat` in `@ii/ui`), drawn in three wing frames so the same mark is also the loader. Icons for the web and desktop app were rendered from it.
 - **D42, how far the theme goes:** light touches only, no dark mode (time). The app stays readable and calm; the theme shows up in small moments:
   - flapping-bat loaders for CV coverage, the prep plan, Ask Copilot and running analyses;
   - a floating pixel ghost in empty lists, the 404 and error pages, with playful copy that still says what to do (all 5 languages);

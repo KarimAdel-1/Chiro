@@ -2,7 +2,7 @@
 # Everything is driven by infra/deploy/.env.production (made by infra/deploy/setup.sh):
 #   docker compose -f infra/docker/compose.prod.yml --env-file infra/deploy/.env.production up -d --build
 # Only Caddy is reachable from outside (ports 80 and 443). Guide: docs/deploy/vps.md
-name: kiviro
+name: chiro
 
 x-app: &app
   build:
@@ -10,7 +10,7 @@ x-app: &app
     dockerfile: infra/docker/Dockerfile
     args:
       NEXT_PUBLIC_CONTACT_EMAIL: ${CONTACT_EMAIL:-}
-  image: kiviro-app:latest
+  image: chiro-app:latest
   restart: unless-stopped
   stop_grace_period: 30s
   logging: &logging

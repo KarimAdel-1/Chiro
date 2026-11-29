@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The launch tab (opened from "Start" in a new tab): asks the browser to open the desktop app at
- * this interview with `kiviro://interview/<id>?workspace=<id>`. The app checks access itself.
+ * this interview with `chiro://interview/<id>?workspace=<id>`. The app checks access itself.
  */
 export default async function LaunchPage({
   params,
@@ -33,7 +33,7 @@ export default async function LaunchPage({
   });
   return (
     <DesktopLaunch
-      link={`kiviro://interview/${interviewId}?workspace=${workspace.workspaceId}`}
+      link={`chiro://interview/${interviewId}?workspace=${workspace.workspaceId}`}
       backHref={`/app/${slug}/interviews/${interviewId}`}
       interview={{
         candidateName: detail.context.candidateName,

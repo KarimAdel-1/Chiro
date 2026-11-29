@@ -48,7 +48,7 @@ if (env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "1") {
 
 const PASSWORD = process.env.DEMO_PASSWORD || "demo-password-2026";
 /** The single login for judges: full access to the demo workspace. */
-const JUDGE_EMAIL = "judge@kiviro.demo";
+const JUDGE_EMAIL = "judge@chiro.demo";
 if (PASSWORD.length < 12) {
   console.error("DEMO_PASSWORD must be at least 12 characters.");
   process.exit(1);

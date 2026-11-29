@@ -1,9 +1,9 @@
-# Kiviro — Product & Engineering Spec (v2)
+# Chiro — Product & Engineering Spec (v2)
 
 Status: Working spec, supersedes v1 (`archive/spec-v1.docx`) where they conflict
 Date: 9 November 2026 · updated 10 November 2026 (v2.1: assessment agents, candidate score, company policy, candidate notice)
 Context: Kiroween 2026 hackathon entry (Frankenstein category)
-Product name: Kiviro (decided 11 Nov 2026)
+Product name: Chiro (decided 11 Nov 2026)
 
 > **What changed from v1:** v1 was a _post-interview_ recording analyzer and explicitly excluded live co-piloting and candidate rating. v2 makes the product an end-to-end hiring assistant for recruitment agencies: candidate management, CV analysis, a **desktop interview app** that briefs the interviewer, records the interview, recommends questions live and syncs everything to the web dashboard, evidence-backed **ratings**, reports, and candidate comparison to support the selection decision. v1's principles still apply: evidence first, humans decide, no protected-trait inference, strict tenant isolation.
 >
@@ -593,7 +593,7 @@ Still open:
 5. MVP languages (suggest English only).
 6. Default recording retention period.
 7. Rating scale wording; default competency weights and coverage threshold for the score (proposed: equal weights, 60%).
-8. ~~Product name.~~ Decided: Kiviro.
+8. ~~Product name.~~ Decided: Chiro.
 9. Desktop distribution: code-signing certificates, auto-update channel, IT deployment format.
 10. Default consent mode per region (proposed: explicit agreement where all-party consent applies, notice elsewhere) and the default notice wording (legal review).
 11. Whether the answer evaluator shows a live preview during the interview (P1) or only afterwards.

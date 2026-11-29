@@ -35,7 +35,7 @@ jobs:
           DESKTOP_REALTIME_URL: ${{ vars.DESKTOP_REALTIME_URL }}
       - uses: actions/upload-artifact@v4
         with:
-          name: kiviro-windows-installer
+          name: chiro-windows-installer
           path: |
             apps/desktop/release/*.exe
             apps/desktop/release/*.sha256
@@ -54,7 +54,7 @@ jobs:
               exit 1
             fi
           else
-            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Kiviro desktop $TAG" \
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Chiro desktop $TAG" \
               --notes "Windows installer (unsigned, per-user). Check the SHA-256 file before installing."
           fi
           gh release upload "$TAG" apps/desktop/release/*.exe apps/desktop/release/*.sha256 --clobber
@@ -82,7 +82,7 @@ jobs:
           DESKTOP_REALTIME_URL: ${{ vars.DESKTOP_REALTIME_URL }}
       - uses: actions/upload-artifact@v4
         with:
-          name: kiviro-macos-disk-images
+          name: chiro-macos-disk-images
           path: |
             apps/desktop/release/*.dmg
             apps/desktop/release/*.dmg.sha256

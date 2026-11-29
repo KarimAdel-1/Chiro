@@ -4,7 +4,7 @@ inclusion: always
 
 # Kiroween 2026: how we build so the submission wins
 
-Kiviro is our entry to **Kiroween 2026**, category **Frankenstein** ("stitch together a chimera of technologies into one app"). Source: `docs/hackathon/rules.txt` and `docs/hackathon/resources.txt`. Deadline: **Friday 4 December 2026, 2:00 PM Pacific** (no extensions). Projects must be built during the Submission Period (30 Oct – 4 Dec 2026).
+Chiro is our entry to **Kiroween 2026**, category **Frankenstein** ("stitch together a chimera of technologies into one app"). Source: `docs/hackathon/rules.txt` and `docs/hackathon/resources.txt`. Deadline: **Friday 4 December 2026, 2:00 PM Pacific** (no extensions). Projects must be built during the Submission Period (30 Oct – 4 Dec 2026).
 
 ## How we are judged
 

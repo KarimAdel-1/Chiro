@@ -6,7 +6,7 @@
 export const UI_LOCALES = ["en", "es", "fr", "ar", "de"] as const;
 export type UiLocale = (typeof UI_LOCALES)[number];
 export const DEFAULT_UI_LOCALE: UiLocale = "en";
-export const UI_LOCALE_COOKIE = "kiviro_locale";
+export const UI_LOCALE_COOKIE = "chiro_locale";
 
 /** Each language's own name, for the switcher. */
 export const UI_LOCALE_NAMES: Record<UiLocale, string> = {

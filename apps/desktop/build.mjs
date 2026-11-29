@@ -2,7 +2,7 @@
 //   dist/main.cjs, dist/preload.cjs, dist/renderer/{index.html,renderer.js,styles.css,…}
 //   node build.mjs          build
 //   node build.mjs --win    and the Windows installer in release/ (task 26, D23): NSIS, per-user,
-//                           no admin rights, unsigned, the kiviro:// scheme registered, a SHA-256
+//                           no admin rights, unsigned, the chiro:// scheme registered, a SHA-256
 //                           file and third-party notices. Structure after Jitsi Meet Electron's
 //                           electron-builder setup (protocols at install time); our own config.
 //   node build.mjs --mac    and the macOS disk images in release/ (Intel and Apple Silicon),
@@ -57,8 +57,8 @@ const results = await Promise.all([
     target: "node22",
     external: ["electron"],
     define: {
-      __KIVIRO_API_URL__: JSON.stringify(apiUrl),
-      __KIVIRO_REALTIME_URL__: JSON.stringify(realtimeUrl),
+      __CHIRO_API_URL__: JSON.stringify(apiUrl),
+      __CHIRO_REALTIME_URL__: JSON.stringify(realtimeUrl),
     },
   }),
   build({
@@ -200,7 +200,7 @@ async function packageWindows(metafiles) {
     join(stage, "package.json"),
     JSON.stringify(
       {
-        name: "kiviro",
+        name: "chiro",
         productName: "Chiro",
         version: pkg.version,
         description: "Chiro: interview copilot for the desktop.",
@@ -218,7 +218,7 @@ async function packageWindows(metafiles) {
     targets: Platform.WINDOWS.createTarget(["nsis"], 1 /* x64 */),
     publish: "never",
     config: {
-      appId: "app.kiviro.desktop",
+      appId: "app.chiro.desktop",
       productName: "Chiro",
       artifactName: "Chiro-Setup-${version}.${ext}",
       directories: { output: join(here, "release") },
@@ -230,7 +230,7 @@ async function packageWindows(metafiles) {
       npmRebuild: false,
       asar: true,
       // Registered at install time, so the browser's "Open Chiro?" works before the first launch.
-      protocols: [{ name: "Chiro", schemes: ["kiviro"] }],
+      protocols: [{ name: "Chiro", schemes: ["chiro"] }],
       win: {
         icon: join(web, "src", "app", "icon.png"),
         // Unsigned for now (D23): SmartScreen shows "More info → Run anyway".
@@ -273,7 +273,7 @@ async function packageMac(metafiles) {
     join(stage, "package.json"),
     JSON.stringify(
       {
-        name: "kiviro",
+        name: "chiro",
         productName: "Chiro",
         version: pkg.version,
         description: "Chiro: interview copilot for the desktop.",
@@ -291,7 +291,7 @@ async function packageMac(metafiles) {
     targets: Platform.MAC.createTarget(["dmg"], Arch.x64, Arch.arm64),
     publish: "never",
     config: {
-      appId: "app.kiviro.desktop",
+      appId: "app.chiro.desktop",
       productName: "Chiro",
       artifactName: "Chiro-${version}-${arch}.${ext}",
       directories: { output: join(here, "release") },
@@ -302,7 +302,7 @@ async function packageMac(metafiles) {
       ).version,
       npmRebuild: false,
       asar: true,
-      protocols: [{ name: "Chiro", schemes: ["kiviro"] }],
+      protocols: [{ name: "Chiro", schemes: ["chiro"] }],
       mac: {
         icon: join(here, "build-assets", "icon-1024.png"),
         category: "public.app-category.business",

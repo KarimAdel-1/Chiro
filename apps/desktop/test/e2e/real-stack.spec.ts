@@ -13,11 +13,11 @@ import {
 
 /**
  * Spec 06 task 31.3: the desktop app against the real stack in fake mode (`pnpm dev:e2e:fake`
- * with the demo seed and object storage). Runs only with KIVIRO_E2E_REAL=1.
+ * with the demo seed and object storage). Runs only with CHIRO_E2E_REAL=1.
  *
  * Sign-in follows how Electron apps test system-browser OAuth with deep links (notes in
  * docs/kiro/dev-log.md, 18 Nov 2026): the app hands the sign-in URL to the test, a separate
- * browser signs in on the web app and reads the `kiviro://auth` link, and the test delivers it
+ * browser signs in on the web app and reads the `chiro://auth` link, and the test delivers it
  * to the running app as Windows does, through the single-instance `second-instance` event.
  *
  * Then: briefing, audio check (Chromium's fake microphone), consent, the live transcript from
@@ -26,13 +26,13 @@ import {
  */
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
-const REALTIME = process.env.KIVIRO_REALTIME_URL ?? "ws://localhost:4200/ws";
+const REALTIME = process.env.CHIRO_REALTIME_URL ?? "ws://localhost:4200/ws";
 const PASSWORD = process.env.DEMO_PASSWORD ?? "demo-password-2026";
 const OWNER = "owner@northwind.example.com";
 const INTERVIEWER = "interviewer@northwind.example.com";
 const MARK = "[e2e desktop]";
 
-test.skip(process.env.KIVIRO_E2E_REAL !== "1", "needs the local stack: KIVIRO_E2E_REAL=1");
+test.skip(process.env.CHIRO_E2E_REAL !== "1", "needs the local stack: CHIRO_E2E_REAL=1");
 test.setTimeout(1_200_000);
 
 /** 2.5 s tone, 0.8 s silence, 1.5 s tone, 0.8 s silence (Chromium loops it). */
@@ -129,7 +129,7 @@ test("desktop app on the real stack: sign-in, capture, upload, dashboard", async
   expect(scheduled.status(), await scheduled.text()).toBe(201);
   const interviewId = (await scheduled.json()).interview.id as string;
 
-  const dir = await mkdtemp(join(tmpdir(), "kiviro-real-"));
+  const dir = await mkdtemp(join(tmpdir(), "chiro-real-"));
   const wav = join(dir, "tone.wav");
   await writeFile(wav, toneWav());
   const urlFile = join(dir, "sign-in-url.txt");
@@ -138,12 +138,12 @@ test("desktop app on the real stack: sign-in, capture, upload, dashboard", async
     args: [join(dirname(fileURLToPath(import.meta.url)), "..", "..")],
     env: {
       ...(env as Record<string, string>),
-      KIVIRO_API_URL: BASE,
-      KIVIRO_REALTIME_URL: REALTIME,
-      KIVIRO_USER_DATA: join(dir, "profile"),
-      KIVIRO_E2E_SIGN_IN_URL_FILE: urlFile,
-      KIVIRO_FAKE_MEDIA: "1",
-      KIVIRO_FAKE_AUDIO_FILE: wav,
+      CHIRO_API_URL: BASE,
+      CHIRO_REALTIME_URL: REALTIME,
+      CHIRO_USER_DATA: join(dir, "profile"),
+      CHIRO_E2E_SIGN_IN_URL_FILE: urlFile,
+      CHIRO_FAKE_MEDIA: "1",
+      CHIRO_FAKE_AUDIO_FILE: wav,
     },
     timeout: 120_000,
   });
@@ -158,13 +158,13 @@ test("desktop app on the real stack: sign-in, capture, upload, dashboard", async
     const web = await interviewer.newPage();
     await web.goto(await readFile(urlFile, "utf8"), { timeout: 300_000 });
     const deepLink = await web
-      .locator('a[href^="kiviro://auth"]')
+      .locator('a[href^="chiro://auth"]')
       .first()
       .getAttribute("href", { timeout: 120_000 });
-    expect(deepLink).toMatch(/^kiviro:\/\/auth\?code=/);
+    expect(deepLink).toMatch(/^chiro:\/\/auth\?code=/);
     // What Windows does with a deep link while the app runs: a second instance's argv.
     await app.evaluate(({ app: electronApp }, url) => {
-      electronApp.emit("second-instance", {}, ["kiviro", url], "");
+      electronApp.emit("second-instance", {}, ["chiro", url], "");
     }, deepLink!);
 
     // Briefing → setup → consent → live.

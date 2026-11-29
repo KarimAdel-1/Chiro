@@ -30,7 +30,7 @@ type Failure = "mic_denied" | "mic_missing" | "system_unavailable" | "audio_fail
 
 declare global {
   interface Window {
-    kiviroCapture: {
+    chiroCapture: {
       onCommand(listener: (c: Command) => void): void;
       level(channel: Channel, db: number, ms: number): void;
       pcm(channel: Channel, pcm: Uint8Array): void;
@@ -67,7 +67,7 @@ function record(name: Channel, stream: MediaStream) {
     const ms = Math.min(60_000, now - since);
     since = now;
     if (ev.data.size)
-      window.kiviroCapture.chunk(name, new Uint8Array(await ev.data.arrayBuffer()), ms);
+      window.chiroCapture.chunk(name, new Uint8Array(await ev.data.arrayBuffer()), ms);
   };
   rec.start(TIMESLICE_MS);
   recorders.push(rec);
@@ -98,7 +98,7 @@ function dbOf(f: Float32Array): number {
 function channelNode(c: AudioContext, name: Channel, recordIt: boolean): Node {
   const existing = nodes.get(name);
   if (existing) return existing;
-  const tap = new AudioWorkletNode(c, "kiviro-tap");
+  const tap = new AudioWorkletNode(c, "chiro-tap");
   const dest = c.createMediaStreamDestination();
   let buf = new Float32Array(FRAME);
   let n = 0;
@@ -109,11 +109,11 @@ function channelNode(c: AudioContext, name: Channel, recordIt: boolean): Node {
       const frame = buf;
       buf = new Float32Array(FRAME);
       n = 0;
-      window.kiviroCapture.level(name, paused ? -120 : dbOf(frame), 100);
+      window.chiroCapture.level(name, paused ? -120 : dbOf(frame), 100);
       if (!streaming || paused) continue;
       const pcm = new Int16Array(FRAME);
       for (let i = 0; i < FRAME; i++) pcm[i] = Math.max(-1, Math.min(1, frame[i]!)) * 0x7fff;
-      window.kiviroCapture.pcm(name, new Uint8Array(pcm.buffer));
+      window.chiroCapture.pcm(name, new Uint8Array(pcm.buffer));
     }
   };
   const node: Node = { tap, dest };
@@ -133,7 +133,7 @@ function attach(c: AudioContext, name: Channel, stream: MediaStream, recordIt: b
   for (const t of stream.getAudioTracks())
     t.addEventListener("ended", () => {
       if (ctx === c && node.source === src)
-        window.kiviroCapture.failed(name === "mic" ? "mic_missing" : "system_unavailable");
+        window.chiroCapture.failed(name === "mic" ? "mic_missing" : "system_unavailable");
     });
 }
 
@@ -154,7 +154,7 @@ async function openMic(deviceId: string | null): Promise<MediaStream | null> {
     const missing = name === "NotFoundError" || name === "OverconstrainedError";
     // The chosen device is gone (unplugged): fall back to the system default.
     if (missing && deviceId) return openMic(null);
-    window.kiviroCapture.failed(
+    window.chiroCapture.failed(
       name === "NotAllowedError" ? "mic_denied" : missing ? "mic_missing" : "audio_failed",
     );
     return null;
@@ -172,7 +172,7 @@ async function openSystem(): Promise<MediaStream | null> {
     display.getVideoTracks().forEach((t) => t.stop());
     return display;
   } catch {
-    window.kiviroCapture.failed("system_unavailable");
+    window.chiroCapture.failed("system_unavailable");
     return null;
   }
 }
@@ -189,7 +189,7 @@ async function fakeSystem(c: AudioContext, wav: Uint8Array): Promise<MediaStream
     source.start();
     return out.stream;
   } catch {
-    window.kiviroCapture.failed("system_unavailable");
+    window.chiroCapture.failed("system_unavailable");
     return null;
   }
 }
@@ -244,12 +244,12 @@ async function restart() {
   await connectDevices(c, cmd);
 }
 
-window.kiviroCapture.onCommand((cmd) => {
+window.chiroCapture.onCommand((cmd) => {
   if (cmd.type === "start")
-    void start(cmd).catch(() => window.kiviroCapture.failed("audio_failed"));
-  else if (cmd.type === "stop") void stop().then(() => window.kiviroCapture.stopped());
+    void start(cmd).catch(() => window.chiroCapture.failed("audio_failed"));
+  else if (cmd.type === "stop") void stop().then(() => window.chiroCapture.stopped());
   else if (cmd.type === "restart")
-    void restart().catch(() => window.kiviroCapture.failed("audio_failed"));
+    void restart().catch(() => window.chiroCapture.failed("audio_failed"));
   else {
     // Paused: nothing is recorded or sent (Req 12.1).
     paused = cmd.paused;

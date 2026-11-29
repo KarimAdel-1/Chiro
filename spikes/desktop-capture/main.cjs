@@ -141,7 +141,7 @@ app.whenReady().then(() => {
   control = new BrowserWindow({
     width: 760,
     height: 720,
-    title: "Kivra capture spike",
+    title: "Chiro capture spike",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,

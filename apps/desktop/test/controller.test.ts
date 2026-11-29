@@ -66,7 +66,7 @@ function stubApi(opts: { revoked?: boolean } = {}) {
 }
 
 async function setup(opts: { revoked?: boolean } = {}) {
-  const dir = await mkdtemp(join(tmpdir(), "kiviro-ctl-"));
+  const dir = await mkdtemp(join(tmpdir(), "chiro-ctl-"));
   const api = stubApi(opts);
   const opened: string[] = [];
   const emitted: AuthStateView[] = [];
@@ -89,7 +89,7 @@ async function setup(opts: { revoked?: boolean } = {}) {
 async function signIn(t: Awaited<ReturnType<typeof setup>>) {
   await t.ctl.beginSignIn();
   const state = new URL(t.opened.at(-1)!).searchParams.get("state");
-  return t.ctl.handleProtocolUrl(`kiviro://auth?code=${"c".repeat(40)}&state=${state}`);
+  return t.ctl.handleProtocolUrl(`chiro://auth?code=${"c".repeat(40)}&state=${state}`);
 }
 
 describe("desktop controller", () => {
@@ -116,22 +116,22 @@ describe("desktop controller", () => {
     expect(JSON.stringify(results)).not.toContain(TOKEN);
   });
 
-  it("sends the bearer token and the KiviroDesktop User-Agent on every API call", async () => {
+  it("sends the bearer token and the ChiroDesktop User-Agent on every API call", async () => {
     await signIn(t);
     await t.ctl.handlers()["interviews:list"]!({ range: "week" });
     const list = t.api.calls.find((c) => c.path.includes("/desktop/interviews"))!;
     expect(list.path).toContain("range=week");
-    expect(list.headers.get("user-agent")).toBe("KiviroDesktop/0.1.0");
+    expect(list.headers.get("user-agent")).toBe("ChiroDesktop/0.1.0");
     expect(list.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
   });
 
   it("refuses a callback with another state, and a replay after use", async () => {
     await t.ctl.beginSignIn();
-    expect(await t.ctl.handleProtocolUrl(`kiviro://auth?code=${"c".repeat(40)}&state=nope`)).toBe(
+    expect(await t.ctl.handleProtocolUrl(`chiro://auth?code=${"c".repeat(40)}&state=nope`)).toBe(
       false,
     );
     const state = new URL(t.opened.at(-1)!).searchParams.get("state");
-    const url = `kiviro://auth?code=${"c".repeat(40)}&state=${state}`;
+    const url = `chiro://auth?code=${"c".repeat(40)}&state=${state}`;
     expect(await t.ctl.handleProtocolUrl(url)).toBe(true);
     expect(await t.ctl.handleProtocolUrl(url)).toBe(false);
   });

@@ -218,7 +218,7 @@ export default async function InterviewPrepPage({ params }: { params: Params }) 
                   className="flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-[#26262c]"
                 >
                   <Icon name="desktop" className="h-4 w-4" />
-                  {i.status === "in_progress" ? t("openInKiviro") : t("startInKiviro")}
+                  {i.status === "in_progress" ? t("openInChiro") : t("startInChiro")}
                 </a>
               ) : null}
               <span className="text-[12px] text-subtle">{t("opensApp")}</span>

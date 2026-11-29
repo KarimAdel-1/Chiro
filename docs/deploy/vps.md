@@ -11,14 +11,14 @@ One Linux server runs everything with Docker Compose. Caddy gets HTTPS certifica
 
 ## 1. DNS
 
-Point two records at the server's IP address (replace `kiviro.example.com` with your domain):
+Point two records at the server's IP address (replace `chiro.example.com` with your domain):
 
 | Type | Name | Value |
 |---|---|---|
-| A | `kiviro.example.com` | server IP |
-| A | `files.kiviro.example.com` | server IP |
+| A | `chiro.example.com` | server IP |
+| A | `files.chiro.example.com` | server IP |
 
-`files.` serves the signed upload and download links for recordings and CVs. Wait until both names resolve (`ping kiviro.example.com`) before step 4, or the certificates fail.
+`files.` serves the signed upload and download links for recordings and CVs. Wait until both names resolve (`ping chiro.example.com`) before step 4, or the certificates fail.
 
 ## 2. Prepare the server
 
@@ -28,8 +28,8 @@ SSH in as root (or a sudo user) and run:
 apt update && apt upgrade -y
 curl -fsSL https://get.docker.com | sh
 ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp && ufw --force enable
-git clone https://github.com/<your-account>/<your-repo>.git /opt/kiviro
-cd /opt/kiviro
+git clone https://github.com/<your-account>/<your-repo>.git /opt/chiro
+cd /opt/chiro
 ```
 
 If the repository is private, use a deploy key or a personal access token for the clone.
@@ -37,7 +37,7 @@ If the repository is private, use a deploy key or a personal access token for th
 ## 3. Settings and secrets
 
 ```bash
-bash infra/deploy/setup.sh kiviro.example.com you@example.com
+bash infra/deploy/setup.sh chiro.example.com you@example.com
 nano infra/deploy/.env.production
 ```
 
@@ -65,15 +65,15 @@ Check it:
 ```bash
 docker compose -f infra/docker/compose.prod.yml --env-file infra/deploy/.env.production ps
 docker compose -f infra/docker/compose.prod.yml --env-file infra/deploy/.env.production logs init
-curl -s https://kiviro.example.com/api/health
+curl -s https://chiro.example.com/api/health
 ```
 
-`init` should show "exited (0)", the other services "running". Open `https://kiviro.example.com/sign-in` and sign in as `judge@kiviro.demo` with your `DEMO_PASSWORD`.
+`init` should show "exited (0)", the other services "running". Open `https://chiro.example.com/sign-in` and sign in as `judge@chiro.demo` with your `DEMO_PASSWORD`.
 
 ## 5. Updates
 
 ```bash
-cd /opt/kiviro && git pull
+cd /opt/chiro && git pull
 docker compose -f infra/docker/compose.prod.yml --env-file infra/deploy/.env.production up -d --build
 ```
 
@@ -84,8 +84,8 @@ Migrations run on every start. The demo seed is safe to re-run.
 The installers must know the server's address, which is set when they are built:
 
 1. On GitHub, open the repository → **Settings → Secrets and variables → Actions → Variables** and add:
-   - `DESKTOP_API_URL` = `https://kiviro.example.com`
-   - `DESKTOP_REALTIME_URL` = `wss://kiviro.example.com/ws`
+   - `DESKTOP_API_URL` = `https://chiro.example.com`
+   - `DESKTOP_REALTIME_URL` = `wss://chiro.example.com/ws`
 2. **Actions → Desktop release → Run workflow**, with a tag such as `desktop-v0.1.0`. It builds the Windows installer and the macOS disk images and attaches them to a GitHub release.
 3. Share the installer from the GitHub release with your team yourself. The web app has no download link (D40), so only people you give it to can install the desktop app and use the AI allowance.
 
@@ -94,7 +94,7 @@ The installers must know the server's address, which is set when they are built:
 ```bash
 crontab -e
 # add:
-15 3 * * * bash /opt/kiviro/infra/deploy/backup.sh >> /var/log/kiviro-backup.log 2>&1
+15 3 * * * bash /opt/chiro/infra/deploy/backup.sh >> /var/log/chiro-backup.log 2>&1
 ```
 
 Every night this saves a database dump and the file store in `infra/deploy/backups`, keeping 7 days. Copy that folder somewhere else too. It holds candidate data, so keep it private.

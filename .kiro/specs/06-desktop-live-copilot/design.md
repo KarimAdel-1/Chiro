@@ -209,7 +209,7 @@ One additive migration (enums, tables, triggers, RLS, grants) with a backfill of
 
 ## HTTP interfaces
 
-All routes use `withApi` (authenticate → params → membership → permission → body → `withWorkspace`). Workspace routes live under `apps/web/src/app/api/v1/workspaces/[workspaceId]/…` with `workspaceParams`. Bodies are JSON and stay well under the 1 MB cap; audio never goes through `apps/web`. Schemas live in `packages/validation/src/api/sessions.ts`, `practice.ts` and `desktop.ts`, imported by the desktop app too. Desktop calls send `Authorization: Bearer <token>` (Better Auth `bearer` plugin, D1) and a `User-Agent` starting `KiviroDesktop/`.
+All routes use `withApi` (authenticate → params → membership → permission → body → `withWorkspace`). Workspace routes live under `apps/web/src/app/api/v1/workspaces/[workspaceId]/…` with `workspaceParams`. Bodies are JSON and stay well under the 1 MB cap; audio never goes through `apps/web`. Schemas live in `packages/validation/src/api/sessions.ts`, `practice.ts` and `desktop.ts`, imported by the desktop app too. Desktop calls send `Authorization: Bearer <token>` (Better Auth `bearer` plugin, D1) and a `User-Agent` starting `ChiroDesktop/`.
 
 **New permissions** (`packages/shared/src/permissions.ts`):
 
@@ -223,7 +223,7 @@ Workspace routes below are relative to `/api/v1/workspaces/[workspaceId]`.
 
 | Route                                                 | Permission                                  | Purpose                                                                    | Reqs   |
 | ----------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------- | ------ |
-| page `/desktop/sign-in` (browser)                     | signed in                                   | Create a one-time code for the PKCE challenge, redirect to `kiviro://auth` | 1      |
+| page `/desktop/sign-in` (browser)                     | signed in                                   | Create a one-time code for the PKCE challenge, redirect to `chiro://auth` | 1      |
 | `POST /api/v1/desktop/auth/exchange`                  | public                                      | Code + verifier → Better Auth session token                                | 1      |
 | `POST /api/v1/desktop/auth/revoke`                    | authenticated                               | Revoke the current desktop session                                         | 1      |
 | `GET /desktop/interviews?range=today\|week`           | `sessions.run`                              | Assigned interviews                                                        | 2      |
@@ -613,8 +613,8 @@ browser (practice page)                         apps/realtime (practice.live run
 
 | Process  | Job                                                                                                                                     | Node access |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| main     | Windows, `kiviro://` deep link, `safeStorage` token and keys, audio capture, encrypt, chunk, upload queue, STT sockets, realtime socket | yes         |
-| preload  | `contextBridge` exposes one typed `window.kiviro`; no raw `ipcRenderer`                                                                 | limited     |
+| main     | Windows, `chiro://` deep link, `safeStorage` token and keys, audio capture, encrypt, chunk, upload queue, STT sockets, realtime socket | yes         |
+| preload  | `contextBridge` exposes one typed `window.chiro`; no raw `ipcRenderer`                                                                 | limited     |
 | renderer | React UI with the live panels from `packages/ui`: Sign in, Today, Briefing, Setup, Consent, Live, End & sync, Settings (spec.md §16.8)  | no          |
 
 Window settings: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`. The CSP allows only our API and realtime origins: STT and storage connections run in main, so the renderer needs neither OpenAI nor storage origins. Navigation and `window.open` are denied, except the sign-in URL, which opens in the system browser. Content protection is turned on when the live window opens (D9). The renderer never sees the desktop token, client secrets, the session key or signed URLs.
@@ -640,7 +640,7 @@ Per channel, an energy VAD on the PCM tap commits a piece after 500 ms of silenc
 
 ### Local store and upload (B1)
 
-- Path `%APPDATA%/Kiviro/sessions/<sessionId>/<channel>/`: `c<idx>.enc` files and `manifest.json`, written atomically (temp file, then rename).
+- Path `%APPDATA%/Chiro/sessions/<sessionId>/<channel>/`: `c<idx>.enc` files and `manifest.json`, written atomically (temp file, then rename).
 - Key: 32 random bytes per session through `safeStorage`; AES-256-GCM with a fresh 12-byte nonce per chunk and `sessionId|channel|idx` as additional data. Layout `nonce(12) | ciphertext | tag(16)`.
 - Chunk: 10 s of audio or 4 MiB, whichever comes first (D5). Paused periods write nothing and add a pause mark.
 - Upload loop in main (two uploads at a time, exponential backoff with jitter):
@@ -688,11 +688,11 @@ All jobs are idempotent and retryable, take IDs only, and log IDs and codes only
 | Screen                              | Change                                                                                                                                                                           |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Interviews (`interview-board.tsx`)  | Spec 05's `toBoardStatus` and `Interview` view type, extended (board mapping above: labels, failed reason); a "Practice interview" button; live status from the dashboard socket |
-| `widgets.tsx` `DesktopAppCard`      | "Download for Windows" links to `DESKTOP_DOWNLOAD_URL`; state from the user's most recent Better Auth session whose user agent starts `KiviroDesktop/`; unsigned-build note      |
+| `widgets.tsx` `DesktopAppCard`      | "Download for Windows" links to `DESKTOP_DOWNLOAD_URL`; state from the user's most recent Better Auth session whose user agent starts `ChiroDesktop/`; unsigned-build note      |
 | Interview detail (spec 05's page)   | Session section: status, session record, consent summary, two synced audio tracks with the transcript, flags, notes, "Copy notice line", "Open in desktop app"                   |
 | Practice setup and live (new pages) | `interviews/practice/page.tsx` and `interviews/practice/[sessionId]/page.tsx`, built from `components/app/kit.tsx` (`Panel`, `Pill`, …) and the live panels                      |
 | Settings                            | New "Recording & consent" page under `settings/` (owner): notice texts, mode, recording, retention, practice caps                                                                |
-| Desktop sign-in                     | `apps/web/src/app/desktop/sign-in/page.tsx`: a signed-in browser page that creates the code and redirects to `kiviro://auth`                                                     |
+| Desktop sign-in                     | `apps/web/src/app/desktop/sign-in/page.tsx`: a signed-in browser page that creates the code and redirects to `chiro://auth`                                                     |
 
 The live panels live in `packages/ui/src/live/` (transcript with edit and speaker controls, suggestions with key points and sources, coverage with manual ticks and the reminder, term popover, status line). The practice page and the desktop renderer both use them. They follow ui.md (frosted panels, no shadows, solid ink bars, no gradients) and show no score.
 

@@ -45,18 +45,18 @@ import { TokenStore } from "./token-store";
 const dev = !app.isPackaged;
 // The servers come from the build (build.mjs); only a development run may override them, so a
 // local environment variable can't send a packaged app's sign-in or token elsewhere.
-const API_URL = (dev && process.env.KIVIRO_API_URL) || __KIVIRO_API_URL__;
-const REALTIME_URL = (dev && process.env.KIVIRO_REALTIME_URL) || __KIVIRO_REALTIME_URL__;
+const API_URL = (dev && process.env.CHIRO_API_URL) || __CHIRO_API_URL__;
+const REALTIME_URL = (dev && process.env.CHIRO_REALTIME_URL) || __CHIRO_REALTIME_URL__;
 // Tests point the app at a throwaway profile; packaged builds always use the real one.
-if (dev && process.env.KIVIRO_USER_DATA) app.setPath("userData", process.env.KIVIRO_USER_DATA);
+if (dev && process.env.CHIRO_USER_DATA) app.setPath("userData", process.env.CHIRO_USER_DATA);
 // Tests only: Chromium's synthetic microphone (a tone) instead of a real device.
-if (dev && process.env.KIVIRO_FAKE_MEDIA === "1") {
+if (dev && process.env.CHIRO_FAKE_MEDIA === "1") {
   app.commandLine.appendSwitch("use-fake-device-for-media-stream");
   app.commandLine.appendSwitch("use-fake-ui-for-media-stream");
-  if (process.env.KIVIRO_FAKE_AUDIO_FILE)
+  if (process.env.CHIRO_FAKE_AUDIO_FILE)
     app.commandLine.appendSwitch(
       "use-file-for-fake-audio-capture",
-      process.env.KIVIRO_FAKE_AUDIO_FILE,
+      process.env.CHIRO_FAKE_AUDIO_FILE,
     );
 }
 
@@ -86,13 +86,13 @@ const TYPES: Record<string, string> = {
 protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
-app.userAgentFallback = `KiviroDesktop/${app.getVersion()}`;
+app.userAgentFallback = `ChiroDesktop/${app.getVersion()}`;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
 if (process.defaultApp && process.argv[1])
-  app.setAsDefaultProtocolClient("kiviro", process.execPath, [process.argv[1]]);
-else app.setAsDefaultProtocolClient("kiviro");
+  app.setAsDefaultProtocolClient("chiro", process.execPath, [process.argv[1]]);
+else app.setAsDefaultProtocolClient("chiro");
 
 let win: BrowserWindow | null = null;
 let captureWin: BrowserWindow | null = null;
@@ -123,11 +123,11 @@ const controller = new DesktopController({
   tokens,
   prefs,
   openExternal: async (url) => {
-    if (dev && process.env.KIVIRO_E2E_FOLLOW_SIGN_IN === "1") return followRedirect(url);
+    if (dev && process.env.CHIRO_E2E_FOLLOW_SIGN_IN === "1") return followRedirect(url);
     // Dev and tests only: hand the sign-in URL to the test, which signs in with its own browser
-    // and delivers the kiviro:// callback the way Windows does (second-instance argv).
-    if (dev && process.env.KIVIRO_E2E_SIGN_IN_URL_FILE)
-      return writeFile(process.env.KIVIRO_E2E_SIGN_IN_URL_FILE, url);
+    // and delivers the chiro:// callback the way Windows does (second-instance argv).
+    if (dev && process.env.CHIRO_E2E_SIGN_IN_URL_FILE)
+      return writeFile(process.env.CHIRO_E2E_SIGN_IN_URL_FILE, url);
     await shell.openExternal(url);
   },
   emitAuth: (state) => {
@@ -163,8 +163,8 @@ function captureWindow(): BrowserWindow {
 /** Tests only (dev + fake media): the "other side of the call" from a WAV file. */
 let fakeSystemAudio: Promise<Uint8Array<ArrayBuffer>> | null = null;
 function withFakeSystemAudio(cmd: CaptureCommand): Promise<CaptureCommand> | CaptureCommand {
-  const file = process.env.KIVIRO_FAKE_SYSTEM_AUDIO_FILE;
-  if (!dev || process.env.KIVIRO_FAKE_MEDIA !== "1" || !file) return cmd;
+  const file = process.env.CHIRO_FAKE_SYSTEM_AUDIO_FILE;
+  if (!dev || process.env.CHIRO_FAKE_MEDIA !== "1" || !file) return cmd;
   if (cmd.type !== "start" || cmd.mode !== "video_call") return cmd;
   fakeSystemAudio ??= readFile(file).then(
     (b) => new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer),
@@ -194,7 +194,7 @@ const capture = new CaptureController({
       workspaceId,
       sessionId,
       getToken: () => tokens.get(),
-      userAgent: `KiviroDesktop/${app.getVersion()}`,
+      userAgent: `ChiroDesktop/${app.getVersion()}`,
       events: { onMessage, onState },
     }),
   stt: ({ mint, onPartial, onFinal, onState }) =>
@@ -302,7 +302,7 @@ function handleLink(url: string) {
 }
 
 function handleArgv(argv: string[]) {
-  const url = argv.find((a) => a.startsWith("kiviro://"));
+  const url = argv.find((a) => a.startsWith("chiro://"));
   if (url) handleLink(url);
 }
 
@@ -345,7 +345,7 @@ function registerIpc() {
       return r;
     },
     "capture:protectionCheck": async () => {
-      if (dev && process.env.KIVIRO_E2E_PROTECTION === "fail") return { protected: false };
+      if (dev && process.env.CHIRO_E2E_PROTECTION === "fail") return { protected: false };
       const w = win;
       if (!w) return { protected: false };
       // The check compares the window's screen area, so the window must be on top: another

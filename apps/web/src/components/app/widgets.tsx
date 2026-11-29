@@ -386,7 +386,7 @@ function SignOutDesktop() {
 
 /**
  * Spec 06 Req 27.2: whether the desktop app is signed in for this user, from their latest
- * `KiviroDesktop/` session. It never claims a device. The app has no download link: the
+ * `ChiroDesktop/` session. It never claims a device. The app has no download link: the
  * owner shares the installer with their team (it is published on GitHub only), so nobody can
  * install it from the web app and spend the workspace's AI allowance.
  */
@@ -421,7 +421,7 @@ export function DesktopAppCard({
       )}
       {/* Installed: open it (it starts, or comes to the front if it's running). */}
       <a
-        href="kiviro://open"
+        href="chiro://open"
         className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
       >
         <Icon name="desktop" className="h-4 w-4" /> {t("open")}

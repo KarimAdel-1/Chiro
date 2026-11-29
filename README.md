@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/web/src/assets/kiviro-mark.png" alt="Chiro" width="88" />
+<img src="apps/web/src/assets/chiro-mark.png" alt="Chiro" width="88" />
 
 # Chiro
 

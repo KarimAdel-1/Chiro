@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-/** Hands the one-time code to the desktop app through its `kiviro://` link (spec 06 D1). */
+/** Hands the one-time code to the desktop app through its `chiro://` link (spec 06 D1). */
 export function OpenDesktopApp({ href, label }: { href: string; label: string }) {
   useEffect(() => {
     window.location.href = href;

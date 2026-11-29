@@ -1,5 +1,5 @@
 {
-  "name": "kivra-spike-desktop-capture",
+  "name": "chiro-spike-desktop-capture",
   "private": true,
   "description": "Throwaway spike (spec 06 task 1). Its own pnpm root, outside the workspace; nothing imports it.",
   "type": "module",

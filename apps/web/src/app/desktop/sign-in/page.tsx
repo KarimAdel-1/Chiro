@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 /**
  * Desktop sign-in, step 1 (spec 06 D1, Req 1.1): the app opened this page in the system browser
  * with a PKCE S256 challenge and a `state`. Once the user is signed in here, a one-time code
- * (60 s, stored as a hash) goes back to the app through `kiviro://auth`. The app never shows a
+ * (60 s, stored as a hash) goes back to the app through `chiro://auth`. The app never shows a
  * password field of its own.
  */
 export default async function DesktopSignInPage({
@@ -44,7 +44,7 @@ export default async function DesktopSignInPage({
   const { challenge, state } = parsed.data;
   const user = await requireUser(`/desktop/sign-in?challenge=${challenge}&state=${state}`);
   const code = await createDesktopCode(getDb(), user.id, challenge);
-  const href = `kiviro://auth?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`;
+  const href = `chiro://auth?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`;
   return shell(
     <>
       <h1 className="mt-4 text-[22px] font-medium tracking-[-0.02em]">{t("opening")}</h1>

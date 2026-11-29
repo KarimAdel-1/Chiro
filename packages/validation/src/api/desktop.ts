@@ -42,4 +42,4 @@ export const DesktopInterviewItem = z.strictObject({
 });
 export type DesktopInterviewItem = z.infer<typeof DesktopInterviewItem>;
 
-export const DESKTOP_USER_AGENT_PREFIX = "KiviroDesktop/";
+export const DESKTOP_USER_AGENT_PREFIX = "ChiroDesktop/";

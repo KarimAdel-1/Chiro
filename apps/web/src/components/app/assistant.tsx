@@ -40,7 +40,7 @@ const CARDS: { icon: IconName; key: Key }[] = [
   { icon: "clock", key: "insights" },
 ];
 
-const RECENT_KEY = "kiviro.assistant.recent";
+const RECENT_KEY = "chiro.assistant.recent";
 
 /**
  * Ask Copilot (ADR-034): answers from the workspace's own data, through the assistant API. Each
