@@ -129,6 +129,20 @@ describe("validateSuggestion", () => {
     });
   });
 
+  it("a follow-up about the same moment as a shown one is a repeat, however worded", () => {
+    const follow = {
+      ...good,
+      type: "follow_up" as const,
+      question: "Which reads went to the replicas, and why those?",
+      sources: [{ kind: "transcript", id: "s2", quote: "read replicas" }],
+      targets: [],
+    };
+    const fresh = pack();
+    expect("ok" in validateSuggestion(follow, fresh, buildIdMap(fresh))).toBe(true);
+    const p = { ...pack(), shownFollowUpSegments: [S(2)] };
+    expect(validateSuggestion(follow, p, buildIdMap(p))).toEqual({ drop: "DUPLICATE" });
+  });
+
   it("drops made-up segment IDs, UUID fact IDs and quotes that aren't in the source", () => {
     const p = pack();
     const ids = buildIdMap(p);
@@ -253,11 +267,23 @@ describe("fallbackPick (D10)", () => {
     });
   });
 
-  it("re-offers an open plan question shown on an earlier turn when nothing else is left (D35)", () => {
+  it("re-offers an open plan question once it has scrolled out of the list, never while on screen (D35)", () => {
     const base = pack();
     const open = fallbackPick(base)[0]!;
+    const covered = [R1, R2].map((id) => ({
+      targetType: "requirement" as const,
+      targetId: id,
+      level: "covered" as const,
+      source: "ai" as const,
+    }));
+    // Still among the latest 8 shown: no second card.
+    expect(fallbackPick(pack({ shown: [open.question], coverage: covered }))).toEqual([]);
+    const later = Array.from(
+      { length: 8 },
+      (_, i) => `Another question number ${i} about something else?`,
+    );
     const p = pack({
-      shown: [open.question],
+      shown: [open.question, ...later],
       coverage: [R1, R2].map((id) => ({
         targetType: "requirement" as const,
         targetId: id,

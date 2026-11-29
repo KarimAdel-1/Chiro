@@ -54,7 +54,10 @@ type Line = { who: "interviewer" | "candidate"; text: string };
 
 /** A fictional interview. The second answer is Spanish, the third question and answer Arabic. */
 const SCRIPT: Line[] = [
-  { who: "interviewer", text: "Thanks for joining. Can you tell me about a service you scaled recently?" },
+  {
+    who: "interviewer",
+    text: "Thanks for joining. Can you tell me about a service you scaled recently?",
+  },
   {
     who: "candidate",
     text: "Sure. Last year I moved our order service to read replicas and put a RabbitMQ queue in front of the payment calls. Peak traffic went up about four times without new incidents.",
@@ -140,8 +143,8 @@ async function tracks(env: Record<string, string>) {
     const gap = silence(GAP_S);
     const quiet = silence(seconds(pcm));
     room.push(pcm, gap);
-    if (line.who === "interviewer") mic.push(pcm, gap), call.push(quiet, gap);
-    else call.push(pcm, gap), mic.push(quiet, gap);
+    if (line.who === "interviewer") (mic.push(pcm, gap), call.push(quiet, gap));
+    else (call.push(pcm, gap), mic.push(quiet, gap));
     schedule.push({ who: line.who, from: t, to: t + seconds(pcm) });
     t += seconds(pcm) + GAP_S;
   }
@@ -357,9 +360,12 @@ for (const mode of ["in_person", "video_call"] as const) {
       await shot(dash, `${mode}-4-review`);
       expect(state, "analysis finished").toBe("ready");
       const reviewText = await dash.locator("body").innerText();
-      result.answersReviewed = (reviewText.match(/Correct|Partially correct|Incorrect|Unclear/g) ?? [])
-        .length;
-      result.scoreShown = !/Insufficient evidence/.test(reviewText.split("Competency ratings")[0] ?? "");
+      result.answersReviewed = (
+        reviewText.match(/Correct|Partially correct|Incorrect|Unclear/g) ?? []
+      ).length;
+      result.scoreShown = !/Insufficient evidence/.test(
+        reviewText.split("Competency ratings")[0] ?? "",
+      );
 
       // A person approves (one click), then the PDF downloads.
       const approve = dash.getByRole("button", { name: /Approve report/ }).first();
@@ -379,7 +385,8 @@ for (const mode of ["in_person", "video_call"] as const) {
       throw e;
     } finally {
       console.warn(`voice journey result: ${JSON.stringify(result, null, 2)}`);
-      if (SHOTS) await writeFile(join(SHOTS, `${mode}-result.json`), JSON.stringify(result, null, 2));
+      if (SHOTS)
+        await writeFile(join(SHOTS, `${mode}-result.json`), JSON.stringify(result, null, 2));
       await app.close().catch(() => undefined);
       await browser.close();
     }

@@ -60,6 +60,13 @@ export type ContextPack = {
    * it's worded.
    */
   shownGapTargets?: string[];
+  /** Plan items already suggested and not dismissed: never offered twice. */
+  shownPlanItemIds?: string[];
+  /**
+   * Transcript segments a shown follow-up already asks about: another follow-up on exactly the
+   * same moment is a repeat, however it's worded.
+   */
+  shownFollowUpSegments?: string[];
   rules: string[];
   /** The candidate segment IDs of the turn just ended. */
   turnSegmentIds: string[];
@@ -332,6 +339,14 @@ export function validateSuggestion(
   for (const text of [question, why, ...keyPoints.map((k) => k.text)])
     if (checkBlocklist(text, "question").blocked) return { drop: "BLOCKED" };
   if (isDuplicate(question, [...pack.shown, ...alsoShown])) return { drop: "DUPLICATE" };
+  const planId = sources.find((x) => x.kind === "plan_item");
+  if (planId?.kind === "plan_item" && pack.shownPlanItemIds?.includes(planId.planItemId))
+    return { drop: "DUPLICATE" };
+  if (type === "follow_up" || type === "consistency") {
+    const asked = new Set(pack.shownFollowUpSegments ?? []);
+    const own = sources.flatMap((x) => (x.kind === "transcript" ? x.segmentIds : []));
+    if (own.length && own.every((id) => asked.has(id))) return { drop: "DUPLICATE" };
+  }
   if (type === "cover_gap") {
     const covered = new Set([...(pack.shownGapTargets ?? []), ...alsoGapTargets]);
     const own = gapTargets({ type, targets, sources });
@@ -394,9 +409,10 @@ export function fallbackPick(
   const open = pack.plan
     .filter((p) => p.status === "open")
     .sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  const offered = new Set(pack.shownPlanItemIds ?? []);
   for (const p of open) {
     if (out.length >= max) break;
-    if (isDuplicate(p.question, shown)) continue;
+    if (offered.has(p.id) || isDuplicate(p.question, shown)) continue;
     out.push({
       type: "planned",
       question: p.question,
@@ -435,11 +451,13 @@ export function fallbackPick(
     shown.push(question);
   }
   if (out.length > 0) return out;
-  // Last resort (D35): plan questions still open (never asked), even if shown on an earlier
-  // turn, so a slow turn is always covered at the fallback time. Not this turn's own list.
+  // Last resort (D35): plan questions still open (never asked) that were shown long enough ago
+  // to have scrolled out of the list (the panel shows the latest 8), so a slow turn is still
+  // covered at the fallback time without a second card for a question already on screen.
+  const onScreen = pack.shown.slice(-8);
   for (const p of open) {
     if (out.length >= max) break;
-    if (isDuplicate(p.question, alsoShown)) continue;
+    if (isDuplicate(p.question, [...alsoShown, ...onScreen])) continue;
     out.push({
       type: "planned",
       question: p.question,

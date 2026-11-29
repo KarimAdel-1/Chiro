@@ -246,6 +246,14 @@ export async function loadPack(
       overrides.map((o) => ({ targetId: o.targetId, state: o.state })),
     ),
     shown: suggestions.map((s) => s.question),
+    shownPlanItemIds: suggestions
+      .filter((s) => s.planItemId && s.status !== "dismissed")
+      .map((s) => s.planItemId!),
+    shownFollowUpSegments: suggestions
+      .filter(
+        (s) => (s.type === "follow_up" || s.type === "consistency") && s.status !== "dismissed",
+      )
+      .flatMap((s) => s.sources.flatMap((x) => (x.kind === "transcript" ? x.segmentIds : []))),
     shownGapTargets: suggestions
       .filter((s) => s.type === "cover_gap" && s.status !== "dismissed")
       .flatMap((s) => s.targets),
