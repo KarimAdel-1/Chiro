@@ -472,9 +472,19 @@ export function SuggestionsPanel({
         action={
           <span
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-aurora text-white"
+            className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-aurora text-white"
           >
             <LiveIcon name="spark" className="h-4 w-4" />
+            {/* Kiroween: an echo-location ping each time a new question arrives. */}
+            {newest ? (
+              <motion.span
+                key={newest}
+                className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#9b3bd8]"
+                initial={{ scale: 1, opacity: 0.7 }}
+                animate={{ scale: 2.2, opacity: 0 }}
+                transition={{ duration: 1.2, ease: "easeOut" }}
+              />
+            ) : null}
           </span>
         }
       />

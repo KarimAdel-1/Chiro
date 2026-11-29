@@ -190,8 +190,8 @@ export function Assistant({
 
       <section className="relative isolate flex min-h-[calc(100dvh-196px)] flex-col overflow-clip rounded-[24px] border border-white/90 bg-white/55 p-4 backdrop-blur-xl sm:p-6 md:min-h-[560px]">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-          <div className="animate-aurora-drift absolute top-[6%] left-[18%] h-[70%] w-[64%] rounded-full bg-[radial-gradient(closest-side,rgb(255_214_110/0.6),rgb(255_143_214/0.35)_55%,transparent)] blur-3xl" />
-          <div className="animate-aurora-drift-slow absolute right-[-10%] bottom-[-20%] h-[60%] w-[60%] rounded-full bg-[radial-gradient(closest-side,rgb(255_143_214/0.35),transparent)] blur-3xl" />
+          <div className="animate-aurora-drift absolute top-[6%] left-[18%] h-[70%] w-[64%] rounded-full bg-[radial-gradient(closest-side,rgb(255_178_92/0.6),rgb(190_110_245/0.35)_55%,transparent)] blur-3xl" />
+          <div className="animate-aurora-drift-slow absolute right-[-10%] bottom-[-20%] h-[60%] w-[60%] rounded-full bg-[radial-gradient(closest-side,rgb(190_110_245/0.35),transparent)] blur-3xl" />
         </div>
 
         <div className="flex items-center justify-between gap-2 lg:justify-end">

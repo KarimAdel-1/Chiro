@@ -4,6 +4,7 @@ import { Faq } from "@/components/landing/faq";
 import { Hero } from "@/components/landing/hero";
 import { Platform } from "@/components/landing/platform";
 import { Principles } from "@/components/landing/principles";
+import { StitchedLab } from "@/components/landing/stitched-lab";
 import { TeamCards } from "@/components/landing/team-cards";
 import { WorksAnywhere } from "@/components/landing/works-anywhere";
 import { FinalCta } from "@/components/marketing/final-cta";
@@ -22,6 +23,7 @@ export default function HomePage() {
     <>
       <Hero />
       <Platform />
+      <StitchedLab />
       <TeamCards />
       <WorksAnywhere />
       <CopilotStory />

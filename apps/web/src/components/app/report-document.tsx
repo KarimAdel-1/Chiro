@@ -92,7 +92,7 @@ export function ReportDocument({
       </header>
       <motion.div
         aria-hidden="true"
-        className="mt-4 h-1 origin-left rounded-full rtl:origin-right bg-[linear-gradient(90deg,#ffd66e,#ff8fd6_30%,#9a86ff_60%,#a9bcff)]"
+        className="mt-4 h-1 origin-left rounded-full rtl:origin-right bg-[linear-gradient(90deg,#ffc15e,#f77fbe_30%,#9a86ff_60%,#a9bcff)]"
         initial={{ scaleX: 0 }}
         animate={{ scaleX: 1 }}
         transition={{ duration: 0.8, ease: EASE_OUT }}

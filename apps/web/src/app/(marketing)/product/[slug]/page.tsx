@@ -34,12 +34,12 @@ export async function generateMetadata({
 const STAGE: Record<string, string> = {
   warm: "bg-[radial-gradient(70%_70%_at_0%_100%,rgb(255_196_110/0.85),transparent_65%),radial-gradient(60%_60%_at_100%_0%,rgb(255_160_150/0.5),transparent_65%),linear-gradient(140deg,#fff6ea,#fdeee6)]",
   lilac:
-    "bg-[radial-gradient(70%_70%_at_100%_0%,rgb(178_140_255/0.65),transparent_65%),radial-gradient(60%_60%_at_0%_100%,rgb(255_143_214/0.45),transparent_65%),linear-gradient(140deg,#f6f0ff,#fbeefa)]",
+    "bg-[radial-gradient(70%_70%_at_100%_0%,rgb(178_140_255/0.65),transparent_65%),radial-gradient(60%_60%_at_0%_100%,rgb(190_110_245/0.45),transparent_65%),linear-gradient(140deg,#f6f0ff,#fbeefa)]",
   blue: "bg-[radial-gradient(70%_70%_at_100%_100%,rgb(150_168_255/0.65),transparent_65%),radial-gradient(60%_60%_at_0%_0%,rgb(190_220_255/0.6),transparent_65%),linear-gradient(140deg,#eef3ff,#f2f0ff)]",
   peach:
-    "bg-[radial-gradient(70%_70%_at_0%_0%,rgb(255_214_110/0.65),transparent_65%),radial-gradient(60%_60%_at_100%_100%,rgb(255_128_196/0.5),transparent_65%),linear-gradient(140deg,#fff8e6,#ffeef4)]",
+    "bg-[radial-gradient(70%_70%_at_0%_0%,rgb(255_178_92/0.65),transparent_65%),radial-gradient(60%_60%_at_100%_100%,rgb(255_128_196/0.5),transparent_65%),linear-gradient(140deg,#fff8e6,#ffeef4)]",
   mint: "bg-[radial-gradient(70%_70%_at_100%_0%,rgb(140_220_190/0.6),transparent_65%),radial-gradient(60%_60%_at_0%_100%,rgb(170_200_255/0.5),transparent_65%),linear-gradient(140deg,#ecfaf3,#eef3ff)]",
-  rose: "bg-[radial-gradient(70%_70%_at_0%_100%,rgb(255_143_214/0.6),transparent_65%),radial-gradient(60%_60%_at_100%_0%,rgb(154_134_255/0.5),transparent_65%),linear-gradient(140deg,#fff0f7,#f3eeff)]",
+  rose: "bg-[radial-gradient(70%_70%_at_0%_100%,rgb(190_110_245/0.6),transparent_65%),radial-gradient(60%_60%_at_100%_0%,rgb(154_134_255/0.5),transparent_65%),linear-gradient(140deg,#fff0f7,#f3eeff)]",
 };
 
 /** Product module page: hero with live product UI, steps, capabilities, spotlight, safeguards. */

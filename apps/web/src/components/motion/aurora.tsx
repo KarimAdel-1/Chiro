@@ -21,11 +21,11 @@ export function Aurora({
         className,
       )}
     >
-      <div className="animate-aurora-drift absolute -top-[18%] left-[30%] h-[60vmax] w-[60vmax] rounded-full bg-[radial-gradient(closest-side,rgb(255_214_110/0.75),rgb(255_176_138/0.35)_45%,transparent_72%)]" />
+      <div className="animate-aurora-drift absolute -top-[18%] left-[30%] h-[60vmax] w-[60vmax] rounded-full bg-[radial-gradient(closest-side,rgb(255_178_92/0.75),rgb(255_176_138/0.35)_45%,transparent_72%)]" />
       <div className="animate-aurora-drift-slow absolute top-[8%] -right-[22%] h-[64vmax] w-[64vmax] rounded-full bg-[radial-gradient(closest-side,rgb(154_134_255/0.6),rgb(214_75_239/0.22)_50%,transparent_74%)]" />
-      <div className="animate-aurora-drift absolute -bottom-[26%] -left-[18%] h-[62vmax] w-[62vmax] rounded-full bg-[radial-gradient(closest-side,rgb(255_143_214/0.62),rgb(255_176_138/0.22)_52%,transparent_74%)]" />
+      <div className="animate-aurora-drift absolute -bottom-[26%] -left-[18%] h-[62vmax] w-[62vmax] rounded-full bg-[radial-gradient(closest-side,rgb(190_110_245/0.62),rgb(255_176_138/0.22)_52%,transparent_74%)]" />
       <div className="animate-aurora-drift-slow absolute -bottom-[30%] left-[38%] h-[58vmax] w-[58vmax] rounded-full bg-[radial-gradient(closest-side,rgb(169_150_255/0.55),rgb(214_75_239/0.18)_50%,transparent_72%)]" />
-      <div className="animate-aurora-drift absolute top-[30%] -left-[26%] h-[44vmax] w-[44vmax] rounded-full bg-[radial-gradient(closest-side,rgb(255_214_110/0.35),transparent_70%)]" />
+      <div className="animate-aurora-drift absolute top-[30%] -left-[26%] h-[44vmax] w-[44vmax] rounded-full bg-[radial-gradient(closest-side,rgb(255_178_92/0.35),transparent_70%)]" />
     </div>
   );
 }

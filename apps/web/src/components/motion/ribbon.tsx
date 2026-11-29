@@ -64,11 +64,11 @@ export function Ribbon({
               y2="0"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0" stopColor="#ff63c8" />
-              <stop offset="0.16" stopColor="#ff8f9c" />
-              <stop offset="0.36" stopColor="#ffc56e" />
-              <stop offset="0.62" stopColor="#ffe7a6" stopOpacity="0.85" />
-              <stop offset="1" stopColor="#fff6e2" stopOpacity="0" />
+              <stop offset="0" stopColor="#a54bef" />
+              <stop offset="0.16" stopColor="#ff6f6a" />
+              <stop offset="0.36" stopColor="#ff9a3d" />
+              <stop offset="0.62" stopColor="#ffc98a" stopOpacity="0.85" />
+              <stop offset="1" stopColor="#fff1e2" stopOpacity="0" />
             </linearGradient>
             {/* Fades the band out perpendicular to its sharp left edge. */}
             <linearGradient
@@ -94,7 +94,7 @@ export function Ribbon({
               y2="540"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0" stopColor="#ff9bd8" />
+              <stop offset="0" stopColor="#c58cff" />
               <stop offset="0.35" stopColor="#f23bd0" />
               <stop offset="0.65" stopColor="#a03cf0" />
               <stop offset="1" stopColor="#8fa0ff" stopOpacity="0" />
@@ -164,7 +164,7 @@ export function Ribbon({
           <path
             d="M 262 660 C 315 590, 365 556, 462 540"
             fill="none"
-            stroke="#ff4fd2"
+            stroke="#9b3bd8"
             strokeWidth="10"
             strokeLinecap="round"
             filter={`url(#edge-${id})`}

@@ -53,7 +53,7 @@ export function Platform() {
             <motion.div
               aria-hidden="true"
               style={{ opacity: glow }}
-              className="pointer-events-none absolute -inset-x-10 -inset-y-12 rounded-[48px] bg-[radial-gradient(60%_70%_at_20%_60%,rgb(255_214_110/0.7),transparent_70%),radial-gradient(50%_60%_at_85%_40%,rgb(154_134_255/0.45),transparent_70%),radial-gradient(40%_50%_at_55%_100%,rgb(255_143_214/0.4),transparent_70%)] blur-2xl"
+              className="pointer-events-none absolute -inset-x-10 -inset-y-12 rounded-[48px] bg-[radial-gradient(60%_70%_at_20%_60%,rgb(255_178_92/0.7),transparent_70%),radial-gradient(50%_60%_at_85%_40%,rgb(154_134_255/0.45),transparent_70%),radial-gradient(40%_50%_at_55%_100%,rgb(190_110_245/0.4),transparent_70%)] blur-2xl"
             />
             <motion.div
               style={{ y: panelY }}

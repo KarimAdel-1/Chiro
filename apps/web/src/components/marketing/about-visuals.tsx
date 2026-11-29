@@ -13,9 +13,9 @@ import { Avatar, enter, LevelPicker, MockPanel, type MockLevel, Pill } from "./a
 const TINT = {
   warm: "bg-[radial-gradient(70%_80%_at_0%_100%,rgb(255_196_110/0.75),transparent_65%),radial-gradient(60%_70%_at_100%_0%,rgb(255_160_150/0.45),transparent_65%),linear-gradient(150deg,#fff6ea,#fbeee9)]",
   lilac:
-    "bg-[radial-gradient(70%_80%_at_100%_0%,rgb(178_140_255/0.6),transparent_65%),radial-gradient(60%_70%_at_0%_100%,rgb(255_143_214/0.4),transparent_65%),linear-gradient(150deg,#f6f0ff,#fbeefa)]",
+    "bg-[radial-gradient(70%_80%_at_100%_0%,rgb(178_140_255/0.6),transparent_65%),radial-gradient(60%_70%_at_0%_100%,rgb(190_110_245/0.4),transparent_65%),linear-gradient(150deg,#f6f0ff,#fbeefa)]",
   mint: "bg-[radial-gradient(70%_80%_at_100%_100%,rgb(140_220_190/0.55),transparent_65%),radial-gradient(60%_70%_at_0%_0%,rgb(170_200_255/0.5),transparent_65%),linear-gradient(150deg,#eefaf4,#eef2ff)]",
-  rose: "bg-[radial-gradient(70%_70%_at_0%_100%,rgb(255_143_214/0.55),transparent_65%),radial-gradient(60%_60%_at_100%_0%,rgb(154_134_255/0.45),transparent_65%),linear-gradient(140deg,#fff0f7,#f3eeff)]",
+  rose: "bg-[radial-gradient(70%_70%_at_0%_100%,rgb(190_110_245/0.55),transparent_65%),radial-gradient(60%_60%_at_100%_0%,rgb(154_134_255/0.45),transparent_65%),linear-gradient(140deg,#fff0f7,#f3eeff)]",
 } as const;
 
 /* ------------------------------------------------------------------ Hero */

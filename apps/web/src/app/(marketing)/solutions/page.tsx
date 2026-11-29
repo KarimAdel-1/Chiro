@@ -24,7 +24,7 @@ const TILE: Record<string, string> = {
   blue: "bg-[radial-gradient(70%_80%_at_100%_100%,rgb(150_168_255/0.7),transparent_65%),linear-gradient(140deg,#f1f5ff,#f2f0ff)]",
   peach:
     "bg-[radial-gradient(70%_80%_at_100%_100%,rgb(255_128_196/0.6),transparent_65%),linear-gradient(140deg,#fff8e6,#ffeef4)]",
-  rose: "bg-[radial-gradient(70%_80%_at_100%_100%,rgb(255_143_214/0.6),transparent_65%),linear-gradient(140deg,#fff0f7,#f3eeff)]",
+  rose: "bg-[radial-gradient(70%_80%_at_100%_100%,rgb(190_110_245/0.6),transparent_65%),linear-gradient(140deg,#fff0f7,#f3eeff)]",
 };
 
 /** Solutions overview: split hero with the audience list, then large audience tiles. */

@@ -285,7 +285,7 @@ const FEATURES = {
     eyebrow: "Early access",
     title: "Free for teams who interview every week",
     cta: "Create a workspace",
-    tone: "bg-[radial-gradient(80%_80%_at_100%_100%,rgb(255_128_196/0.75),transparent_60%),radial-gradient(70%_70%_at_0%_0%,rgb(255_214_110/0.8),transparent_60%),linear-gradient(135deg,#fff6e0,#ffe6f3)]",
+    tone: "bg-[radial-gradient(80%_80%_at_100%_100%,rgb(255_128_196/0.75),transparent_60%),radial-gradient(70%_70%_at_0%_0%,rgb(255_178_92/0.8),transparent_60%),linear-gradient(135deg,#fff6e0,#ffe6f3)]",
   },
   resources: {
     href: "/security",

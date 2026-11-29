@@ -36,12 +36,12 @@
   --danger: #b42318;
   --danger-soft: #fdecea;
 
-  /* Aurora palette */
-  --aurora-yellow: #ffd66e;
-  --aurora-peach: #ffb08a;
-  --aurora-pink: #ff8fd6;
-  --aurora-magenta: #d64bef;
-  --aurora-violet: #9a86ff;
+  /* Aurora palette, nudged to Kiroween dusk: amber and pumpkin into violet. */
+  --aurora-yellow: #ffc15e;
+  --aurora-peach: #ff9a52;
+  --aurora-pink: #f77fbe;
+  --aurora-magenta: #b44bef;
+  --aurora-violet: #8a6dff;
   --aurora-blue: #a9bcff;
 
   /* Flat design: cards and panels have no shadows (borders and surfaces separate them). */

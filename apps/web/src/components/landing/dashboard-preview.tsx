@@ -158,7 +158,7 @@ export function DashboardPreview() {
         <div className="hidden gap-3 md:grid md:content-start">
           <div className={cx(panel, "relative isolate overflow-hidden p-3.5")}>
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-              <div className="animate-aurora-drift absolute top-[22%] -left-[25%] h-[75%] w-[110%] rounded-full bg-[radial-gradient(closest-side,rgb(255_214_110/0.7),rgb(255_143_214/0.4)_55%,transparent)] blur-2xl" />
+              <div className="animate-aurora-drift absolute top-[22%] -left-[25%] h-[75%] w-[110%] rounded-full bg-[radial-gradient(closest-side,rgb(255_178_92/0.7),rgb(190_110_245/0.4)_55%,transparent)] blur-2xl" />
               <div className="animate-aurora-drift-slow absolute top-0 -right-[35%] h-[70%] w-[80%] rounded-full bg-[radial-gradient(closest-side,rgb(154_134_255/0.45),transparent)] blur-2xl" />
             </div>
             <div className="flex items-center gap-2">

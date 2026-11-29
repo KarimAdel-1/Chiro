@@ -124,9 +124,9 @@ const TINTS = [
   "bg-[radial-gradient(80%_100%_at_100%_0%,rgb(255_196_110/0.55),transparent_70%),linear-gradient(140deg,#fff8ef,#fbf3f8)]",
   "bg-[radial-gradient(80%_100%_at_0%_0%,rgb(178_140_255/0.45),transparent_70%),linear-gradient(140deg,#f7f3ff,#f3f6ff)]",
   "bg-[radial-gradient(80%_100%_at_100%_100%,rgb(140_220_190/0.45),transparent_70%),linear-gradient(140deg,#f1fbf6,#f4f6ff)]",
-  "bg-[radial-gradient(80%_100%_at_0%_100%,rgb(255_143_214/0.4),transparent_70%),linear-gradient(140deg,#fff3f9,#f6f1ff)]",
+  "bg-[radial-gradient(80%_100%_at_0%_100%,rgb(190_110_245/0.4),transparent_70%),linear-gradient(140deg,#fff3f9,#f6f1ff)]",
   "bg-[radial-gradient(80%_100%_at_50%_0%,rgb(150_168_255/0.45),transparent_70%),linear-gradient(140deg,#f2f5ff,#f7f2ff)]",
-  "bg-[radial-gradient(80%_100%_at_100%_50%,rgb(255_214_110/0.45),transparent_70%),linear-gradient(140deg,#fffaee,#f6f4ef)]",
+  "bg-[radial-gradient(80%_100%_at_100%_50%,rgb(255_178_92/0.45),transparent_70%),linear-gradient(140deg,#fffaee,#f6f4ef)]",
 ];
 
 // Row pattern: wide+narrow, narrow+wide, half+half.
