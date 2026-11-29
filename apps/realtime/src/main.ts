@@ -39,7 +39,10 @@ const realtime = await startRealtime({
   port: env.REALTIME_PORT,
   appUrl: env.APP_URL,
   databaseUrl: env.DATABASE_URL,
-  verifier: new WebSessionVerifier(env.APP_URL, sessionCheckTimeoutMs(env)),
+  verifier: new WebSessionVerifier(
+    env.REALTIME_SESSION_CHECK_URL ?? env.APP_URL,
+    sessionCheckTimeoutMs(env),
+  ),
   logger,
 });
 

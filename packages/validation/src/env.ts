@@ -170,6 +170,9 @@ export const realtimeEnv = baseEnv
   .extend({
     REALTIME_PORT: port.default(4200),
     APP_URL: url,
+    /** Where the realtime service asks the web app about a session; default APP_URL. In Docker,
+     *  the web container directly (http://web:3000), not the public address. */
+    REALTIME_SESSION_CHECK_URL: url.optional(),
     /** How long a socket upgrade waits for the web app's session check. Fails closed on timeout. */
     REALTIME_SESSION_CHECK_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).optional(),
     // Spec 06: model tiers (validated by @ii/ai's loadModelConfig when AI is live), speech, and

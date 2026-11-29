@@ -34,3 +34,7 @@ apps/desktop/release/
 
 # Local copies of the desktop installer (served by a local web server; releases host the real one)
 apps/web/public/downloads/
+
+# Server deploy: generated secrets and backups (infra/deploy/setup.sh, backup.sh)
+infra/deploy/s3.json
+infra/deploy/backups/

@@ -38,8 +38,9 @@ const env = loadEnv(
     .extend(authEnv.shape)
     .extend({ APP_URL: z.url(), NODE_ENV: z.string().default("development") }),
 );
-if (env.NODE_ENV === "production") {
-  console.error("Refusing to seed demo accounts in production.");
+// The hackathon demo server runs NODE_ENV=production and opts in explicitly (ALLOW_DEMO_SEED=1).
+if (env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "1") {
+  console.error("Refusing to seed demo accounts in production (set ALLOW_DEMO_SEED=1 for a demo server).");
   process.exit(1);
 }
 

@@ -1,0 +1,27 @@
+# HTTPS for Kiviro (certificates from Let's Encrypt, renewed automatically).
+# DOMAIN and ACME_EMAIL come from infra/deploy/.env.production through compose.prod.yml.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Live copilot and practice sockets (spec 06): same host, so cookies and the Origin check work.
+	handle /ws* {
+		reverse_proxy realtime:4200
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# Signed upload and download URLs for recordings and CVs (the desktop app and browsers use them).
+# The bucket is private: every request needs a valid signature.
+files.{$DOMAIN} {
+	request_body {
+		max_size 2GB
+	}
+	reverse_proxy seaweedfs:8333
+}
