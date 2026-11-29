@@ -16,10 +16,11 @@ import { cx } from "../ui";
 function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <motion.section
-      initial={{ opacity: 0, y: 10 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.45, ease: EASE_OUT }}
+      // Shown on load (not on scroll): a fast scroll, a print or a screenshot never sees a blank
+      // report.
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: EASE_OUT, delay: Math.min(n, 6) * 0.05 }}
       className="mt-7"
     >
       <h3 className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.01em]">
