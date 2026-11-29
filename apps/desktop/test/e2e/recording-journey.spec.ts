@@ -155,7 +155,18 @@ for (const file of files) {
       role: iv.roleTitle,
     };
     try {
-      await page.getByRole("button", { name: "Sign in with your browser" }).click();
+      // Back-to-back launches can leave the new window behind the last one: show and focus it,
+      // and try the click once more if the first doesn't land.
+      await app.evaluate(({ BrowserWindow }) => {
+        const w = BrowserWindow.getAllWindows()[0];
+        w?.show();
+        w?.focus();
+      });
+      const signIn = page.getByRole("button", { name: "Sign in with your browser" });
+      await signIn.click({ timeout: 30_000 }).catch(async () => {
+        await page.reload();
+        await signIn.click({ timeout: 60_000 });
+      });
       await expect
         .poll(() => readFile(urlFile, "utf8").catch(() => ""), { timeout: 30_000 })
         .toMatch(/\/desktop\/sign-in\?/);

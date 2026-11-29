@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { effortFor, OpenAiProvider, mapError } from "./openai";
+import { effortFor, explicitCaching, mapError, OpenAiProvider } from "./openai";
 import { ProviderError, type ProviderRequest } from "./types";
 
 /**
@@ -67,12 +67,23 @@ const req = (over: Partial<ProviderRequest> = {}): ProviderRequest => ({
 });
 const signal = () => new AbortController().signal;
 
+describe("explicit prompt caching support (ADR-035)", () => {
+  it("is on for gpt-5.6 and later only", () => {
+    expect(explicitCaching("gpt-6.1-sol")).toBe(true);
+    expect(explicitCaching("gpt-6-luna")).toBe(true);
+    expect(explicitCaching("gpt-5.6-luna")).toBe(true);
+    expect(explicitCaching("gpt-5-nano")).toBe(false);
+    expect(explicitCaching("gpt-5.4-mini")).toBe(false);
+    expect(explicitCaching("text-embedding-3-small")).toBe(false);
+  });
+});
+
 describe("OpenAiProvider.complete", () => {
-  it("splits the user message at its stable part and sends the cache key (ADR-035)", async () => {
+  it("on gpt-5.6 and later: cache points after the instructions and the stable part (ADR-035)", async () => {
     const { p, captured } = provider(() => json(200, responseBody([textItem("ok")])));
     await p.complete(
       {
-        model: "gpt-test-2026",
+        model: "gpt-6.1-sol",
         instructions: "rules",
         messages: [{ role: "user", content: "role and plan|latest turn", cacheBreakpointAt: 14 }],
         maxOutputTokens: 50,
@@ -82,6 +93,14 @@ describe("OpenAiProvider.complete", () => {
     );
     const body = captured[0]!.body;
     expect(body.prompt_cache_key).toBe("copilot.suggest");
+    expect(body.prompt_cache_options).toEqual({ mode: "explicit" });
+    expect(body.instructions).toBeUndefined();
+    expect((body.input as unknown[])[0]).toEqual({
+      role: "developer",
+      content: [
+        { type: "input_text", text: "rules", prompt_cache_breakpoint: { mode: "explicit" } },
+      ],
+    });
     expect((body.input as unknown[])[1]).toEqual({
       role: "user",
       content: [
@@ -107,20 +126,10 @@ describe("OpenAiProvider.complete", () => {
     expect(body.store).toBe(false);
     expect(body.model).toBe("gpt-test-2026");
     expect(body.max_output_tokens).toBe(200);
-    // ADR-035: the instructions lead the input with an explicit cache point.
-    expect(body.instructions).toBeUndefined();
-    expect(body.prompt_cache_options).toEqual({ mode: "explicit" });
+    // A model without explicit prompt caching gets the plain shape (ADR-035).
+    expect(body.instructions).toBe("stable prefix");
+    expect(body.prompt_cache_options).toBeUndefined();
     expect(body.input).toEqual([
-      {
-        role: "developer",
-        content: [
-          {
-            type: "input_text",
-            text: "stable prefix",
-            prompt_cache_breakpoint: { mode: "explicit" },
-          },
-        ],
-      },
       { role: "developer", content: "policy" },
       { role: "user", content: "question" },
     ]);
@@ -181,7 +190,7 @@ describe("OpenAiProvider.complete", () => {
         strict: false,
       },
     ]);
-    expect((body.input as unknown[]).slice(2)).toEqual([
+    expect((body.input as unknown[]).slice(1)).toEqual([
       { type: "function_call", call_id: "call_8", name: "lookup", arguments: "{}" },
       { type: "function_call_output", call_id: "call_8", output: '{"found":false}' },
     ]);

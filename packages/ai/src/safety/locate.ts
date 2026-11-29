@@ -17,6 +17,10 @@ function charClass(ch: string): string {
 
 export type Located = { start: number; end: number; quote: string };
 
+/** Everyday sentence punctuation (Latin and Arabic) that may differ between quote and source. */
+const SENTENCE_MARKS = "[,.;:!?…،؟\"'“”‘’«»]";
+const SENTENCE_EDGES = new RegExp(`^${SENTENCE_MARKS}+|${SENTENCE_MARKS}+$`, "gu");
+
 /** The first match at or after `from`, or null. Quotes shorter than 3 characters never match. */
 export function locateQuote(source: string, quote: string, from = 0): Located | null {
   const trimmed = quote
@@ -25,8 +29,23 @@ export function locateQuote(source: string, quote: string, from = 0): Located | 
     .replace(/(?:\.\.\.|…)$/u, "")
     .trim();
   if (trimmed.length < MIN_CHARS) return null;
-  const tokens = trimmed.normalize("NFC").split(/\s+/).slice(0, MAX_TOKENS);
-  const pattern = tokens.map((t) => [...t].map(charClass).join("")).join("\\s+");
+  // Punctuation between words is ignored ("Okay gotcha" finds "Okay, gotcha."): models often
+  // drop or add a comma. Letters and their order must still match, and the returned quote is
+  // the exact source slice, so evidence stays verbatim.
+  const raw = trimmed.normalize("NFC").split(/\s+/).slice(0, MAX_TOKENS);
+  const tokens = raw.map((t) => t.replace(SENTENCE_EDGES, "") || t).filter(Boolean);
+  // Punctuation the quote itself starts or ends with stays part of the slice when present.
+  const lead = raw[0] && raw[0] !== tokens[0] && new RegExp(`^${SENTENCE_MARKS}`, "u").test(raw[0]);
+  const tail =
+    raw.at(-1) &&
+    raw.at(-1) !== tokens.at(-1) &&
+    new RegExp(`${SENTENCE_MARKS}$`, "u").test(raw.at(-1)!);
+  const pattern =
+    (lead ? `${SENTENCE_MARKS}*` : "") +
+    tokens
+      .map((t) => [...t].map(charClass).join(""))
+      .join(`${SENTENCE_MARKS}*\\s+${SENTENCE_MARKS}*`) +
+    (tail ? `${SENTENCE_MARKS}*` : "");
   const re = new RegExp(pattern, "giu");
   re.lastIndex = Math.max(0, from);
   const m = re.exec(source);

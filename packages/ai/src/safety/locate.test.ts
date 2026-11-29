@@ -52,3 +52,18 @@ describe("locateQuote", () => {
     );
   });
 });
+
+describe("punctuation between words (ADR-035 follow-up)", () => {
+  it("finds a quote whose commas or full stops differ, and returns the exact source slice", () => {
+    const src = "Okay, gotcha. So, if it's a miscellaneous character, we ignore it.";
+    const hit = locateQuote(src, "Okay gotcha so if it's a miscellaneous character");
+    expect(hit?.quote).toBe("Okay, gotcha. So, if it's a miscellaneous character");
+    const ar = "تمام، هو مظبوط فعلاً؟ آه، layering issue.";
+    expect(locateQuote(ar, "هو مظبوط فعلاً آه layering issue")?.quote).toBe(
+      "هو مظبوط فعلاً؟ آه، layering issue",
+    );
+  });
+  it("still needs every word, in order", () => {
+    expect(locateQuote("Okay, gotcha.", "Okay sure gotcha")).toBeNull();
+  });
+});

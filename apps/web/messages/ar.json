@@ -360,7 +360,8 @@
     "explainQuoted": "اشرح «{term}»",
     "explaining": "جارٍ الشرح…",
     "close": "إغلاق",
-    "markAsked": "علّمه كمطروح"
+    "markAsked": "علّمه كمطروح",
+    "switchSpeaker": "{who} قال هذا. انقر إن كان الطرف الآخر هو من قاله."
   },
   "review": {
     "backTo": "العودة إلى {label}",

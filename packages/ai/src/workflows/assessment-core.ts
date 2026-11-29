@@ -138,7 +138,21 @@ export function exchangePairs(
     const segs = lines.slice(r.start, r.end + 1);
     const firstAnswer = segs.findIndex((s) => s.role === "candidate");
     if (firstAnswer < 0) continue;
-    const opening = segs.slice(0, firstAnswer).filter((s) => s.role === "interviewer");
+    let opening = segs.slice(0, firstAnswer).filter((s) => s.role === "interviewer");
+    // A range can start on a candidate's line ("At the end, please"). The question is then the
+    // exchange's first interviewer run, else the interviewer lines just before the range.
+    if (!opening.length) {
+      const first = segs.findIndex((s) => s.role === "interviewer");
+      if (first >= 0) {
+        const end = segs.findIndex((s, k) => k > first && s.role !== "interviewer");
+        opening = segs.slice(first, end < 0 ? undefined : end);
+      } else {
+        const before: CoreSegment[] = [];
+        for (let k = r.start - 1; k >= 0 && lines[k]!.role === "interviewer"; k--)
+          before.unshift(lines[k]!);
+        opening = before;
+      }
+    }
     const answers = segs.filter((s) => s.role === "candidate");
     const question = opening.map((s) => s.text.trim()).join(" ");
     const answer = answers.map((s) => s.text.trim()).join(" ");

@@ -360,7 +360,8 @@
     "explainQuoted": "„{term}“ erklären",
     "explaining": "Wird erklärt…",
     "close": "Schließen",
-    "markAsked": "Als gestellt markieren"
+    "markAsked": "Als gestellt markieren",
+    "switchSpeaker": "{who} hat das gesagt. Klicke, wenn es die andere Person war."
   },
   "review": {
     "backTo": "Zurück zu {label}",

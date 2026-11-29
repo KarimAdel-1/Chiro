@@ -19,6 +19,7 @@ export const LIVE_STRINGS_EN = {
   other: "Other",
   you: "You",
   whoSaid: "Who said this",
+  switchSpeaker: "{who} said this. Click if the other person did.",
   kindFollowUp: "Follow-up",
   kindVerifyClaim: "Check a claim",
   kindCoverGap: "Requirement gap",

@@ -395,3 +395,33 @@ describe("exchanges (ADR-033)", () => {
     expect(exchangePairs(lines, [{ start: 0, end: 9, kind: "question" }])).toBeNull();
   });
 });
+
+describe("exchanges that start on the candidate's line (ADR-033)", () => {
+  const seg = (n: number, role: "interviewer" | "candidate", text: string) => ({
+    id: `s${n}`,
+    seq: n,
+    startMs: n * 1000,
+    endMs: n * 1000 + 900,
+    role,
+    text,
+  });
+  it("takes the question from the exchange's first interviewer run", () => {
+    const lines = exchangeLines([
+      seg(0, "interviewer", "Hi, I'm Summer. Questions now or at the end?"),
+      seg(1, "candidate", "At the end, please."),
+      seg(2, "interviewer", "Given a string, return true if it forms a palindrome."),
+      seg(3, "candidate", "Can the string be empty?"),
+    ]);
+    const [pair] = exchangePairs(lines, [{ start: 1, end: 3, kind: "question" }])!;
+    expect(pair!.questionText).toBe("Given a string, return true if it forms a palindrome.");
+    expect(pair!.questionSegmentIds).toEqual(["s2"]);
+  });
+  it("else from the interviewer lines just before the range", () => {
+    const lines = exchangeLines([
+      seg(0, "interviewer", "Tell me about a hard bug."),
+      seg(1, "candidate", "A race condition in the cache."),
+    ]);
+    const [pair] = exchangePairs(lines, [{ start: 1, end: 1, kind: "question" }])!;
+    expect(pair!.questionText).toBe("Tell me about a hard bug.");
+  });
+});

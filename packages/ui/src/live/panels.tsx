@@ -108,6 +108,14 @@ function LineText({
   );
 }
 
+/** Who said a line, in the fewest words: "You", "Candidate", or "Speaker?" while unknown. */
+function speakerLabel(l: TranscriptLine, t: LiveStrings): string {
+  if (l.pending) return t.speakerUnknown;
+  if (l.who === "candidate") return t.candidate;
+  if (l.who === "interviewer") return t.you;
+  return t.other;
+}
+
 export function TranscriptPanel({
   lines,
   title: titleProp,
@@ -169,44 +177,43 @@ export function TranscriptPanel({
               <Avatar name={l.name} size={30} tone={l.who === "candidate" ? 1 : 4} />
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-x-2 text-[12px] text-subtle">
-                  <span className="font-medium text-ink">{l.name}</span>
-                  <span>
-                    {l.pending
-                      ? t.speakerUnknown
-                      : l.who === "candidate"
-                        ? t.candidate
-                        : l.who === "interviewer"
-                          ? t.interviewer
-                          : t.other}
-                  </span>
+                  {/* One label per line: "You" or "Candidate". Where lines can be corrected,
+                      the label is the control: one click says the other person said it. */}
+                  {onSpeaker && !l.live && STORED.test(l.id) ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSpeaker(
+                          l.id,
+                          !l.pending && l.who === "interviewer" ? "candidate" : "interviewer",
+                        )
+                      }
+                      aria-label={fill(t.switchSpeaker, { who: speakerLabel(l, t) })}
+                      title={fill(t.switchSpeaker, { who: speakerLabel(l, t) })}
+                      className={cx(
+                        "rounded-full px-2 py-0.5 text-[11.5px] font-medium transition-colors",
+                        l.pending
+                          ? "bg-warning-soft text-warning hover:bg-warning-soft/70"
+                          : l.who === "candidate"
+                            ? "bg-accent-soft text-accent-strong hover:bg-accent-soft/70"
+                            : "bg-surface text-ink hover:bg-line",
+                      )}
+                    >
+                      {speakerLabel(l, t)}
+                    </button>
+                  ) : (
+                    <span
+                      className={cx(
+                        "font-medium",
+                        l.who === "candidate" ? "text-accent-strong" : "text-ink",
+                      )}
+                    >
+                      {speakerLabel(l, t)}
+                    </span>
+                  )}
                   <span className="tabular-nums">{mmss(l.atMs)}</span>
                   {l.note ? <span>{l.note}</span> : null}
                   {l.live ? <Voice className="ms-1" /> : null}
-                  {onSpeaker && !l.live && STORED.test(l.id) ? (
-                    <span className="flex gap-1" role="group" aria-label={t.whoSaid}>
-                      {(
-                        [
-                          ["interviewer", t.you],
-                          ["candidate", t.candidate],
-                        ] as const
-                      ).map(([who, label]) => (
-                        <button
-                          key={who}
-                          type="button"
-                          aria-pressed={!l.pending && l.who === who}
-                          onClick={() => onSpeaker(l.id, who)}
-                          className={cx(
-                            "rounded-full px-2 py-0.5 text-[11px]",
-                            !l.pending && l.who === who
-                              ? "bg-ink text-white"
-                              : "bg-surface text-muted hover:text-ink",
-                          )}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </span>
-                  ) : null}
                 </p>
                 <LineText line={l} onEdit={onEdit} />
               </div>

@@ -56,17 +56,22 @@ export class OpenAiProvider implements LlmProvider {
   private body(req: ProviderRequest): ResponseCreateParamsNonStreaming {
     return {
       model: req.model,
-      // ADR-035: the instructions go first as a developer message ending in a cache point, and
-      // the user message can carry a second one after its stable part. OpenAI's default single
-      // cache point sits at the end of the prompt, which always changes, so nothing was reused.
-      input: [
-        {
-          role: "developer",
-          content: [{ type: "input_text", text: req.instructions, ...BREAKPOINT }],
-        },
-        ...toInput(req.messages),
-      ] as ResponseInputItem[],
-      prompt_cache_options: { mode: "explicit" },
+      // ADR-035: on models with explicit prompt caching, the instructions go first as a
+      // developer message ending in a cache point, and the user message can carry a second one
+      // after its stable part (OpenAI's default single point sits at the prompt's changing end,
+      // so nothing was reused). Older models refuse these fields: they get the plain shape.
+      ...(explicitCaching(req.model)
+        ? {
+            input: [
+              {
+                role: "developer",
+                content: [{ type: "input_text", text: req.instructions, ...BREAKPOINT }],
+              },
+              ...toInput(req.messages, true),
+            ] as ResponseInputItem[],
+            prompt_cache_options: { mode: "explicit" as const },
+          }
+        : { instructions: req.instructions, input: toInput(req.messages, false) }),
       ...(req.cacheKey ? { prompt_cache_key: req.cacheKey } : {}),
       max_output_tokens: req.maxOutputTokens,
       // Never stored on the provider side (spec.md §10: provider no-retention terms).
@@ -178,7 +183,19 @@ function cachedText(text: string, at: number | undefined) {
   ];
 }
 
-function toInput(messages: Message[]): ResponseInputItem[] {
+/**
+ * Explicit prompt-cache breakpoints exist for gpt-5.6 and later (OpenAI SDK docs for
+ * `prompt_cache_options`); gpt-5-nano and other older models reject them with a 400.
+ */
+export function explicitCaching(model: string): boolean {
+  const m = /^gpt-(\d+)(?:\.(\d+))?/.exec(model);
+  if (!m) return false;
+  const major = Number(m[1]);
+  const minor = Number(m[2] ?? 0);
+  return major > 5 || (major === 5 && minor >= 6);
+}
+
+function toInput(messages: Message[], cachePoints: boolean): ResponseInputItem[] {
   return messages.map((m): ResponseInputItem => {
     if (m.role === "tool_call") {
       return { type: "function_call", call_id: m.callId, name: m.name, arguments: m.arguments };
@@ -186,7 +203,7 @@ function toInput(messages: Message[]): ResponseInputItem[] {
     if (m.role === "tool_result") {
       return { type: "function_call_output", call_id: m.callId, output: m.content };
     }
-    if (m.role === "user" && !m.images?.length) {
+    if (cachePoints && m.role === "user" && !m.images?.length) {
       const parts = cachedText(m.content, m.cacheBreakpointAt);
       if (parts) return { role: "user", content: parts } as ResponseInputItem;
     }

@@ -81,11 +81,16 @@ const labels = { requirement: () => "PostgreSQL in production" };
 /* ------------------------------------------------------------------------------ transcript */
 
 describe("TranscriptPanel", () => {
-  it("shows speakers, times and partial text; edits and re-labels stored lines only", () => {
+  it("labels each line You or Candidate, edits and re-labels stored lines only", () => {
     const onEdit = vi.fn();
     const onSpeaker = vi.fn();
     render(<TranscriptPanel lines={lines} onEdit={onEdit} onSpeaker={onSpeaker} />);
-    expect(screen.getByText("Maya Okafor")).toBeTruthy();
+    // One label per line: the stored candidate line's label is its switch; the live line's is text.
+    const label = screen.getByRole("button", { name: /^Candidate said this/ });
+    expect(label.textContent).toBe("Candidate");
+    expect(screen.getByText("You")).toBeTruthy();
+    expect(screen.queryByText("Maya Okafor")).toBeNull();
+    expect(screen.queryByText("Interviewer")).toBeNull();
     expect(screen.getByText("I led the team.")).toBeTruthy();
     expect(screen.getByText("And")).toBeTruthy();
     // Only the stored line has Edit (a partial isn't stored yet).
@@ -96,7 +101,8 @@ describe("TranscriptPanel", () => {
     fireEvent.change(box, { target: { value: "I led a team of four." } });
     fireEvent.keyDown(box, { key: "Enter" });
     expect(onEdit).toHaveBeenCalledWith(SEG, "I led a team of four.");
-    fireEvent.click(screen.getAllByRole("button", { name: /You/ })[0]!);
+    // Clicking the label says the other person said it.
+    fireEvent.click(label);
     expect(onSpeaker).toHaveBeenCalledWith(SEG, "interviewer");
   });
 
