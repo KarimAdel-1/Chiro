@@ -3,12 +3,14 @@
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { cx } from "../ui";
 
 export function SettingsTabs({ tabs }: { tabs: { href: string; label: string }[] }) {
   const pathname = usePathname();
+  const t = useTranslations("a11y");
   return (
-    <nav aria-label="Settings">
+    <nav aria-label={t("settingsNav")}>
       <ul className="flex flex-wrap gap-1.5">
         {tabs.map((t) => {
           const active = pathname === t.href;

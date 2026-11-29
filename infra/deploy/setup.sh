@@ -54,9 +54,6 @@ STT_MODEL_BATCH=
 TTS_MODEL=
 TTS_VOICE=
 
-# The published desktop installer (GitHub release asset URL), shown on the Interviews page.
-DESKTOP_DOWNLOAD_URL=
-
 # Demo data and the judge account (judge@kiviro.demo). 1 = create on start; keep 1 for the
 # hackathon. DEMO_PASSWORD must be at least 12 characters.
 SEED_DEMO=1

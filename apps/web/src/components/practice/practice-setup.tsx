@@ -164,6 +164,7 @@ export function PracticeSetup({
 
         <fieldset className="mt-6">
           <legend className="text-[12.5px] font-medium text-ink">{t("weakSpots")}</legend>
+          <p className="mt-1 text-[12px] leading-relaxed text-subtle">{t("weakSpotsHint")}</p>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {SPOTS.map((s) => {
               const on = spots.has(s.kind);

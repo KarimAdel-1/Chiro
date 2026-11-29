@@ -113,11 +113,7 @@
     "signingOut": "Cerrando sesión…",
     "signOut": "Cerrar sesión en la app de escritorio",
     "open": "Abrir Kiviro",
-    "download": "Descargar para Windows",
-    "notHere": "¿No está en este ordenador?",
-    "installed": "¿Ya la tienes instalada?",
-    "windowsNote": "Windows 10 u 11; se instala solo para ti (sin permisos de administrador). La versión aún no está firmada: si aparece Windows SmartScreen, elige Más información y después Ejecutar de todas formas.",
-    "soon": "La descarga para Windows llegará pronto."
+    "askOwner": "Pide la aplicación de escritorio a quien administra tu espacio."
   },
   "interviews": {
     "title": "Entrevistas",
@@ -147,20 +143,38 @@
     "assignedHint": "Aquí aparecen las entrevistas que tienes asignadas."
   },
   "board": {
-    "label": "Tablero del proceso",
-    "hint": "Arrastra una tarjeta a otra etapa para mover a la persona. Con teclado: enfoca la tarjeta, pulsa Espacio, usa las flechas y vuelve a pulsar Espacio.",
-    "readOnly": "Puedes ver el proceso; mover candidatos requiere el permiso del proceso.",
-    "empty": "Aún no hay candidaturas. Añade un candidato a un puesto para verlo aquí.",
-    "emptyColumn": "Suelta una tarjeta aquí",
-    "count": "{n}",
-    "days": "{n, plural, =0 {Hoy} one {# día} other {# días}} en la etapa",
-    "moveFailed": "No se pudo mover a {name}: {reason}",
-    "srInstructions": "Pulsa Espacio para tomar la tarjeta. Usa las flechas para llevarla a otra etapa, Espacio para soltarla y Escape para cancelar.",
-    "srPicked": "{name} seleccionado.",
-    "srOver": "{name} está sobre {stage}.",
-    "srNowhere": "{name} no está sobre ninguna etapa.",
-    "srDropped": "{name} movido a {stage}.",
-    "srCancelled": "Se canceló mover a {name}."
+    "tabs": {
+      "upcoming": "Próximas",
+      "review": "Pendientes de revisión",
+      "done": "Completadas"
+    },
+    "empty": {
+      "upcoming": "No hay entrevistas programadas.",
+      "review": "Nada que revisar. Las entrevistas aparecen aquí después de la sesión.",
+      "done": "Aún no hay entrevistas completadas."
+    },
+    "noInterviewer": "Sin entrevistador asignado",
+    "minutes": "{n} min",
+    "inPerson": "En persona",
+    "videoCall": "Videollamada",
+    "inProgress": "En curso",
+    "syncing": "Sincronizando",
+    "briefing": "Briefing",
+    "startTitle": "Abre la app de escritorio de Kiviro en una pestaña nueva",
+    "startLabel": "Iniciar en la app de Kiviro: {name} (abre una pestaña nueva)",
+    "start": "Iniciar",
+    "failed": "Error",
+    "failure": {
+      "UPLOAD_FAILED": "La grabación no se subió. La app de escritorio lo vuelve a intentar.",
+      "UPLOAD_ABANDONED": "La app de escritorio no terminó de sincronizar en 7 días.",
+      "CHECKSUM_MISMATCH": "La grabación llegó dañada.",
+      "default": "La sesión no terminó."
+    },
+    "coverage": "Cobertura {n} %",
+    "review": "Revisar",
+    "open": "Abrir",
+    "done": "Hecha",
+    "report": "Informe"
   },
   "denied": {
     "title": "No tienes acceso a {what}",
@@ -227,31 +241,32 @@
     "noPersona": "Aún no hay candidato simulado para este puesto.",
     "generating": "Creando uno nuevo…",
     "generate": "Crear un nuevo candidato simulado para este puesto",
-    "weakSpots": "Puntos débiles que incluir",
+    "weakSpots": "Hacer al candidato más difícil (opcional)",
     "spots": {
       "vague_answer": {
-        "label": "Una respuesta vaga",
-        "hint": "No da ningún ejemplo concreto hasta que se lo pides."
+        "label": "Da respuestas vagas",
+        "hint": "Evita ejemplos concretos hasta que se los pides."
       },
       "cv_contradiction": {
-        "label": "Contradice el CV",
-        "hint": "Afirma un dato distinto al de su CV."
+        "label": "Contradice su CV",
+        "hint": "Dice algo distinto de lo que pone su CV."
       },
       "self_contradiction": {
-        "label": "Contradice una respuesta anterior",
-        "hint": "Dice algo distinto de lo que dijo antes."
+        "label": "Se contradice",
+        "hint": "Dice algo distinto de una respuesta anterior."
       },
       "unknown_requirement": {
-        "label": "No domina un requisito imprescindible",
-        "hint": "Tiene poca experiencia real con un requisito."
+        "label": "Le falta una habilidad clave",
+        "hint": "Tiene poca experiencia en un requisito que eliges."
       }
     },
-    "unknownRequirement": "Requisito que no domina",
+    "unknownRequirement": "Habilidad que le falta",
     "starting": "Iniciando…",
     "start": "Empezar la práctica",
     "privacy": "Tu voz se transcribe, nunca se graba.",
     "noReal": "nada de esto afecta a candidatos reales",
-    "you": "Tú"
+    "you": "Tú",
+    "weakSpotsHint": "Elige hábitos que este candidato simulado mostrará en la entrevista para practicar a detectarlos. El copiloto también intenta detectarlos. No elijas ninguno para un candidato sencillo."
   },
   "practiceRoom": {
     "aiOff": "La IA está desactivada: solo preguntas del plan.",
@@ -349,7 +364,7 @@
     "notYet": "Aún no",
     "byYou": " · tú",
     "persona": "Candidato simulado",
-    "weakSpots": "Puntos débiles en esta práctica",
+    "weakSpots": "Hábitos de este candidato",
     "noExplanation": "No hay explicación disponible",
     "explanationOf": "Explicación de {term}",
     "closeExplanation": "Cerrar la explicación",
@@ -484,7 +499,8 @@
       "light": "Con una pista",
       "substantial": "Guiada",
       "supplied": "Lo aportó el entrevistador:"
-    }
+    },
+    "noSession": "Esta entrevista aún no tiene sesión, así que no hay nada que revisar."
   },
   "report": {
     "approved": "Aprobado",
@@ -1383,10 +1399,7 @@
     "title": "Abriendo Kiviro para esta entrevista",
     "body": "Tu navegador pedirá abrir la app de Kiviro: elige <b>Abrir Kiviro</b>. La app graba la entrevista y ejecuta el copiloto junto a tu videollamada.",
     "open": "Abrir Kiviro",
-    "download": "Descargar para Windows",
-    "unsigned": "Aún sin firmar: si aparece SmartScreen, elige Más información y después Ejecutar de todas formas.",
     "opened": "Kiviro ya debería estar abierto. Puedes cerrar esta pestaña.",
-    "missingDownload": "¿No pasó nada? Puede que la app aún no esté instalada: descárgala y vuelve a elegir Abrir Kiviro.",
     "missingAsk": "¿No pasó nada? Puede que la app aún no esté instalada. Pide el enlace de descarga al propietario de tu espacio de trabajo.",
     "waiting": "Esperando a tu navegador…",
     "back": "Volver a la entrevista"
@@ -1497,5 +1510,90 @@
     "body": "Inténtalo de nuevo. Si sigue ocurriendo, contacta con soporte",
     "reference": "con la referencia <code>{ref}</code>",
     "retry": "Reintentar"
+  },
+  "pipelineBoard": {
+    "label": "Tablero del proceso",
+    "hint": "Arrastra una tarjeta a otra etapa para mover a la persona. Con teclado: enfoca la tarjeta, pulsa Espacio, usa las flechas y vuelve a pulsar Espacio.",
+    "readOnly": "Puedes ver el proceso; mover candidatos requiere el permiso del proceso.",
+    "empty": "Aún no hay candidaturas. Añade un candidato a un puesto para verlo aquí.",
+    "emptyColumn": "Suelta una tarjeta aquí",
+    "count": "{n}",
+    "days": "{n, plural, =0 {Hoy} one {# día} other {# días}} en la etapa",
+    "moveFailed": "No se pudo mover a {name}: {reason}",
+    "srInstructions": "Pulsa Espacio para tomar la tarjeta. Usa las flechas para llevarla a otra etapa, Espacio para soltarla y Escape para cancelar.",
+    "srPicked": "{name} seleccionado.",
+    "srOver": "{name} está sobre {stage}.",
+    "srNowhere": "{name} no está sobre ninguna etapa.",
+    "srDropped": "{name} movido a {stage}.",
+    "srCancelled": "Se canceló mover a {name}."
+  },
+  "pageTitle": {
+    "dashboard": "Panel",
+    "assistant": "Preguntar a Copilot",
+    "interviewReview": "Revisión de la entrevista",
+    "practiceReview": "Revisión de la práctica",
+    "desktopSignIn": "Iniciar sesión en la aplicación de escritorio"
+  },
+  "a11y": {
+    "breadcrumb": "Ruta de navegación",
+    "settingsNav": "Ajustes"
+  },
+  "desktopSignIn": {
+    "invalidTitle": "Este enlace de inicio de sesión no es válido",
+    "invalidBody": "Vuelve a iniciar sesión desde la aplicación de escritorio de Kiviro.",
+    "opening": "Abriendo la aplicación Kiviro…",
+    "body": "Sesión iniciada como {email}. Si no pasa nada, abre la aplicación con el botón de abajo. El enlace funciona una vez, durante un minuto.",
+    "open": "Abrir Kiviro"
+  },
+  "apiErrors": {
+    "UNAUTHENTICATED": "Inicia sesión para continuar.",
+    "FORBIDDEN": "No tienes permiso para hacer esto.",
+    "NOT_FOUND": "No se encontró. Puede que se haya eliminado.",
+    "VALIDATION": "Algunos datos no son válidos. Revísalos e inténtalo de nuevo.",
+    "CONFLICT": "Algo cambió mientras tanto. Actualiza la página e inténtalo de nuevo.",
+    "LAST_OWNER": "Un espacio debe tener al menos un propietario.",
+    "INVITATION_INVALID": "Esta invitación no es válida o ha caducado.",
+    "EMAIL_NOT_VERIFIED": "Confirma primero tu correo. Busca el enlace en tu bandeja de entrada.",
+    "PAYLOAD_TOO_LARGE": "La solicitud es demasiado grande.",
+    "UNSUPPORTED_MEDIA_TYPE": "Este formato de solicitud no es compatible.",
+    "UNSUPPORTED_FILE": "Sube un archivo PDF o Word (.docx).",
+    "RUBRIC_LOCKED": "Esta versión de la ficha está en uso y no puede cambiar. Crea una versión nueva.",
+    "STAGE_UNCHANGED": "El candidato ya está en esta etapa.",
+    "STAGE_IN_USE": "Saca a los candidatos de esta etapa antes de eliminarla.",
+    "DUPLICATE_APPLICATION": "Este candidato ya se postuló a este puesto.",
+    "AI_NOT_CONFIGURED": "La redacción con IA no está disponible en este espacio. Puedes escribirlo a mano.",
+    "AI_BUDGET_EXCEEDED": "Este espacio alcanzó por ahora su límite de gasto en IA. Puedes escribirlo a mano.",
+    "AI_BUSY": "Hay demasiadas tareas de IA en marcha. Inténtalo de nuevo en un minuto.",
+    "APPLICATION_CLOSED": "Esta candidatura está cerrada. No se pueden programar entrevistas.",
+    "NO_PUBLISHED_RUBRIC": "Publica primero una ficha de evaluación para este puesto.",
+    "INTERVIEW_STARTED": "Esta entrevista ya empezó y no puede cambiarse aquí.",
+    "INTERVIEW_CANCELLED": "Esta entrevista se canceló. Programa una nueva.",
+    "PLAN_STALE": "El plan cambió. Se muestra la versión más reciente.",
+    "PLAN_BUSY": "Se está generando un plan. Inténtalo cuando termine.",
+    "PLAN_LIMIT_REACHED": "Un plan puede tener como máximo 20 preguntas. Elimina una antes de añadir más.",
+    "BLOCKED_CONTENT": "Esta pregunta trata un tema que no se permite en entrevistas.",
+    "NO_PROFILE": "Sin análisis del CV: este candidato no tiene un CV procesado.",
+    "DESKTOP_CODE_INVALID": "Este enlace de inicio de sesión caducó. Vuelve a iniciar sesión.",
+    "NOTICE_CHANGED": "El aviso de grabación cambió. Lee el nuevo texto al candidato y vuelve a confirmar.",
+    "CONSENT_REQUIRED": "Confirma el consentimiento del candidato antes de empezar.",
+    "CONSENT_MISMATCH": "El registro de la sesión no coincide con su consentimiento.",
+    "SESSION_IN_PROGRESS": "Esta entrevista ya está en curso en otro lugar o aún se está sincronizando.",
+    "SESSION_NOT_ACTIVE": "Esta sesión ya no está en marcha.",
+    "SESSION_STATE_INVALID": "Esta sesión no puede pasar a ese estado.",
+    "RECORDING_OFF": "La grabación está desactivada en esta sesión; no se puede subir nada.",
+    "CHUNK_CONFLICT": "Una parte de la grabación se envió dos veces con contenido distinto. Detente e infórmalo.",
+    "UPLOAD_INCOMPLETE": "Aún faltan algunas partes de la grabación.",
+    "STT_UNAVAILABLE": "La transcripción en directo no está disponible ahora. La grabación continúa.",
+    "CAPTURE_QUOTA_EXCEEDED": "Este espacio agotó sus minutos en directo, o la sesión alcanzó su duración máxima.",
+    "RATE_LIMITED": "Demasiadas solicitudes. Inténtalo de nuevo en un momento.",
+    "PRACTICE_LIMIT_REACHED": "Este espacio alcanzó el límite de prácticas de hoy. Inténtalo mañana.",
+    "ASSESSMENT_REVIEWED": "Esta revisión tiene tus cambios. Repetir el análisis los descarta; confirma para continuar.",
+    "ASSESSMENT_RUNNING": "El análisis está en marcha. Inténtalo cuando termine.",
+    "RATINGS_NOT_OPENED": "Abre cada valoración antes de aceptarlas todas, para revisar cada una.",
+    "RATINGS_UNCONFIRMED": "Confirma cada valoración antes de aprobar el informe.",
+    "REPORT_STALE": "El informe cambió. Se muestra la versión más reciente.",
+    "REPORT_APPROVED": "Este informe está aprobado y no puede cambiarse.",
+    "INTERNAL": "Algo salió mal por nuestra parte. Inténtalo de nuevo en un momento.",
+    "NETWORK": "No se puede conectar con Kiviro. Revisa tu conexión e inténtalo de nuevo."
   }
 }

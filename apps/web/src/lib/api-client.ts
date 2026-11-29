@@ -3,6 +3,17 @@
 export type ApiError = { code: string; message: string; status: number; details?: unknown };
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
+/**
+ * Error messages in the UI language, by error code (`apiErrors` in the messages). Set by
+ * `ApiErrorMessages` when the UI isn't English; in English the server's own, more specific
+ * message is shown. An unknown code keeps the server's text.
+ */
+let translated: Readonly<Record<string, string>> = {};
+export function setApiErrorMessages(messages: Readonly<Record<string, string>>): void {
+  translated = messages;
+}
+const say = (code: string, fallback: string) => translated[code] ?? fallback;
+
 export async function api<T>(
   path: string,
   init: { method?: string; body?: unknown } = {},
@@ -20,7 +31,7 @@ export async function api<T>(
       ok: false,
       error: {
         code: "NETWORK",
-        message: "Can't reach the server. Check your connection.",
+        message: say("NETWORK", "Can't reach the server. Check your connection."),
         status: 0,
       },
     };
@@ -33,7 +44,10 @@ export async function api<T>(
       ok: false,
       error: {
         code: json?.error?.code ?? "INTERNAL",
-        message: json?.error?.message ?? "Something went wrong. Try again.",
+        message: say(
+          json?.error?.code ?? "INTERNAL",
+          json?.error?.message ?? "Something went wrong. Try again.",
+        ),
         status: res.status,
         details: json?.error?.details,
       },

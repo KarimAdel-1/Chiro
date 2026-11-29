@@ -17,12 +17,10 @@ import { LocalDateTime } from "./local-time";
  */
 export function DesktopLaunch({
   link,
-  downloadUrl,
   backHref,
   interview,
 }: {
   link: string;
-  downloadUrl: string | null;
   backHref: string;
   interview: { candidateName: string; roleTitle: string; roundLabel: string; scheduledAt: string };
 }) {
@@ -78,24 +76,9 @@ export function DesktopLaunch({
           >
             {t("open")}
           </a>
-          {downloadUrl ? (
-            <a
-              href={downloadUrl}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-5 text-[13.5px] font-medium hover:bg-surface"
-            >
-              {t("download")}
-            </a>
-          ) : null}
         </div>
-        {downloadUrl ? <p className="mt-3 text-[11.5px] text-subtle">{t("unsigned")}</p> : null}
         <p className="mt-4 text-[12.5px] text-subtle" role="status" aria-live="polite">
-          {left
-            ? t("opened")
-            : maybeMissing
-              ? downloadUrl
-                ? t("missingDownload")
-                : t("missingAsk")
-              : t("waiting")}
+          {left ? t("opened") : maybeMissing ? t("missingAsk") : t("waiting")}
         </p>
         <Link
           href={backHref}

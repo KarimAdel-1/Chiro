@@ -48,7 +48,7 @@ export function CandidatesBoard({
   stages: StageView[];
   canMove: boolean;
 }) {
-  const t = useTranslations("board");
+  const t = useTranslations("pipelineBoard");
   const d = useTranslations("defaults");
   const router = useRouter();
   const [cards, setCards] = useState<Card[]>(() => rows.filter((r): r is Card => !!r.application));

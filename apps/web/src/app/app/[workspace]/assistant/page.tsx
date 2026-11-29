@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { Assistant } from "@/components/app/assistant";
 import { requireWorkspace } from "@/server/auth/session";
 
-export const metadata: Metadata = { title: "Ask Copilot" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("pageTitle"))("assistant") };
+}
 
 export default async function AssistantPage({
   params,

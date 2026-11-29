@@ -137,11 +137,12 @@ export function PageIntro({
   /** Breadcrumbs only, the title kept for screen readers (the live rooms, to fit the window). */
   compact?: boolean;
 }) {
+  const ta = useTranslations("a11y");
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5 px-1 pt-1 pb-1 sm:pt-2">
       <div className="min-w-0">
         {crumbs ? (
-          <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-[13px]">
+          <nav aria-label={ta("breadcrumb")} className="mb-2 flex items-center gap-1.5 text-[13px]">
             {crumbs.map((c, i) => (
               <span key={c.label} className="flex items-center gap-1.5">
                 {i > 0 ? (

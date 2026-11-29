@@ -14,7 +14,6 @@ import { Icon } from "@/components/icons";
 import { Avatar } from "@/components/marketing/animated/kit";
 import { listAssessmentStates, listLatestSessions } from "@ii/database";
 import { toBoardInterviews, type InterviewView } from "@/lib/views/interviews";
-import { getEnv } from "@/server/env";
 import { realtimeUrl } from "@/server/realtime-url";
 import { getDesktopPresence } from "@/server/services/desktop-auth";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
@@ -137,7 +136,6 @@ export default async function InterviewsPage({
       rail={
         <>
           <DesktopAppCard
-            downloadUrl={getEnv().DESKTOP_DOWNLOAD_URL ?? null}
             presence={await getDesktopPresence(user.authProviderId).catch(() => null)}
           />
           <Priority desktopOnly>

@@ -350,3 +350,8 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 8. **Background jobs on the flex tier.** With `LLM_BACKGROUND_SERVICE_TIER=flex`, the worker's calls use OpenAI's cheaper, slower flex tier, and the last attempt always uses the standard tier, so a busy flex queue never fails a job. Live calls (copilot, Ask Copilot) never use flex. The usage ledger still records standard prices, so budgets err on the safe side.
 
 **Consequences:** cost and quality are checked on the owner's Arabic interview after the change (see the dev log). CI keeps the fake AI mode; quality runs use real models.
+
+## D40 — No desktop download link in the app · Accepted
+
+**Date:** 29 November 2026 (the owner: the desktop app is on GitHub only, so nobody can download it from the site and spend the AI allowance).
+**Decision:** the web app shows whether the desktop app is signed in and offers "Open Kiviro" (`kiviro://open`), but no download link. `DESKTOP_DOWNLOAD_URL` is gone. The installer is published on GitHub releases and the owner shares it. The landing page mentions the desktop app as a feature only.

@@ -1,5 +1,6 @@
 import { can, isDomainError } from "@ii/shared";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { AssessmentReview } from "@/components/app/assessment-review";
 import { PermissionDenied } from "@/components/app/permission-denied";
@@ -7,7 +8,9 @@ import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getSessionAssessment } from "@/server/services/assessments";
 import { getPracticeSessionView } from "@/server/services/practice";
 
-export const metadata: Metadata = { title: "Practice review" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("pageTitle"))("practiceReview") };
+}
 
 /** The review of the caller's own practice session (spec 03 D13): drafts only, never a score. */
 export default async function PracticeReviewPage({

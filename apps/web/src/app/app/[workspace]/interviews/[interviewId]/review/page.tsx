@@ -1,6 +1,7 @@
 import { listSessionsForInterview } from "@ii/database";
 import { can, isDomainError } from "@ii/shared";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { AssessmentReview } from "@/components/app/assessment-review";
 import { Panel } from "@/components/app/kit";
@@ -9,7 +10,9 @@ import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getSessionAssessment } from "@/server/services/assessments";
 import { getInterviewDetail } from "@/server/services/interviews";
 
-export const metadata: Metadata = { title: "Interview review" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("pageTitle"))("interviewReview") };
+}
 
 /** The post-interview review of an interview's latest session (spec 03 task 6.2). */
 export default async function InterviewReviewPage({
@@ -41,7 +44,7 @@ export default async function InterviewReviewPage({
   if (!data.session || !data.payload)
     return (
       <Panel className="mx-auto max-w-[1180px] p-6 text-[14px] text-muted">
-        This interview has no session yet, so there's nothing to review.
+        {(await getTranslations("review"))("noSession")}
       </Panel>
     );
   return (

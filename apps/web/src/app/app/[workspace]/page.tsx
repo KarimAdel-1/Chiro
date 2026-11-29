@@ -27,7 +27,9 @@ import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getScheduleOptions, listInterviewsFor } from "@/server/services/interviews";
 import { listRoleCards } from "@/server/services/roles";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("pageTitle"))("dashboard") };
+}
 
 export default async function DashboardPage({
   params,

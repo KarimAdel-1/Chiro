@@ -1,12 +1,15 @@
 import { DesktopSignInQuery } from "@ii/validation";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { LogoMark } from "@/components/logo";
 import { OpenDesktopApp } from "@/components/desktop/open-desktop-app";
 import { requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { createDesktopCode } from "@/server/services/desktop-auth";
 
-export const metadata: Metadata = { title: "Sign in to the desktop app", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("pageTitle"))("desktopSignIn"), robots: { index: false } };
+}
 export const dynamic = "force-dynamic";
 
 /**
@@ -21,6 +24,7 @@ export default async function DesktopSignInPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const raw = await searchParams;
+  const t = await getTranslations("desktopSignIn");
   const parsed = DesktopSignInQuery.safeParse({ challenge: raw.challenge, state: raw.state });
   const shell = (body: React.ReactNode) => (
     <main id="main" className="flex min-h-dvh items-center justify-center bg-canvas px-4">
@@ -33,12 +37,8 @@ export default async function DesktopSignInPage({
   if (!parsed.success)
     return shell(
       <>
-        <h1 className="mt-4 text-[22px] font-medium tracking-[-0.02em]">
-          This sign-in link isn't valid
-        </h1>
-        <p className="mt-2 text-[14px] text-muted">
-          Start signing in again from the Kiviro desktop app.
-        </p>
+        <h1 className="mt-4 text-[22px] font-medium tracking-[-0.02em]">{t("invalidTitle")}</h1>
+        <p className="mt-2 text-[14px] text-muted">{t("invalidBody")}</p>
       </>,
     );
   const { challenge, state } = parsed.data;
@@ -47,12 +47,9 @@ export default async function DesktopSignInPage({
   const href = `kiviro://auth?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`;
   return shell(
     <>
-      <h1 className="mt-4 text-[22px] font-medium tracking-[-0.02em]">Opening the Kiviro app…</h1>
-      <p className="mt-2 text-[14px] text-muted">
-        Signed in as {user.email}. If nothing happens, open the app with the button below. The link
-        works once, for one minute.
-      </p>
-      <OpenDesktopApp href={href} />
+      <h1 className="mt-4 text-[22px] font-medium tracking-[-0.02em]">{t("opening")}</h1>
+      <p className="mt-2 text-[14px] text-muted">{t("body", { email: user.email })}</p>
+      <OpenDesktopApp href={href} label={t("open")} />
     </>,
   );
 }

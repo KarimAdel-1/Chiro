@@ -4,7 +4,6 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { DesktopLaunch } from "@/components/app/desktop-launch";
 import { PermissionDenied } from "@/components/app/permission-denied";
-import { getEnv } from "@/server/env";
 import { requireWorkspace, withPageWorkspace } from "@/server/auth/session";
 import { getInterviewDetail } from "@/server/services/interviews";
 
@@ -35,7 +34,6 @@ export default async function LaunchPage({
   return (
     <DesktopLaunch
       link={`kiviro://interview/${interviewId}?workspace=${workspace.workspaceId}`}
-      downloadUrl={getEnv().DESKTOP_DOWNLOAD_URL ?? null}
       backHref={`/app/${slug}/interviews/${interviewId}`}
       interview={{
         candidateName: detail.context.candidateName,

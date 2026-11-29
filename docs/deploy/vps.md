@@ -45,7 +45,6 @@ The script writes `infra/deploy/.env.production` with fresh random passwords and
 
 - `RESEND_API_KEY`, and `EMAIL_FROM` with a sender on your verified domain.
 - `OPENAI_API_KEY` and every `LLM_*`, `STT_*` and `TTS_*` value, copied from your local `.env`.
-- `DESKTOP_DOWNLOAD_URL`: the installer's URL on the GitHub release (step 6). You can add it later and restart.
 - `SEED_DEMO=1` keeps the demo workspace and the judge account. `DEMO_PASSWORD` is their password; the script generated one, so change it to whatever you'll give the judges (12 characters or more).
 
 ## 4. Start
@@ -88,7 +87,7 @@ The installers must know the server's address, which is set when they are built:
    - `DESKTOP_API_URL` = `https://kiviro.example.com`
    - `DESKTOP_REALTIME_URL` = `wss://kiviro.example.com/ws`
 2. **Actions → Desktop release → Run workflow**, with a tag such as `desktop-v0.1.0`. It builds the Windows installer and the macOS disk images and attaches them to a GitHub release.
-3. Copy the Windows installer's download URL into `DESKTOP_DOWNLOAD_URL`, then run the `up -d` command from step 4 again.
+3. Share the installer from the GitHub release with your team yourself. The web app has no download link (D40), so only people you give it to can install the desktop app and use the AI allowance.
 
 ## 7. Backups
 

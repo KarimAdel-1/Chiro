@@ -231,7 +231,12 @@ export function ScheduleWidget({
         })}
       </div>
 
-      <div className="mt-5 flex gap-4 border-b border-line text-[12.5px]">
+      {/* Long words in some languages ("Comportemental") would push past the card: the row
+          scrolls sideways inside it instead. */}
+      <div
+        data-lenis-prevent
+        className="mt-5 flex min-w-0 gap-4 overflow-x-auto overscroll-x-contain border-b border-line text-[12.5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {[null, ...kinds].map((k) => (
           <button
             key={k ?? "all"}
@@ -376,14 +381,14 @@ function SignOutDesktop() {
 }
 
 /**
- * Spec 06 Req 27.2: the download link (when one is configured) and whether the desktop app is
- * signed in for this user, from their latest `KiviroDesktop/` session. It never claims a device.
+ * Spec 06 Req 27.2: whether the desktop app is signed in for this user, from their latest
+ * `KiviroDesktop/` session. It never claims a device. The app has no download link: the
+ * owner shares the installer with their team (it is published on GitHub only), so nobody can
+ * install it from the web app and spend the workspace's AI allowance.
  */
 export function DesktopAppCard({
-  downloadUrl,
   presence,
 }: {
-  downloadUrl: string | null;
   presence: { version: string | null; lastActiveAt: string } | null;
 }) {
   const t = useTranslations("desktopCard");
@@ -410,43 +415,15 @@ export function DesktopAppCard({
           {t("notSignedIn")}
         </div>
       )}
-      {presence ? (
-        // Installed and signed in: open it (it starts, or comes to the front if it's running).
-        <a
-          href="kiviro://open"
-          className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
-        >
-          <Icon name="desktop" className="h-4 w-4" /> {t("open")}
-        </a>
-      ) : downloadUrl ? (
-        <a
-          href={downloadUrl}
-          className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
-        >
-          <Icon name="arrowDown" className="h-4 w-4" /> {t("download")}
-        </a>
-      ) : null}
-      {presence ? (
-        downloadUrl ? (
-          <p className="mt-2 text-[11.5px] text-subtle">
-            {t("notHere")}{" "}
-            <a href={downloadUrl} className="font-medium text-ink underline underline-offset-2">
-              {t("download")}
-            </a>
-          </p>
-        ) : null
-      ) : downloadUrl ? (
-        <>
-          <p className="mt-2 text-[11.5px] text-subtle">
-            {t("installed")}{" "}
-            <a href="kiviro://open" className="font-medium text-ink underline underline-offset-2">
-              {t("open")}
-            </a>
-          </p>
-          <p className="mt-2 text-[11.5px] leading-relaxed text-subtle">{t("windowsNote")}</p>
-        </>
-      ) : (
-        <p className="mt-5 text-[12px] text-subtle">{t("soon")}</p>
+      {/* Installed: open it (it starts, or comes to the front if it's running). */}
+      <a
+        href="kiviro://open"
+        className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-white hover:bg-[#26262c]"
+      >
+        <Icon name="desktop" className="h-4 w-4" /> {t("open")}
+      </a>
+      {presence ? null : (
+        <p className="mt-2 text-[11.5px] leading-relaxed text-subtle">{t("askOwner")}</p>
       )}
     </section>
   );

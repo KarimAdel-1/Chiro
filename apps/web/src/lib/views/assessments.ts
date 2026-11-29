@@ -146,14 +146,3 @@ export type AssessmentPayload = {
   canStart: boolean;
   assessment: AssessmentView | null;
 };
-
-/** Plain wording for the run's failure codes (Req 11.2). */
-export const ASSESSMENT_FAILURES: Record<string, string> = {
-  ASSESSMENT_NO_TRANSCRIPT: "There's no transcript of the candidate to analyse.",
-  ASSESSMENT_NO_SPEAKERS:
-    "The transcript has no speaker labels. Mark who spoke in the transcript, then try again.",
-  ASSESSMENT_NO_RUBRIC: "The role has no rubric to assess against.",
-  ASSESSMENT_NOT_COMPLETED: "The interview hasn't finished syncing yet.",
-  BUDGET_EXCEEDED: "The AI budget for this workspace is used up for now.",
-  SAFETY_CHECK_UNAVAILABLE: "The safety check was unavailable. Try again in a moment.",
-};

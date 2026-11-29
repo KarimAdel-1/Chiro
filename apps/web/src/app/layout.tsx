@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
+import { ApiErrorMessages } from "@/components/api-error-messages";
 import { MotionPreferenceProvider } from "@/components/motion/motion-preference";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { site } from "@/lib/site";
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </a>
         {/* The app screens' language and its messages (the marketing site stays English). */}
         <NextIntlClientProvider>
+          <ApiErrorMessages />
           <MotionPreferenceProvider>
             <SmoothScroll>{children}</SmoothScroll>
           </MotionPreferenceProvider>
