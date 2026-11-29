@@ -497,7 +497,12 @@
     "flagged": "Die Prüfung hat diese Zeilen markiert:",
     "confirmFirst": "Bestätige zuerst jede Einstufung",
     "approve": "Freigeben",
-    "approveReport": "Bericht freigeben"
+    "approveReport": "Bericht freigeben",
+    "guidance": {
+      "light": "Mit Hinweis",
+      "substantial": "Angeleitet",
+      "supplied": "Vom Interviewer vorgegeben:"
+    }
   },
   "report": {
     "approved": "Freigegeben",
@@ -726,7 +731,7 @@
     "seeded": "Beispiel",
     "aiGenerated": "Von KI erstellt",
     "cites": "Zitiert die Zeile im Lebenslauf, auf die es sich stützt",
-    "notAnalysed": "Noch nicht analysiert. Die Vorbereitung vergleicht den Lebenslauf mit jeder Anforderung und zitiert die Zeile, auf die sie sich stützt.",
+    "notAnalysed": "Noch nicht analysiert. Kiviro vergleicht den Lebenslauf mit jeder Anforderung, sobald er gelesen ist, und zitiert die Zeile, auf die es sich stützt.",
     "analysing": "Der Lebenslauf wird für diese Stelle analysiert…",
     "starting": "Wird gestartet…",
     "again": "Erneut analysieren",

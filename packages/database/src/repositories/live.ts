@@ -90,18 +90,24 @@ export async function nextSegmentSeq(scope: Scope, sessionId: string): Promise<n
       and(
         eq(transcriptSegments.workspaceId, ws(scope)),
         eq(transcriptSegments.sessionId, sessionId),
+        eq(transcriptSegments.source, "live"),
       ),
     );
   return (row?.max ?? -1) + 1;
 }
 
+/**
+ * A session's transcript. ADR-032: once the final transcript from the recording exists, it is
+ * the transcript ("best", the default); "live" asks for what was transcribed during the
+ * interview. Looking up by `ids` returns those rows whatever their source.
+ */
 export async function listSegments(
   scope: Scope,
   sessionId: string,
-  opts: { ids?: string[] } = {},
+  opts: { ids?: string[]; source?: "best" | "live" | "recording" } = {},
 ): Promise<TranscriptSegment[]> {
   if (opts.ids && opts.ids.length === 0) return [];
-  return scope.tx
+  const rows = await scope.tx
     .select()
     .from(transcriptSegments)
     .where(
@@ -112,6 +118,50 @@ export async function listSegments(
       ),
     )
     .orderBy(asc(transcriptSegments.startMs), asc(transcriptSegments.seq));
+  if (opts.ids) return rows;
+  const source = opts.source ?? "best";
+  if (source !== "best") return rows.filter((r) => r.source === source);
+  const final = rows.filter((r) => r.source === "recording");
+  return final.length ? final : rows;
+}
+
+/** First sequence number of the final transcript's rows (live rows count up from 0). */
+export const RECORDING_SEQ_BASE = 1_000_000;
+
+/**
+ * ADR-032: store the final transcript made from the recording, replacing an earlier one (a rerun).
+ * The live rows stay: suggestions and notes made during the interview still point at them.
+ */
+export async function replaceRecordingSegments(
+  scope: Scope,
+  sessionId: string,
+  segments: Omit<NewSegment, "seq">[],
+): Promise<number> {
+  await scope.tx
+    .delete(transcriptSegments)
+    .where(
+      and(
+        eq(transcriptSegments.workspaceId, ws(scope)),
+        eq(transcriptSegments.sessionId, sessionId),
+        eq(transcriptSegments.source, "recording"),
+      ),
+    );
+  if (!segments.length) return 0;
+  const rows = segments.map((s, i) => ({
+    workspaceId: ws(scope),
+    sessionId,
+    seq: RECORDING_SEQ_BASE + i,
+    channel: s.channel,
+    startMs: s.startMs,
+    endMs: Math.max(s.endMs, s.startMs),
+    speaker: s.speaker,
+    text: s.text,
+    confidence: s.confidence ?? null,
+    source: "recording",
+  }));
+  for (let i = 0; i < rows.length; i += 500)
+    await scope.tx.insert(transcriptSegments).values(rows.slice(i, i + 500));
+  return rows.length;
 }
 
 /** A person's correction (Req 14): the first edit keeps the original text. */

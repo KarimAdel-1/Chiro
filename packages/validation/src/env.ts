@@ -155,7 +155,13 @@ export const webEnv = baseEnv
   });
 
 export const workerEnv = baseEnv
-  .extend({ WORKER_HEALTH_PORT: port.default(4100) })
+  .extend({
+    WORKER_HEALTH_PORT: port.default(4100),
+    /** ADR-032: file transcription for the final transcript (e.g. gpt-transcribe); off when unset. */
+    STT_MODEL_BATCH: z.string().optional(),
+    /** ffmpeg binary that decodes recordings (ADR-032); default `ffmpeg` on the PATH. */
+    FFMPEG_PATH: z.string().optional(),
+  })
   .extend(databaseEnv.shape)
   // CV extraction reads uploaded files (spec 04 task 7.4).
   .extend(storageEnv.shape)

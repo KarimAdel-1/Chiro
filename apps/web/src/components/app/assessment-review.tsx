@@ -501,11 +501,27 @@ function AnswersPanel({
               <p dir="auto" className="max-w-xl text-[14px] font-medium">
                 {x.question}
               </p>
-              <Pill tone={VERDICT[x.verdict].tone}>
-                {x.failed && !x.human ? t("notEvaluated") : t(`verdict.${x.verdict}`)}
-                {x.human && x.ai && x.human.verdict !== x.ai.verdict ? ` · ${t("changed")}` : ""}
-              </Pill>
+              <span className="flex flex-wrap items-center gap-1.5">
+                {x.guidance === "light" || x.guidance === "substantial" ? (
+                  <Pill tone={x.guidance === "substantial" ? "amber" : "grey"} dot={false}>
+                    {t(`guidance.${x.guidance}`)}
+                  </Pill>
+                ) : null}
+                <Pill tone={VERDICT[x.verdict].tone}>
+                  {x.failed && !x.human ? t("notEvaluated") : t(`verdict.${x.verdict}`)}
+                  {x.human && x.ai && x.human.verdict !== x.ai.verdict ? ` · ${t("changed")}` : ""}
+                </Pill>
+              </span>
             </div>
+            {x.interviewerSupplied ? (
+              <p className="mt-2 flex gap-2 text-[12.5px] text-muted">
+                <Icon name="spark" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
+                <span>
+                  <span className="font-medium text-ink">{t("guidance.supplied")}</span>{" "}
+                  {x.interviewerSupplied}
+                </span>
+              </p>
+            ) : null}
             {x.quote ? (
               <blockquote className="mt-3 border-s-2 border-accent/50 ps-3 text-[13px] leading-relaxed text-muted">
                 &ldquo;{x.quote}&rdquo;

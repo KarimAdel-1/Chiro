@@ -497,7 +497,12 @@
     "flagged": "Le vérificateur a signalé ces lignes :",
     "confirmFirst": "Confirmez d'abord chaque note",
     "approve": "Approuver",
-    "approveReport": "Approuver le rapport"
+    "approveReport": "Approuver le rapport",
+    "guidance": {
+      "light": "Avec un indice",
+      "substantial": "Guidée",
+      "supplied": "Apporté par l’intervieweur :"
+    }
   },
   "report": {
     "approved": "Approuvé",
@@ -726,7 +731,7 @@
     "seeded": "Exemple",
     "aiGenerated": "Généré par l'IA",
     "cites": "Cite la ligne du CV sur laquelle il s'appuie",
-    "notAnalysed": "Pas encore analysé. La préparation compare le CV à chaque exigence et cite la ligne du CV sur laquelle elle s'appuie.",
+    "notAnalysed": "Pas encore analysé. Kiviro compare le CV à chaque exigence dès qu'il l'a lu, en citant la ligne du CV sur laquelle il s'appuie.",
     "analysing": "Analyse du CV pour ce poste…",
     "starting": "Démarrage…",
     "again": "Analyser à nouveau",

@@ -1,0 +1,2 @@
+ALTER TABLE "transcript_segments" ADD COLUMN "source" text DEFAULT 'live' NOT NULL;--> statement-breakpoint
+ALTER TABLE "transcript_segments" ADD CONSTRAINT "transcript_segments_source" CHECK ("transcript_segments"."source" IN ('live', 'recording'));

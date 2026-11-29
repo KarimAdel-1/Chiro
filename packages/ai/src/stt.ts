@@ -18,7 +18,12 @@ export interface SttTokenMinter {
   /** One short-lived secret for one channel. Carries no prompt or candidate content. */
   mint(req: {
     channel: SttChannel;
-    /** ADR-029: the role's interview language. */ language?: string;
+    /** ADR-029/032: the languages spoken. */
+    languages?: string[];
+    /** ADR-032: the role's tools and skills. */
+    keywords?: string[];
+    /** ADR-032: in person, one microphone in the room. */
+    farField?: boolean;
   }): Promise<SttToken>;
 }
 
@@ -42,13 +47,20 @@ export class FakeSttTokenMinter implements SttTokenMinter {
 class OpenAiSttTokenMinter implements SttTokenMinter {
   constructor(private readonly opts: { apiKey: string; model: string }) {}
 
-  async mint(req: { channel: SttChannel; language?: string }): Promise<SttToken> {
+  async mint(req: {
+    channel: SttChannel;
+    languages?: string[];
+    keywords?: string[];
+    farField?: boolean;
+  }): Promise<SttToken> {
     const { mintTranscriptionSecret } = await import("./providers/openai-stt");
     const { token, expiresAt } = await mintTranscriptionSecret({
       apiKey: this.opts.apiKey,
       model: this.opts.model,
       seconds: STT_TOKEN_SECONDS,
-      language: req.language,
+      languages: req.languages,
+      keywords: req.keywords,
+      farField: req.farField,
     });
     return { token, expiresAt, model: this.opts.model, mode: "live" };
   }

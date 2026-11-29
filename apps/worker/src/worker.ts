@@ -4,6 +4,7 @@ import {
   PROMPTS_DIR,
   type LlmProvider,
   type ModelConfig,
+  type FileTranscriber,
   type ModelPrice,
 } from "@ii/ai";
 import { createDatabase, type WorkspaceContext } from "@ii/database";
@@ -23,6 +24,7 @@ import {
 import { processPracticePurge, processTermCachePurge } from "./jobs/live";
 import { processRecordingRetention, processTranscriptRetention } from "./jobs/retention";
 import { processMediaFinalize, processSessionFinalize, processSessionSweep } from "./jobs/sessions";
+import { processTranscriptFinal } from "./jobs/transcript";
 import { processCandidateFilesDelete } from "./jobs/candidate-files-delete";
 import { processCvExtract, processCvExtractFailed } from "./jobs/cv-extract";
 import { handlePing, SYSTEM_PING } from "./jobs/ping";
@@ -49,7 +51,11 @@ export async function startWorker(options: {
     models: ModelConfig;
     prices?: Readonly<Record<string, ModelPrice>>;
     cancelPollMs?: number;
+    /** ADR-032: file transcription for the final transcript. */
+    transcriber?: { provider: FileTranscriber; model: string };
   };
+  /** ffmpeg binary for decoding recordings (ADR-032). */
+  ffmpeg?: string;
 }): Promise<RunningWorker> {
   const { logger } = options;
 
@@ -87,6 +93,7 @@ export async function startWorker(options: {
         prices: options.ai.prices,
         promptsDir: PROMPTS_DIR,
         cancelPollMs: options.ai.cancelPollMs,
+        ...(options.ai.transcriber ? { transcriber: options.ai.transcriber } : {}),
         // Same transaction as the run row: the job exists only if the run does.
         enqueue: async (scope, payload) => {
           await boss.send(JOBS.aiWorkflowRun, payload, { db: fromDrizzle(scope.tx, sql) });
@@ -122,10 +129,21 @@ export async function startWorker(options: {
     await boss.send(JOBS.sessionFinalize, { workspaceId, sessionId });
   };
   // Spec 03 D15: only with AI on; otherwise completed sessions simply have no analysis yet.
+  const startAssessment = async (workspaceId: string, sessionId: string) => {
+    await boss.send(JOBS.assessmentStart, { workspaceId, sessionId });
+  };
+  // ADR-032: with a transcription model, a completed session first gets its final transcript
+  // (that job then starts the analysis). One job per session at a time (singletonKey).
   const enqueueAssessment = options.ai
-    ? async (workspaceId: string, sessionId: string) => {
-        await boss.send(JOBS.assessmentStart, { workspaceId, sessionId });
-      }
+    ? options.ai.transcriber
+      ? async (workspaceId: string, sessionId: string) => {
+          await boss.send(
+            JOBS.transcriptFinal,
+            { workspaceId, sessionId },
+            { singletonKey: `transcript.final:${sessionId}` },
+          );
+        }
+      : startAssessment
     : undefined;
   const sessionDeps = { db: database.db, storage, logger, enqueueFinalize, enqueueAssessment };
   await boss.work(JOBS.mediaFinalize, async (jobs) => {
@@ -190,6 +208,19 @@ export async function startWorker(options: {
     await boss.work(JOBS.interviewPrepStart, { includeMetadata: true }, async (jobs) => {
       const results = [];
       for (const job of jobs) results.push(await processInterviewPrepStart(aiDeps, job));
+      return results;
+    });
+    const transcriptDeps = {
+      db: database.db,
+      storage,
+      logger,
+      ai,
+      ffmpeg: options.ffmpeg,
+      enqueueAssessment: startAssessment,
+    };
+    await boss.work(JOBS.transcriptFinal, async (jobs) => {
+      const results = [];
+      for (const job of jobs) results.push(await processTranscriptFinal(transcriptDeps, job));
       return results;
     });
     await boss.work(JOBS.assessmentStart, { includeMetadata: true }, async (jobs) => {

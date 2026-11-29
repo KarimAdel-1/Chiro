@@ -212,6 +212,8 @@ async function toView(scope: Scope, d: AssessmentDetail, mode: Mode): Promise<As
           }
         : null,
       failed: a.failed,
+      guidance: (a.guidance as AssessmentView["answers"][number]["guidance"]) ?? null,
+      interviewerSupplied: a.interviewerSupplied,
     })),
     cvChecks: d.cvChecks.map((c) => ({
       id: c.id,

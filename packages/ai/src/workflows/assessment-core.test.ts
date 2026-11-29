@@ -12,6 +12,8 @@ import {
   jaccard,
   locateInFact,
   locateInSegments,
+  exchangeLines,
+  exchangePairs,
   pairQuestions,
   policyResult,
   ratingTargets,
@@ -245,6 +247,21 @@ describe("assessment agents (task 4.2, 4.4)", () => {
         requirements: [{ id: "r1", text: "PostgreSQL" }],
         pairs: [
           { index: 0, question: "Q?", answer: "A.", keyPoints: ["k"], keyPointSource: "plan" },
+          {
+            index: 1,
+            question: "Q2?",
+            answer: "A2.",
+            keyPoints: [],
+            keyPointSource: "rubric",
+            exchange: "[interviewer] Q2?\n[candidate] A2.",
+          },
+        ],
+      },
+      "assessment.exchanges": {
+        roleTitle: "QA Engineer",
+        lines: [
+          { role: "interviewer", atMs: 0, text: "What is BDD?" },
+          { role: "candidate", atMs: 2000, text: "Behaviour-driven development." },
         ],
       },
       "assessment.cv_consistency": {
@@ -324,5 +341,49 @@ describe("policyResult (D18)", () => {
     expect(policyResult("not_met", [])).toBe("unknown");
     expect(policyResult("not_met", [cv])).toBe("not_met");
     expect(policyResult("unknown", [t])).toBe("unknown");
+  });
+});
+
+describe("exchanges (ADR-033)", () => {
+  const seg = (n: number, role: "interviewer" | "candidate" | "other", text: string) => ({
+    id: `s${n}`,
+    seq: n,
+    startMs: n * 1000,
+    endMs: n * 1000 + 900,
+    role,
+    text,
+  });
+  const lines = exchangeLines([
+    seg(0, "interviewer", "Which locators does Playwright prefer?"),
+    seg(1, "candidate", "The test ID."),
+    seg(2, "other", "(noise)"),
+    seg(3, "interviewer", "Let me help: getByText. One more?"),
+    seg(4, "candidate", "CSS selector?"),
+    seg(5, "interviewer", "No, getByRole."),
+    seg(6, "interviewer", "Next: why would a click do nothing?"),
+    seg(7, "candidate", "An element on top of it."),
+  ]);
+
+  it("keeps the hints and the answer after them in one exchange", () => {
+    const pairs = exchangePairs(lines, [
+      { start: 0, end: 4, kind: "question" },
+      { start: 5, end: 6, kind: "question" },
+    ])!;
+    expect(lines).toHaveLength(7);
+    expect(pairs[0]!.questionText).toBe("Which locators does Playwright prefer?");
+    expect(pairs[0]!.answerSegmentIds).toEqual(["s1", "s4"]);
+    expect(pairs[0]!.exchange).toContain("[interviewer] Let me help: getByText. One more?");
+    expect(pairs[1]!.answerSegmentIds).toEqual(["s7"]);
+  });
+
+  it("skips small talk and refuses ranges that overlap or run past the end", () => {
+    expect(exchangePairs(lines, [{ start: 0, end: 4, kind: "small_talk" }])).toEqual([]);
+    expect(
+      exchangePairs(lines, [
+        { start: 0, end: 3, kind: "question" },
+        { start: 3, end: 6, kind: "question" },
+      ]),
+    ).toBeNull();
+    expect(exchangePairs(lines, [{ start: 0, end: 9, kind: "question" }])).toBeNull();
   });
 });

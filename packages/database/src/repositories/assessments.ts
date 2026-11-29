@@ -53,6 +53,9 @@ export type NewAnswerEvaluation = {
   right: string;
   missing: string;
   confidence: "low" | "medium" | "high";
+  /** ADR-033: how much the interviewer helped; absent from v1 evaluations. */
+  guidance?: "none" | "light" | "substantial" | null;
+  interviewerSupplied?: string;
   failed: boolean;
 };
 

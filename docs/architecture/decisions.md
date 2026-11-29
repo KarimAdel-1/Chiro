@@ -275,3 +275,29 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 **Context:** one microphone in the room records both people. Speaker diarisation from the speech provider wasn't available to this organisation (D36), so the interviewer had to press I or C at every change of speaker, and until they did the lines showed "Speaker?" and the copilot waited. That doesn't survive a real interview, and it can't work on recordings.
 **Decision:** in person, a line without a speaker is labelled by a small, fast model (`copilot.speaker` v1) from the last six lines: who asks, explains, gives hints or feedback (the interviewer), and who answers or describes their own experience (the candidate). Lines are handled in order, so turns stay correct. The label is stored as the AI's (not a person's edit). "Unsure" or a failed call leaves the line unlabelled, as before. The interviewer can still press I or C (and Auto, U, to go back), or fix any line.
 **Consequences:** one small model call per in-person line (well under a cent per interview). Video calls are unchanged: the channels tell the speakers apart.
+
+## ADR-032 — The final transcript comes from the recording · Accepted
+
+**Date:** 29 November 2026.
+**Context:** the owner watched the live transcript of a real Arabic interview (Egyptian Arabic with English terms, in person) and found it poor, while ChatGPT's transcript of the same recording was "perfect". Live transcription works on half-second turns as they arrive, so it has no context: fillers came out in unrelated languages (Vietnamese, Japanese, Hindi), English terms in Arabic sentences were garbled, nothing was punctuated, and many lines had no speaker. A probe on two minutes of the recording: `gpt-transcribe` on the whole piece was word for word; `gpt-4o-transcribe` lost punctuation; `gpt-4o-transcribe-diarize` (the only model with speaker labels) wrote the English terms in Arabic letters. `gpt-transcribe` gives neither timestamps nor speakers.
+**Decision:**
+
+- After an interview with a recording, the worker job `transcript.final` decodes it (ffmpeg, 16 kHz mono), cuts it into pieces of 20 to 45 seconds at pauses, and transcribes each with `STT_MODEL_BATCH` (`gpt-transcribe`): the languages heard (most heard first; listed after English, Arabic was sometimes translated) and the role's tool names as hints.
+- Who spoke: on a video call, by channel. In person, the `transcript.turns` agent (prompt v1) reads the pieces in order with the previous turns and the live labels as hints, and returns turns. Only its cut points are used: they are mapped back onto the transcribed text (anchored on the next turn's first word or a sentence end), so no word is added, dropped or "corrected". A split that doesn't hold falls back to the live label covering most of the piece; a piece that fails, or comes back as the keyword list (near silence), keeps its live lines.
+- The rows are stored with `source = 'recording'`; when a session has them, they are its transcript (playback, review, analysis). The live rows stay, since suggestions and notes point at them; only recording rows can be deleted (a restrictive policy), for a rerun. Then the analysis starts, in every case.
+- Live transcription also gets hints now: the languages (the role's, English, and the language heard so far, once there is one) and the role's tool names, and far-field noise reduction in person.
+
+**Why:** what's scored and reported must be what was said. A second pass over the recording costs about a cent a minute (about 19 cents for the 18-minute interview, speaker split included) and changes nothing during the interview.
+**Consequences:** the worker needs ffmpeg (in the image). Without `STT_MODEL_BATCH`, or without a recording, the live transcript is used as before. The live transcript stays as it is during the interview; the improvement shows after it.
+
+## ADR-033 — Answers are judged with the interviewer's help in view · Accepted
+
+**Date:** 29 November 2026.
+**Context:** each interviewer run followed by a candidate run was one "question" (D2). A hint, an explanation, the interviewer saying the right answer, or "anything else?" became a question of its own, and a candidate who reached the answer only after help was judged as if they had known it.
+**Decision:** the `assessment.exchanges` agent (prompt v1) groups the numbered transcript lines into exchanges: a question and everything until the next question (answers, hints, rephrasing, explanations); small talk, logistics and closing are left out. Only line ranges come back, checked in code (ordered, no overlap, inside the transcript), with the old pairing as the fallback. The evaluator (`assessment.answers` v2) sees each whole exchange and returns `guidance` (none, light, substantial) and what the interviewer supplied. It credits only what the candidate said on their own; a correct answer after substantial guidance becomes partially correct (enforced in code too), and repeating the interviewer earns nothing. The competency assessor (`assessment.competency` v2) treats evidence given after help as weak. The review shows "With a hint" or "Guided" and what the interviewer supplied; people can still change any verdict.
+**Consequences:** one more model call per analysis. Answer evaluations made before this have no guidance (null).
+
+## D37 — AI text for Arabic interviews is in English · Accepted
+
+**Date:** 29 November 2026 (the owner: "the suggested questions for Arabic should be English").
+**Decision:** the language the AI writes in for the interviewer (live suggestions, the analysis and report) follows the speaking language (ADR-029), except Arabic, which gets English (`aiWritingLanguage` in `@ii/shared`). Arabic tech and HR interviews are code-switched, and interviewers read English suggestions faster. Quotes stay in the language spoken. The practice candidate still speaks the role's language.

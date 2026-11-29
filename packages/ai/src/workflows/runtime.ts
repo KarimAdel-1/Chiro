@@ -1,6 +1,6 @@
 import type { AiLimitValues, Database } from "@ii/database";
 import type { ModelConfig } from "../config/models";
-import { AiGateway, type SpeechDeps } from "../gateway/gateway";
+import { AiGateway, type SpeechDeps, type TranscriberDeps } from "../gateway/gateway";
 import { DbUsageLedger } from "../gateway/ledger";
 import { ModelRouter } from "../gateway/router";
 import type { LlmProvider } from "../providers/types";
@@ -13,6 +13,7 @@ import { SafetyFilter } from "../safety/classifier";
 import { cvParseWorkflow, cvParserAgent } from "./cv-parse";
 import { COPILOT_AGENTS, LIVE_CLASSIFIER_AGENT_ID } from "./copilot-agents";
 import { cvOcrAgent, cvOcrWorkflow } from "./cv-ocr";
+import { transcriptFinalWorkflow, transcriptTurnsAgent } from "./transcript-final";
 import { CopilotEngine, copilotLiveWorkflow, practiceLiveWorkflow } from "./copilot-live";
 import { practicePersonaWorkflow } from "./practice-persona";
 import {
@@ -56,6 +57,8 @@ export function createAiRuntime(opts: {
   loadPolicy?: PolicyLoader;
   /** Text-to-speech for practice (spec 06); the realtime service passes it. */
   speech?: SpeechDeps;
+  /** File transcription of recordings (ADR-032); the worker passes it. */
+  transcriber?: TranscriberDeps;
   /** Provider tier for live calls (D27, `LLM_LIVE_SERVICE_TIER`). */
   liveServiceTier?: "priority" | "default";
 }): AiRuntime {
@@ -66,6 +69,7 @@ export function createAiRuntime(opts: {
       rubricDrafterAgent,
       cvParserAgent,
       cvOcrAgent,
+      transcriptTurnsAgent,
       ...PREP_AGENTS,
       ...COPILOT_AGENTS,
       ...ASSESSMENT_AGENTS,
@@ -80,6 +84,7 @@ export function createAiRuntime(opts: {
     router: new ModelRouter(opts.models, opts.prices),
     ledger: new DbUsageLedger(opts.db),
     ...(opts.speech ? { speech: opts.speech } : {}),
+    ...(opts.transcriber ? { transcriber: opts.transcriber } : {}),
   });
   const executor = new AgentExecutor({ gateway, agents, prompts, tools });
   const safety = new SafetyFilter({ gateway, prompts });
@@ -102,6 +107,8 @@ export function createAiRuntime(opts: {
       cvParseWorkflow({ executor }),
       // Spec 04 Req 15: the OCR fallback, a short live run per document (ADR-024).
       cvOcrWorkflow({ gateway, prompts }),
+      // ADR-032: the final transcript from the recording, a short live run per session.
+      transcriptFinalWorkflow({ gateway, prompts }),
       // Spec 05: the plan and the coverage-only analysis. No policy loader until spec 03 builds
       // `hiring_policies` (must-haves come from the requirements, Req 16.3).
       interviewPrepWorkflow({ executor, safety, loadPolicy: opts.loadPolicy }),

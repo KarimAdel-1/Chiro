@@ -1,4 +1,4 @@
-import { detectLanguage } from "@ii/shared";
+import { aiWritingLanguage, detectLanguage } from "@ii/shared";
 import {
   getApplication,
   getEffectivePolicy,
@@ -46,12 +46,14 @@ import {
   competencyAssessorAgent,
   criticAgent,
   cvConsistencyAgent,
+  exchangesAgent,
   languageAssessorAgent,
   policyAgent,
   reportWriterAgent,
   type CriticOutput,
   type CvOutput,
   type EvaluatorOutput,
+  type ExchangesOutput,
   type PolicyOutput,
   type RatingOutput,
   type WriterInput,
@@ -59,6 +61,8 @@ import {
 } from "./assessment-agents";
 import {
   chooseKeyPoints,
+  exchangeLines,
+  exchangePairs,
   locateInFact,
   locateInSegments,
   pairQuestions,
@@ -114,6 +118,12 @@ type Loaded = {
   rubricVersionId: string;
   segments: CoreSegment[];
   pairs: PairPlan[];
+  /** Where key points come from (D3), to choose them again for exchanges (ADR-033). */
+  keyPointOptions?: {
+    bank: KeyPointOption[];
+    plan: KeyPointOption[];
+    suggestions: KeyPointOption[];
+  };
   facts: CoreFact[];
   targets: RatingTarget[];
   requirements: { id: string; text: string }[];
@@ -285,7 +295,8 @@ async function load(
     // With its level when set (D17): the report's verdict is judged against the role's level.
     roleTitle: role.seniority ? `${role.title} (${role.seniority} level)` : role.title,
     // The language the candidate actually spoke (ADR-029), else the role's setting.
-    language:
+    // D37: an Arabic interview's analysis is written in English.
+    language: aiWritingLanguage(
       detectLanguage(
         segments
           .filter((s) => s.role === "candidate")
@@ -293,9 +304,11 @@ async function load(
           .join(" ")
           .slice(0, 4_000),
       ) ?? role.interviewLanguage,
+    ),
     rubricVersionId: roleFacts.rubricVersion.id,
     segments,
     pairs,
+    keyPointOptions: { bank, plan, suggestions },
     facts,
     targets: ratingTargets(
       competencies.map((c) => ({
@@ -345,8 +358,36 @@ async function analyse(
         ).output,
     );
 
+  // 0. ADR-033: group the transcript into exchanges, so the hints, rephrasing and explanations
+  // the interviewer gave are judged with the answer. The mechanical pairs (D2) stay the
+  // fallback when the grouping fails or its ranges don't hold.
+  let pairs: PairPlan[] = l.pairs;
+  const lines = exchangeLines(l.segments);
+  if (lines.length >= 4 && l.keyPointOptions) {
+    try {
+      const out = await run<ExchangesOutput>(exchangesAgent.id, {
+        roleTitle: l.roleTitle,
+        lines: lines.map((x) => ({
+          role: x.role === "candidate" ? ("candidate" as const) : ("interviewer" as const),
+          atMs: x.startMs,
+          text: x.text,
+        })),
+      });
+      const grouped = exchangePairs(lines, out.exchanges);
+      if (grouped?.length)
+        pairs = grouped.map((p) => ({
+          ...p,
+          ...chooseKeyPoints(p.questionText, l.keyPointOptions!),
+        }));
+      else bump("EXCHANGES_INVALID");
+    } catch (err) {
+      if (fatal(err)) throw err;
+      bump("EXCHANGES_FAILED");
+    }
+  }
+
   // 1. Answer evaluator, batches of 6 (D4).
-  const answers: NewAnswerEvaluation[] = l.pairs.map((p) => ({
+  const answers: NewAnswerEvaluation[] = pairs.map((p) => ({
     questionText: p.questionText,
     questionSegmentIds: p.questionSegmentIds,
     answerSegmentIds: p.answerSegmentIds,
@@ -363,8 +404,8 @@ async function analyse(
     failed: true,
   }));
   const batches: PairPlan[][] = [];
-  for (let i = 0; i < l.pairs.length; i += EVALUATOR_BATCH)
-    batches.push(l.pairs.slice(i, i + EVALUATOR_BATCH));
+  for (let i = 0; i < pairs.length; i += EVALUATOR_BATCH)
+    batches.push(pairs.slice(i, i + EVALUATOR_BATCH));
   await Promise.all(
     batches.map(async (batch) => {
       try {
@@ -377,6 +418,7 @@ async function analyse(
             answer: p.answerText,
             keyPoints: p.keyPoints,
             keyPointSource: p.source,
+            ...(p.exchange ? { exchange: p.exchange } : {}),
           })),
         });
         const inBatch = new Set(batch.map((p) => p.index));
@@ -385,17 +427,26 @@ async function analyse(
             bump("UNKNOWN_ID");
             continue;
           }
-          const pair = l.pairs[a.pairIndex]!;
+          const pair = pairs[a.pairIndex]!;
           const segs = pair.answerSegmentIds.map((id) => byId.get(id)!).filter(Boolean);
           const located = a.answerQuote ? locateInSegments(a.answerQuote, segs) : null;
           if (a.answerQuote && !located) bump("QUOTE_NOT_FOUND");
+          // ADR-033: a correct answer reached only after substantial help is partly the
+          // interviewer's; the cap holds even if the model forgets it.
+          const verdict =
+            a.guidance === "substantial" && a.verdict === "correct"
+              ? "partially_correct"
+              : a.verdict;
+          if (verdict !== a.verdict) bump("GUIDED_CAPPED");
           answers[a.pairIndex] = {
             ...answers[a.pairIndex]!,
-            verdict: a.verdict,
+            verdict,
             answerQuote: located?.quote ?? "",
             right: a.right.trim(),
             missing: a.missing.trim(),
             confidence: a.confidence,
+            guidance: a.guidance,
+            interviewerSupplied: a.guidance === "none" ? "" : a.interviewerSupplied.trim(),
             failed: false,
           };
         }
@@ -406,7 +457,12 @@ async function analyse(
     }),
   );
   const answerReview = answers.map(
-    (a) => `${a.questionText.slice(0, 160)} → ${a.failed ? "not evaluated" : a.verdict}`,
+    (a) =>
+      `${a.questionText.slice(0, 160)} → ${a.failed ? "not evaluated" : a.verdict}${
+        a.guidance && a.guidance !== "none"
+          ? ` (after ${a.guidance} help from the interviewer)`
+          : ""
+      }`,
   );
 
   // 2. CV consistency, assessors and policy, side by side (at most 4 at once).

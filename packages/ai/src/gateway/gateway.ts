@@ -1,7 +1,12 @@
 import type { WorkspaceContext } from "@ii/database";
 import { z, type ZodType } from "zod";
 import type { Tier } from "../config/models";
-import { SPEECH_PRICES_PER_MINUTE, type ModelPrice } from "../config/prices";
+import {
+  SPEECH_PRICES_PER_MINUTE,
+  TRANSCRIBE_PRICES_PER_MINUTE,
+  type ModelPrice,
+} from "../config/prices";
+import type { FileTranscriber } from "../providers/transcriber";
 import { pcmDurationMs, type SpeechProvider } from "../providers/speech";
 import { AiError, isAiError } from "../errors";
 import { inSpan, type AiSpan } from "../observability/tracing";
@@ -75,9 +80,13 @@ export type StreamRequest = {
 /** Speech for practice interviews (spec 06 D19): provider, model and a built-in voice. */
 export type SpeechDeps = { provider: SpeechProvider; model: string; voice: string };
 
+/** File transcription after the interview (ADR-032): provider and model. */
+export type TranscriberDeps = { provider: FileTranscriber; model: string };
+
 type Deps = {
   provider: LlmProvider;
   speech?: SpeechDeps;
+  transcriber?: TranscriberDeps;
   router: ModelRouter;
   ledger: UsageLedger;
   backoff?: BackoffOptions;
@@ -265,6 +274,80 @@ export class AiGateway {
           cacheWriteTokens: 0,
           outputTokens: 0,
           costUsd: microsToUsd(cost),
+          latencyMs: Math.max(0, Math.round(this.now() - started)),
+          status: errorCode ? "error" : "ok",
+          errorCode,
+          attempt: 1,
+        })
+        .catch(() => {});
+    }
+  }
+
+  /** Whether this process can transcribe recordings (ADR-032). */
+  get canTranscribe(): boolean {
+    return Boolean(this.deps.transcriber);
+  }
+
+  /**
+   * Transcribe one piece of a recording (ADR-032). The piece's duration is reserved on the budget
+   * before the call and written to the ledger like any model call (tier "speech"). One retry on
+   * a retryable provider error. Throws `AI_PROVIDER_UNAVAILABLE` without a transcriber.
+   */
+  async transcribe(
+    ctx: CallContext,
+    req: { audio: Uint8Array; durationMs: number; languages?: string[]; keywords?: string[] },
+  ): Promise<string> {
+    const t = this.deps.transcriber;
+    if (!t) throw new AiError("AI_PROVIDER_UNAVAILABLE", "Transcription is not configured.");
+    const perMinute = TRANSCRIBE_PRICES_PER_MINUTE[t.model];
+    if (perMinute === undefined)
+      throw new AiError("REGISTRY_INVALID", `No price for transcription model ${t.model}.`);
+    const cost = Math.ceil(((perMinute * 1_000_000) / 60_000) * Math.max(1_000, req.durationMs));
+    const reservation = ctx.budget.reserve({ costMicros: cost, inputTokens: 0, outputTokens: 0 });
+    const started = this.now();
+    let errorCode: string | null = null;
+    try {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const out = await t.provider.transcribe(
+            {
+              model: t.model,
+              audio: req.audio,
+              ...(req.languages?.length ? { languages: req.languages } : {}),
+              ...(req.keywords?.length ? { keywords: req.keywords } : {}),
+            },
+            ctx.signal,
+          );
+          return out.text.trim();
+        } catch (err) {
+          if (attempt >= 2 || ctx.signal.aborted || !isRetryable(err)) throw err;
+          await sleep(1_500, ctx.signal).catch(() => undefined);
+        }
+      }
+    } catch (err) {
+      errorCode = ctx.signal.aborted
+        ? "RUN_CANCELLED"
+        : err instanceof ProviderError
+          ? `provider_${err.kind}`
+          : "transcribe_failed";
+      throw err instanceof ProviderError ? toAiError(err) : err;
+    } finally {
+      reservation.settle({ costMicros: errorCode ? 0 : cost, inputTokens: 0, outputTokens: 0 });
+      await this.deps.ledger
+        .record(ctx.workspace, {
+          workflowRunId: ctx.workflowRunId,
+          agentId: ctx.agent.id,
+          agentVersion: ctx.agent.version,
+          promptId: null,
+          promptVersion: null,
+          promptHash: null,
+          tier: "speech",
+          model: t.model,
+          inputTokens: 0,
+          cachedInputTokens: 0,
+          cacheWriteTokens: 0,
+          outputTokens: 0,
+          costUsd: microsToUsd(errorCode ? 0 : cost),
           latencyMs: Math.max(0, Math.round(this.now() - started)),
           status: errorCode ? "error" : "ok",
           errorCode,

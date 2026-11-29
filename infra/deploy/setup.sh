@@ -47,6 +47,7 @@ LLM_REASONING_BALANCED=
 LLM_REASONING_ADVANCED=
 LLM_REASONING_SMALL=
 STT_MODEL_REALTIME=
+# The final transcript from the recording (ADR-032), e.g. gpt-transcribe; empty = live only.
 STT_MODEL_BATCH=
 TTS_MODEL=
 TTS_VOICE=

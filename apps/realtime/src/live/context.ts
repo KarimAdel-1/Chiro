@@ -1,4 +1,4 @@
-import { detectLanguage } from "@ii/shared";
+import { aiWritingLanguage, detectLanguage } from "@ii/shared";
 import {
   getApplication,
   getCandidate,
@@ -213,10 +213,10 @@ export async function loadPack(
   return {
     roleTitle: stat.roleTitle,
     // The language actually spoken in the latest part of the conversation; the role's setting
-    // until there's enough to tell (ADR-029: work in the speaking language).
-    // The last turn decides first, so a switch of language mid-interview is followed at once;
-    // a longer window when the last turn is too short to tell.
-    language:
+    // until there's enough to tell (ADR-029: work in the speaking language). The last turn
+    // decides first, so a switch of language mid-interview is followed at once; a longer window
+    // when the last turn is too short to tell. D37: an Arabic interview gets English suggestions.
+    language: aiWritingLanguage(
       [2, 4, 12]
         .map((n) =>
           detectLanguage(
@@ -227,6 +227,7 @@ export async function loadPack(
           ),
         )
         .find((l) => l !== null) ?? stat.language,
+    ),
     requirements: stat.requirements,
     competencies: stat.competencies,
     facts: stat.facts,

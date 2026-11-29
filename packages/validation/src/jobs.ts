@@ -34,6 +34,8 @@ export const JOBS = {
   termCachePurge: "term_cache.purge",
   /** Spec 03 D15: start the post-interview analysis of a completed session, once. */
   assessmentStart: "assessment.start",
+  /** ADR-032: transcribe a completed session's recording again, then start the analysis. */
+  transcriptFinal: "transcript.final",
 } as const;
 
 export type JobName = (typeof JOBS)[keyof typeof JOBS];
@@ -97,6 +99,7 @@ export const JOB_PAYLOADS = {
   "practice.purge": SweepJobPayload,
   "term_cache.purge": SweepJobPayload,
   "assessment.start": SessionJobPayload,
+  "transcript.final": SessionJobPayload,
 } as const satisfies Record<JobName, z.ZodType>;
 
 export type JobPayload<N extends JobName> = z.infer<(typeof JOB_PAYLOADS)[N]>;
@@ -208,5 +211,13 @@ export const JOB_QUEUE_OPTIONS = {
     retryBackoff: true,
     expireInSeconds: 600,
     retentionSeconds: 30 * DAY,
+  },
+  // One retry: the handler always starts the analysis itself, so a crash only delays it.
+  "transcript.final": {
+    retryLimit: 1,
+    retryDelay: 60,
+    retryBackoff: false,
+    expireInSeconds: 2_700,
+    retentionSeconds: 7 * DAY,
   },
 } as const satisfies Record<JobName, QueueSettings>;

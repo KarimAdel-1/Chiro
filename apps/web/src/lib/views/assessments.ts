@@ -48,6 +48,9 @@ export type AnswerView = {
   verdict: AnswerVerdict;
   human: { verdict: AnswerVerdict; note: string | null; by: string | null; at: string } | null;
   failed: boolean;
+  /** ADR-033: how much the interviewer helped, and what they supplied (null before v2). */
+  guidance: "none" | "light" | "substantial" | null;
+  interviewerSupplied: string;
 };
 
 export type CvCheckView = {

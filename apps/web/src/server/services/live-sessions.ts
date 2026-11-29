@@ -28,10 +28,13 @@ import {
   updateCaptureSettings,
   updateMediaAsset,
   getUserSummaries,
+  getInterview,
+  getRole,
+  listSegments,
   type InterviewSession,
   type Scope,
 } from "@ii/database";
-import { errors, type Role } from "@ii/shared";
+import { detectLanguage, errors, type Role } from "@ii/shared";
 import { buildKey } from "@ii/storage";
 import type {
   BriefingView,
@@ -340,6 +343,44 @@ async function requireRunnable(scope: Scope, sessionId: string): Promise<Intervi
   return s;
 }
 
+/** Tool and skill names in a requirement ("3+ years of Playwright or Cypress" → both). */
+const TERM = /\b[A-Z][A-Za-z0-9.+#/-]{1,30}\b/g;
+
+/**
+ * ADR-032: hints for live transcription. The languages: the role's, English, and Arabic or
+ * another language once the interview so far is clearly in it (tokens are renewed every few
+ * minutes, so a later token knows). The keywords: the role's tools and skills. In person, the
+ * microphone is in the room (far field).
+ */
+async function sttHints(scope: Scope, s: InterviewSession) {
+  const interview = await getInterview(scope, s.interviewId!, { kind: "all" });
+  const application = interview ? await getApplication(scope, interview.applicationId) : null;
+  const role = application ? await getRole(scope, application.jobRoleId) : null;
+  const requirements = application ? await listRequirements(scope, application.jobRoleId) : [];
+  const competencies = interview?.rubricVersionId
+    ? await listCompetencies(scope, [interview.rubricVersionId])
+    : [];
+  const said = (await listSegments(scope, s.id, { source: "live" }))
+    .slice(-40)
+    .map((x) => x.text ?? "")
+    .join(" ");
+  const heard = detectLanguage(said);
+  const spoken = [...new Set([role?.interviewLanguage ?? "en", "en", ...(heard ? [heard] : [])])];
+  // English alone isn't a hint worth giving: it would hold back a language not yet heard.
+  const languages = spoken.length > 1 ? spoken : undefined;
+  const keywords = [
+    ...new Set([
+      ...competencies.map((c) => c.name).filter((n) => n.length <= 40),
+      ...requirements.flatMap((r) => r.text.match(TERM) ?? []),
+    ]),
+  ].slice(0, 40);
+  return {
+    ...(languages ? { languages } : {}),
+    keywords,
+    farField: s.captureMode === "in_person",
+  };
+}
+
 export async function mintSessionToken(
   scope: Scope,
   sessionId: string,
@@ -358,7 +399,7 @@ export async function mintSessionToken(
   const minter = loadSttTokenMinter(getEnv());
   if (!minter) throw errors.aiNotConfigured();
   rateLimit(`stt:${s.id}`, 6, 60_000);
-  const token = await minter.mint({ channel }).catch(() => {
+  const token = await minter.mint({ channel, ...(await sttHints(scope, s)) }).catch(() => {
     throw errors.sttUnavailable();
   });
   await recordAudit(scope, {
@@ -445,7 +486,6 @@ export async function getSessionView(
 ): Promise<SessionView> {
   const s = await getSession(scope, sessionId);
   if (!s || s.kind !== "interview" || !s.interviewId) throw errors.notFound("Session");
-  const { getInterview } = await import("@ii/database");
   const visible = await getInterview(scope, s.interviewId, await interviewViewer(scope, role));
   if (!visible) throw errors.notFound("Session");
   const consent = s.consentId ? await getConsent(scope, s.consentId) : null;
@@ -479,7 +519,6 @@ export async function getSessionView(
 /* ------------------------------------------------------------------------- chunked upload */
 
 async function mediaPrefix(scope: Scope, s: InterviewSession, channel: MediaChannel) {
-  const { getInterview } = await import("@ii/database");
   const interview = await getInterview(scope, s.interviewId!, { kind: "all" });
   const app = interview ? await getApplication(scope, interview.applicationId) : null;
   if (!app) throw errors.notFound("Session");

@@ -552,6 +552,11 @@ export function matchClaims(
       if (!other || other.kind !== claim.kind || !similarSubject(other.subject, claim.subject))
         continue;
       if (normSubject(other.value) === normSubject(claim.value)) continue;
+      // The same moment said twice is not two statements (a claim re-extracted from the same
+      // line, or one quote inside the other).
+      const qa = normSubject(claim.quote);
+      const qb = normSubject(other.quote);
+      if (Math.abs(other.atMs - claim.atMs) < 1_000 || qa.includes(qb) || qb.includes(qa)) continue;
       const question = clashQuestion(
         { quote: claim.quote, atMs: claim.atMs },
         { quote: other.quote, atMs: other.atMs },

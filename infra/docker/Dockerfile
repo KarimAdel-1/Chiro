@@ -11,7 +11,7 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1
 
 RUN corepack enable && corepack prepare pnpm@12.18.0 --activate \
- && apt-get update && apt-get install -y --no-install-recommends ca-certificates tini \
+ && apt-get update && apt-get install -y --no-install-recommends ca-certificates tini ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

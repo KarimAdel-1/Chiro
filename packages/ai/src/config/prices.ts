@@ -51,3 +51,15 @@ export const SPEECH_PRICES_PER_MINUTE: Readonly<Record<string, number>> = Object
   "tts-1-hd": 0.03,
   fake: 0,
 });
+
+/**
+ * File transcription prices in USD per minute of audio (ADR-032). Source: OpenAI API pricing,
+ * checked 29 Nov 2026 (gpt-4o-transcribe $0.006/min; gpt-transcribe bills by duration, priced
+ * the same until a published price differs). Charged by the duration of the audio sent.
+ */
+export const TRANSCRIBE_PRICES_PER_MINUTE: Readonly<Record<string, number>> = Object.freeze({
+  "gpt-transcribe": 0.006,
+  "gpt-4o-transcribe": 0.006,
+  "gpt-4o-mini-transcribe": 0.003,
+  fake: 0,
+});

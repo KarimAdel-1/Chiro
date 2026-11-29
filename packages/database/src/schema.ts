@@ -1408,6 +1408,11 @@ export const transcriptSegments = pgTable(
     text: text("text"),
     originalText: text("original_text"),
     confidence: real("confidence"),
+    /**
+     * ADR-032: "live" while the interview runs; "recording" for the final transcript made from
+     * the recording afterwards. When a session has recording segments, they are its transcript.
+     */
+    source: text("source").notNull().default("live"),
     editedBy: uuid("edited_by").references(() => users.id, { onDelete: "set null" }),
     editedAt: timestamp("edited_at", { withTimezone: true }),
     purgedAt: timestamp("purged_at", { withTimezone: true }),
@@ -1418,6 +1423,7 @@ export const transcriptSegments = pgTable(
     unique("transcript_segments_session_seq").on(t.sessionId, t.seq),
     sessionFk("transcript_segments_session_fk", t),
     check("transcript_segments_times", sql`${t.startMs} >= 0 AND ${t.endMs} >= ${t.startMs}`),
+    check("transcript_segments_source", sql`${t.source} IN ('live', 'recording')`),
     index("transcript_segments_session_start_idx").on(t.sessionId, t.startMs),
   ],
 );
@@ -1856,6 +1862,10 @@ export const answerEvaluations = pgTable(
     right: text("right").notNull().default(""),
     missing: text("missing").notNull().default(""),
     confidence: text("confidence").notNull(),
+    /** ADR-033: how much the interviewer helped (none, light, substantial); null before v2. */
+    guidance: text("guidance"),
+    /** ADR-033: what the interviewer supplied (the hint, the concept, the answer). */
+    interviewerSupplied: text("interviewer_supplied").notNull().default(""),
     failed: boolean("failed").notNull().default(false),
     humanVerdict: answerVerdict("human_verdict"),
     humanNote: text("human_note"),
@@ -1865,6 +1875,10 @@ export const answerEvaluations = pgTable(
   (t) => [
     unique("answer_evaluations_workspace_id_id").on(t.workspaceId, t.id),
     unique("answer_evaluations_position").on(t.assessmentId, t.position),
+    check(
+      "answer_evaluations_guidance",
+      sql`${t.guidance} IS NULL OR ${t.guidance} IN ('none', 'light', 'substantial')`,
+    ),
     assessmentFk("answer_evaluations_assessment_fk", t),
     check(
       "answer_evaluations_source",

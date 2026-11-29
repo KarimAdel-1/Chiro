@@ -50,6 +50,12 @@ export type QaPair = {
   answerSegmentIds: string[];
   answerText: string;
   atMs: number;
+  /**
+   * ADR-033: the whole exchange, labelled line by line ([interviewer]/[candidate]), when the
+   * transcript was grouped into exchanges: the hints, rephrasing and explanations the
+   * interviewer gave are part of what is judged.
+   */
+  exchange?: string;
 };
 
 export const MAX_PAIRS = 30;
@@ -87,6 +93,67 @@ export function pairQuestions(segments: readonly CoreSegment[], max = MAX_PAIRS)
       atMs: q.segs[0]!.startMs,
     });
     i++; // the answer run is used
+  }
+  return pairs;
+}
+
+/* -------------------------------------------------------------------------------- exchanges */
+
+/** The lines the exchange grouping numbers: known speakers only, in order. */
+export function exchangeLines(segments: readonly CoreSegment[]): CoreSegment[] {
+  return [...segments]
+    .sort((a, b) => a.seq - b.seq)
+    .filter((s) => s.role !== "other" && s.text.trim());
+}
+
+export type ExchangeRange = {
+  start: number;
+  end: number;
+  kind: "question" | "small_talk" | "logistics" | "closing";
+};
+
+const EXCHANGE_CHARS = 5_000;
+
+/**
+ * ADR-033: question exchanges from the line ranges the `assessment.exchanges` agent returned.
+ * An exchange runs from a question to the line before the next one, so everything in between
+ * (the candidate's answer, the interviewer's hints, rephrasing, explanations and the answer
+ * after them) is judged together. The question is the interviewer's opening lines; the answer
+ * quotes may come from any candidate line of the exchange. Returns null when the ranges are not
+ * ordered, inside the transcript and apart (the caller falls back to `pairQuestions`).
+ */
+export function exchangePairs(
+  lines: readonly CoreSegment[],
+  ranges: readonly ExchangeRange[],
+  max = MAX_PAIRS,
+): QaPair[] | null {
+  let last = -1;
+  for (const r of ranges) {
+    if (r.start <= last || r.end < r.start || r.end >= lines.length) return null;
+    last = r.end;
+  }
+  const pairs: QaPair[] = [];
+  for (const r of ranges) {
+    if (r.kind !== "question" || pairs.length >= max) continue;
+    const segs = lines.slice(r.start, r.end + 1);
+    const firstAnswer = segs.findIndex((s) => s.role === "candidate");
+    if (firstAnswer < 0) continue;
+    const opening = segs.slice(0, firstAnswer).filter((s) => s.role === "interviewer");
+    const answers = segs.filter((s) => s.role === "candidate");
+    const question = opening.map((s) => s.text.trim()).join(" ");
+    const answer = answers.map((s) => s.text.trim()).join(" ");
+    let exchange = segs.map((s) => `[${s.role}] ${s.text.trim()}`).join("\n");
+    if (exchange.length > EXCHANGE_CHARS)
+      exchange = `${exchange.slice(0, EXCHANGE_CHARS * 0.7)}\n…\n${exchange.slice(-EXCHANGE_CHARS * 0.3)}`;
+    pairs.push({
+      index: pairs.length,
+      questionSegmentIds: opening.map((s) => s.id),
+      questionText: question.length > QUESTION_CHARS ? question.slice(-QUESTION_CHARS) : question,
+      answerSegmentIds: answers.map((s) => s.id),
+      answerText: answer.slice(0, ANSWER_CHARS),
+      atMs: segs[0]!.startMs,
+      exchange,
+    });
   }
   return pairs;
 }

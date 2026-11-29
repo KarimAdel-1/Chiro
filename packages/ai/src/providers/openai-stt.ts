@@ -10,8 +10,12 @@ export async function mintTranscriptionSecret(opts: {
   apiKey: string;
   model: string;
   seconds: number;
-  /** ADR-029: the interview's language (ISO 639-1), a hint that improves accuracy. */
-  language?: string;
+  /** ADR-029/032: the languages spoken (ISO 639-1), a hint that improves accuracy. */
+  languages?: string[];
+  /** ADR-032: words to expect (the role's tools and skills). */
+  keywords?: string[];
+  /** ADR-032: one microphone in a room picks up both voices from a distance. */
+  farField?: boolean;
 }): Promise<{ token: string; expiresAt: Date }> {
   const client = new OpenAI({ apiKey: opts.apiKey, maxRetries: 1, timeout: 10_000 });
   try {
@@ -22,14 +26,17 @@ export async function mintTranscriptionSecret(opts: {
         audio: {
           input: {
             format: { type: "audio/pcm", rate: 24_000 },
-            // No language given: the model detects what's spoken (ADR-029, work in the speaking
-            // language). A hint is passed only when the caller insists on one.
-            transcription: opts.language
-              ? { model: opts.model, languages: [opts.language] }
-              : { model: opts.model },
+            // No language given: the model detects what's spoken (ADR-029). With hints (ADR-032),
+            // the possible languages keep a filler from being written in an unrelated language,
+            // and the keywords keep tool names right.
+            transcription: {
+              model: opts.model,
+              ...(opts.languages?.length ? { languages: opts.languages } : {}),
+              ...(opts.keywords?.length ? { keywords: opts.keywords } : {}),
+            },
             // gpt-live-transcribe has no server VAD: the client commits after 500 ms of silence (D26).
             turn_detection: null,
-            noise_reduction: { type: "near_field" },
+            noise_reduction: { type: opts.farField ? "far_field" : "near_field" },
           },
         },
       },

@@ -497,7 +497,12 @@
     "flagged": "El revisor automático marcó estas líneas:",
     "confirmFirst": "Confirma antes todas las calificaciones",
     "approve": "Aprobar",
-    "approveReport": "Aprobar el informe"
+    "approveReport": "Aprobar el informe",
+    "guidance": {
+      "light": "Con una pista",
+      "substantial": "Guiada",
+      "supplied": "Lo aportó el entrevistador:"
+    }
   },
   "report": {
     "approved": "Aprobado",
@@ -726,7 +731,7 @@
     "seeded": "De ejemplo",
     "aiGenerated": "Generado por IA",
     "cites": "Cita la línea del CV en la que se basa",
-    "notAnalysed": "Aún sin analizar. La preparación compara el CV con cada requisito y cita la línea del CV en la que se basa.",
+    "notAnalysed": "Aún sin analizar. Kiviro compara el CV con cada requisito en cuanto lo lee y cita la línea del CV en la que se basa.",
     "analysing": "Analizando el CV frente a este puesto…",
     "starting": "Iniciando…",
     "again": "Analizar de nuevo",

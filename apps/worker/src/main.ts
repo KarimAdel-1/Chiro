@@ -2,6 +2,7 @@ import {
   createFakeLiveProvider,
   loadModelConfig,
   ModelConfigError,
+  OpenAiFileTranscriber,
   OpenAiProvider,
   startTracing,
   type ModelConfig,
@@ -40,6 +41,15 @@ if (env.AI_FAKE === "1") {
     ai = {
       provider: new OpenAiProvider({ apiKey: env.OPENAI_API_KEY }),
       models: loadModelConfig(process.env),
+      // ADR-032: the final transcript from the recording, when a file model is set.
+      ...(env.STT_MODEL_BATCH
+        ? {
+            transcriber: {
+              provider: new OpenAiFileTranscriber({ apiKey: env.OPENAI_API_KEY }),
+              model: env.STT_MODEL_BATCH,
+            },
+          }
+        : {}),
     };
   } catch (e) {
     console.error(e instanceof ModelConfigError ? e.message : "Invalid AI model configuration.");
@@ -60,6 +70,7 @@ const worker = await startWorker({
   },
   healthPort: env.WORKER_HEALTH_PORT,
   logger,
+  ffmpeg: env.FFMPEG_PATH,
 });
 
 const shutdown = async () => {

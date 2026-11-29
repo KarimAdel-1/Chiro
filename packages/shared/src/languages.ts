@@ -82,3 +82,14 @@ export function detectLanguage(text: string): InterviewLanguage | null {
   if (!best || best[1] < 2 || best[1] < (second?.[1] ?? 0) * 1.5) return null;
   return best[0];
 }
+
+/**
+ * D37 (owner, 29 Nov 2026): the language the AI writes in for the interviewer (live suggestions,
+ * the analysis). Arabic interviews are code-switched (the technical terms are English) and
+ * interviewers read English faster, so Arabic speech gets English. Others are followed.
+ */
+export function aiWritingLanguage(spoken: InterviewLanguage): InterviewLanguage;
+export function aiWritingLanguage(spoken: string): string;
+export function aiWritingLanguage(spoken: string): string {
+  return spoken === "ar" ? "en" : spoken;
+}

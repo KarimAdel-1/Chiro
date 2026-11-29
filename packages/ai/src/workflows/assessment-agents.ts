@@ -31,10 +31,16 @@ const EvaluatorInput = z.object({
       answer: z.string(),
       keyPoints: z.array(z.string()),
       keyPointSource: z.enum(["bank", "plan", "suggestion", "rubric"]),
+      /** ADR-033: the whole exchange, labelled line by line. */
+      exchange: z.string().optional(),
     }),
   ),
 });
 export type EvaluatorInput = z.infer<typeof EvaluatorInput>;
+
+/** ADR-033: how much the interviewer helped before the candidate's answer was complete. */
+export const GUIDANCE_LEVELS = ["none", "light", "substantial"] as const;
+export type GuidanceLevel = (typeof GUIDANCE_LEVELS)[number];
 
 export const EvaluatorOutput = z.object({
   answers: z
@@ -46,24 +52,87 @@ export const EvaluatorOutput = z.object({
         right: text(400),
         missing: text(400),
         confidence: z.enum(CONFIDENCE_LEVELS),
+        guidance: z.enum(GUIDANCE_LEVELS),
+        interviewerSupplied: text(300),
       }),
     )
     .max(8),
 });
 export type EvaluatorOutput = z.infer<typeof EvaluatorOutput>;
 
+/* ------------------------------------------------------------------------------- exchanges */
+
+const ExchangesInput = z.object({
+  roleTitle: z.string(),
+  lines: z.array(
+    z.object({ role: z.enum(["interviewer", "candidate"]), atMs: z.number(), text: z.string() }),
+  ),
+});
+export type ExchangesInput = z.infer<typeof ExchangesInput>;
+
+export const ExchangesOutput = z.object({
+  exchanges: z
+    .array(
+      z.object({
+        start: z.number().int().min(0),
+        end: z.number().int().min(0),
+        kind: z.enum(["question", "small_talk", "logistics", "closing"]),
+      }),
+    )
+    .max(80),
+});
+export type ExchangesOutput = z.infer<typeof ExchangesOutput>;
+
+const LINE_CHARS = 320;
+
+/**
+ * ADR-033: groups a finished interview's lines into exchanges, each a question and everything
+ * until the next one (answers, hints, rephrasing, explanations). Only line numbers come back.
+ */
+export const exchangesAgent: AgentDefinition<ExchangesInput, ExchangesOutput> = {
+  id: "assessment.exchanges",
+  version: 1,
+  description: "Groups an interview transcript into question exchanges, by line number.",
+  tier: "balanced",
+  prompt: { id: "assessment.exchanges", version: 1 },
+  input: ExchangesInput,
+  output: ExchangesOutput,
+  tools: [],
+  maxIterations: 1,
+  budget: { maxInputTokens: 45_000, maxOutputTokens: 4_000, maxCostUsd: 0.12 },
+  timeoutMs: 90_000,
+  retry: { maxAttempts: 2 },
+  permissions: [],
+  promptVariables: (i) => ({
+    role: i.roleTitle,
+    lines: {
+      id: "transcript-lines",
+      text: list(
+        i.lines.map((l, n) => {
+          const t = l.text.trim();
+          const clipped =
+            t.length > LINE_CHARS
+              ? `${t.slice(0, LINE_CHARS * 0.6)} … ${t.slice(-LINE_CHARS * 0.3)}`
+              : t;
+          return `${n} [${l.role}] ${clipped}`;
+        }),
+      ),
+    },
+  }),
+};
+
 export const answerEvaluatorAgent: AgentDefinition<EvaluatorInput, EvaluatorOutput> = {
   id: "assessment.answer_evaluator",
-  version: 1,
+  version: 2,
   description:
-    "Per question: correct, partially correct, incorrect, unclear or not applicable, with the answer quote.",
+    "Per question: correct, partially correct, incorrect, unclear or not applicable, with the answer quote and how much the interviewer helped.",
   tier: "advanced",
-  prompt: { id: "assessment.answers", version: 1 },
+  prompt: { id: "assessment.answers", version: 2 },
   input: EvaluatorInput,
   output: EvaluatorOutput,
   tools: [],
   maxIterations: 1,
-  budget: { maxInputTokens: 14_000, maxOutputTokens: 2_500, maxCostUsd: 0.12 },
+  budget: { maxInputTokens: 24_000, maxOutputTokens: 4_000, maxCostUsd: 0.16 },
   timeoutMs: 90_000,
   retry: { maxAttempts: 2 },
   permissions: [],
@@ -79,8 +148,9 @@ export const answerEvaluatorAgent: AgentDefinition<EvaluatorInput, EvaluatorOutp
         i.pairs.map((p) =>
           [
             `## pair ${p.index}`,
-            `question: ${p.question}`,
-            `answer: ${p.answer}`,
+            ...(p.exchange
+              ? [`question: ${p.question}`, `the whole exchange, in order:\n${p.exchange}`]
+              : [`question: ${p.question}`, `answer: ${p.answer}`]),
             p.keyPoints.length
               ? `what a good answer includes (from the ${p.keyPointSource === "bank" ? "company's question bank" : p.keyPointSource === "plan" ? "interview plan" : "live suggestion"}):\n${p.keyPoints.map((k) => `  - ${k}`).join("\n")}`
               : "what a good answer includes: none given (judge against the role's requirements)",
@@ -193,9 +263,11 @@ const assessorBase = {
 export const competencyAssessorAgent: AgentDefinition<AssessorInput, RatingOutput> = {
   ...assessorBase,
   id: "assessment.competency_assessor",
+  version: 2,
   description:
     "A proposed rubric level for one competency, with supporting and contradicting quotes.",
-  prompt: { id: "assessment.competency", version: 1 },
+  // ADR-033: evidence given only after the interviewer's help counts less.
+  prompt: { id: "assessment.competency", version: 2 },
 };
 
 export const communicationAssessorAgent: AgentDefinition<AssessorInput, RatingOutput> = {
@@ -478,6 +550,7 @@ export const comparisonAgent: AgentDefinition<ComparisonInput, ComparisonOutput>
 };
 
 export const ASSESSMENT_AGENTS = [
+  exchangesAgent,
   answerEvaluatorAgent,
   cvConsistencyAgent,
   competencyAssessorAgent,

@@ -497,7 +497,12 @@
     "flagged": "The checker flagged these lines:",
     "confirmFirst": "Confirm every rating first",
     "approve": "Approve",
-    "approveReport": "Approve report"
+    "approveReport": "Approve report",
+    "guidance": {
+      "light": "With a hint",
+      "substantial": "Guided",
+      "supplied": "Interviewer supplied:"
+    }
   },
   "report": {
     "approved": "Approved",
@@ -726,7 +731,7 @@
     "seeded": "Seeded",
     "aiGenerated": "AI generated",
     "cites": "Cites the CV line it relies on",
-    "notAnalysed": "Not analysed yet. Interview prep compares the CV with each requirement and cites the CV line it relies on.",
+    "notAnalysed": "Not analysed yet. Kiviro compares the CV with each requirement as soon as the CV is read, citing the CV line it relies on.",
     "analysing": "Analysing the CV against this role…",
     "starting": "Starting…",
     "again": "Analyse again",
