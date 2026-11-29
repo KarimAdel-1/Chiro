@@ -524,7 +524,7 @@ function AnswersPanel({
             ) : null}
             {x.quote ? (
               <blockquote className="mt-3 border-s-2 border-accent/50 ps-3 text-[13px] leading-relaxed text-muted">
-                &ldquo;{x.quote}&rdquo;
+                <bdi dir="auto">&ldquo;{x.quote}&rdquo;</bdi>
                 {transcriptHref ? (
                   <Link
                     href={`${transcriptHref}#session`}
@@ -742,7 +742,7 @@ function RatingCard({
                       )}
                     />
                     <span className="text-muted">
-                      &ldquo;{e.evidence.quote}&rdquo;
+                      <bdi dir="auto">&ldquo;{e.evidence.quote}&rdquo;</bdi>
                       {e.evidence.kind === "transcript" ? (
                         <span className="ms-1.5 text-[11px] text-subtle tabular-nums">
                           {mmss(e.evidence.atMs)}

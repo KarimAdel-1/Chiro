@@ -1193,7 +1193,7 @@ function CvText({ state, source }: { state: CvState; source: Extract<SourceRef, 
   return (
     <>
       <p className="mb-3 rounded-2xl bg-accent-soft/70 p-3 text-[12.5px]">
-        &ldquo;{source.quote}&rdquo;
+        <bdi dir="auto">&ldquo;{source.quote}&rdquo;</bdi>
       </p>
       <pre className="font-sans text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted">
         {span ? (
