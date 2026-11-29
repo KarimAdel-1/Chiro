@@ -479,6 +479,7 @@ export function SuggestionsPanel({
             {newest ? (
               <motion.span
                 key={newest}
+                data-echo={newest}
                 className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#9b3bd8]"
                 initial={{ scale: 1, opacity: 0.7 }}
                 animate={{ scale: 2.2, opacity: 0 }}

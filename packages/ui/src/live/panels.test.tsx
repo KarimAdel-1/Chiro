@@ -207,6 +207,22 @@ describe("SuggestionsPanel", () => {
 
 /* -------------------------------------------------------------------------------- coverage */
 
+describe("SuggestionsPanel echo ping (Kiroween)", () => {
+  it("pings for the newest question and again when another arrives", () => {
+    const { container, rerender } = render(
+      <SuggestionsPanel items={[]} labels={labels} onAction={vi.fn()} />,
+    );
+    expect(container.querySelector("[data-echo]")).toBeNull();
+    const first = suggestion(1);
+    rerender(<SuggestionsPanel items={[first]} labels={labels} onAction={vi.fn()} />);
+    expect(container.querySelector("[data-echo]")?.getAttribute("data-echo")).toBe(first.id);
+    const second = suggestion(2);
+    rerender(<SuggestionsPanel items={[first, second]} labels={labels} onAction={vi.fn()} />);
+    const pings = container.querySelectorAll("[data-echo]");
+    expect(pings[pings.length - 1]?.getAttribute("data-echo")).toBe(second.id);
+  });
+});
+
 describe("CoveragePanel", () => {
   it("counts covered rows, marks must-haves, and cycles a manual tick", () => {
     const onSet = vi.fn();
