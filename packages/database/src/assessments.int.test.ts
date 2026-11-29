@@ -485,7 +485,8 @@ describe("storing, reviewing and superseding", () => {
       cvChecks: [{ result: "contradicted" }],
       ratings: [{ proposedLevel: "meets" }, { failed: true, proposedLevel: "not_assessed" }],
       policyChecks: [{ result: "met" }],
-      scores: { draft: { score: 75 }, confirmed: null },
+      // ADR-030: the AI's ratings count straight away, so the confirmed score equals the draft.
+      scores: { draft: { score: 75 }, confirmed: { score: 75 } },
       report: { version: 1, status: "draft" },
     });
     const second = await inWs(A, (s) => insertAssessment(s, draft(A, session)));
@@ -500,7 +501,7 @@ describe("storing, reviewing and superseding", () => {
     });
   });
 
-  it("people's decisions sit next to the AI's; opens are recorded once; accept all fills the rest", async () => {
+  it("people's decisions sit next to the AI's; opens are recorded once; nothing is left to accept", async () => {
     const session = await interviewSession(A, "2026-11-24T09:00:00Z");
     const a = await inWs(A, (s) => insertAssessment(s, draft(A, session)));
     const d = (await inWs(A, (s) => getAssessmentDetail(s, a.id)))!;
@@ -516,7 +517,8 @@ describe("storing, reviewing and superseding", () => {
       }),
     );
     expect(changed).toMatchObject({ proposedLevel: "meets", confirmedLevel: "exceeds" });
-    expect(await inWs(A, (s) => acceptAllRatings(s, a.id, A.interviewerId))).toBe(1);
+    // ADR-030: every rating already holds the AI's level, so "accept all" has nothing to fill.
+    expect(await inWs(A, (s) => acceptAllRatings(s, a.id, A.interviewerId))).toBe(0);
     const after = (await inWs(A, (s) => getAssessmentDetail(s, a.id)))!;
     expect(after.ratings.find((r) => r.id === r2!.id)?.confirmedLevel).toBe("not_assessed");
     const v = await inWs(A, (s) =>
@@ -541,8 +543,9 @@ describe("storing, reviewing and superseding", () => {
     const a1 = await inWs(A, (s) => insertAssessment(s, draft(A, s1)));
     const a2 = await inWs(A, (s) => insertAssessment(s, draft(A, s2)));
     await inWs(A, (s) => upsertScore(s, a1, "confirmed", score(60)));
+    // The later session's assessment wins; its AI score (75) counts straight away (ADR-030).
     let map = await inWs(A, (s) => confirmedScoresForApplications(s, [A.applicationId]));
-    expect(map.get(A.applicationId)?.score).toBe(60);
+    expect(map.get(A.applicationId)?.score).toBe(75);
     await inWs(A, (s) => upsertScore(s, a2, "confirmed", score(80)));
     await inWs(A, (s) => upsertScore(s, a2, "confirmed", score(85)));
     map = await inWs(A, (s) => confirmedScoresForApplications(s, [A.applicationId]));

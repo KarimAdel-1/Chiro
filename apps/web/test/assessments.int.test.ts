@@ -275,8 +275,8 @@ describe("reviewing (FR-604, FR-611, Req 7.4, D11)", () => {
       body: { level: "exceeds", reason: "Two production examples with numbers." },
     });
     expect(ok.status).toBe(200);
-    // One of four weight units unconfirmed: coverage 75 %, score from the confirmed one only.
-    expect(ok.body.assessment.scores.confirmed).toMatchObject({ score: 100, coverage: 0.75 });
+    // ADR-030: the other rating already holds the AI's level ("exceeds"), so coverage is full.
+    expect(ok.body.assessment.scores.confirmed).toMatchObject({ score: 100, coverage: 1 });
     expect(ok.body.assessment.ratings[0]).toMatchObject({
       confirmed: "exceeds",
       proposed: "meets",
@@ -284,15 +284,7 @@ describe("reviewing (FR-604, FR-611, Req 7.4, D11)", () => {
     });
   });
 
-  it("approval needs every rating confirmed; accept all needs every rating opened", async () => {
-    const approve = await call(reportApprove.POST, {
-      as: W.members.interviewer,
-      method: "POST",
-      params: p(),
-      body: { revision: 1 },
-    });
-    expect(approve.status).toBe(409);
-    expect(approve.body.error.code).toBe("RATINGS_UNCONFIRMED");
+  it("every rating starts with the AI's level (ADR-030); accept all still needs every rating opened", async () => {
     const early = await call(ratingsAcceptAll.POST, {
       as: W.members.interviewer,
       method: "POST",

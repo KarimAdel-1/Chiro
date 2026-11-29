@@ -868,7 +868,7 @@ function ScorePanel({ a, confirmedCount }: { a: AssessmentView; confirmedCount: 
           ))}
         </ul>
       ) : null}
-      {d && a.mode === "review" && a.report?.status !== "approved" ? (
+      {d && !c && a.mode === "review" && a.report?.status !== "approved" ? (
         <div className="mt-5 flex items-center justify-between rounded-2xl border border-dashed border-accent/30 bg-accent-soft/50 px-4 py-3 text-[12.5px]">
           <span className="text-accent-strong">{t("draftScore")}</span>
           <span className="font-medium tabular-nums">{d.score ?? t("insufficient")}</span>

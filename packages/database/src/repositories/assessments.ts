@@ -161,20 +161,30 @@ export async function insertAssessment(scope: Scope, a: NewAssessment): Promise<
     await scope.tx
       .insert(cvConsistencyChecks)
       .values(a.cvChecks.map((x, position) => ({ ...base, ...x, position })));
+  // ADR-030: the AI's level counts as confirmed straight away (confirmedBy null = the AI); a
+  // person can still change it, with a reason, until the report is approved.
+  const now = new Date();
   if (a.ratings.length)
-    await scope.tx
-      .insert(competencyRatings)
-      .values(a.ratings.map((x, position) => ({ ...base, ...x, position })));
+    await scope.tx.insert(competencyRatings).values(
+      a.ratings.map((x, position) => ({
+        ...base,
+        ...x,
+        position,
+        confirmedLevel: x.proposedLevel,
+        confirmedAt: now,
+      })),
+    );
   if (a.policyChecks.length)
     await scope.tx
       .insert(policyChecks)
       .values(a.policyChecks.map((x, position) => ({ ...base, ...x, position })));
-  await scope.tx.insert(candidateScores).values({
-    ...base,
-    applicationId: a.applicationId,
-    kind: "draft",
-    ...a.draftScore,
-  });
+  for (const kind of ["draft", "confirmed"] as const)
+    await scope.tx.insert(candidateScores).values({
+      ...base,
+      applicationId: a.applicationId,
+      kind,
+      ...a.draftScore,
+    });
   await scope.tx.insert(assessmentReports).values({
     ...base,
     version: 1,
