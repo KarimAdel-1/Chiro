@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { keywordEcho, liveSpeaker, mapTurns, timeTurns } from "./transcript-final";
+import {
+  keywordEcho,
+  liveSpeaker,
+  mapTurns,
+  timeTurns,
+  transcriptBudgetUsd,
+} from "./transcript-final";
 
 describe("final transcript (ADR-032)", () => {
   const piece =
@@ -68,5 +74,14 @@ describe("final transcript (ADR-032)", () => {
       [10_000, 13_000],
       [13_000, 20_000],
     ]);
+  });
+});
+
+describe("final transcript budget", () => {
+  it("follows the audio's length, capped at the workflow's budget", () => {
+    const min = (m: number) => [{ startMs: 0, endMs: m * 60_000 }];
+    expect(transcriptBudgetUsd(min(12))).toBe(0.61);
+    expect(transcriptBudgetUsd(min(60))).toBe(2.05);
+    expect(transcriptBudgetUsd(min(200))).toBe(3);
   });
 });

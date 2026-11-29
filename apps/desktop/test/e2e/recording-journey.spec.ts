@@ -34,7 +34,8 @@ const DIR = process.env.RECORDINGS_DIR ?? "";
 const ONLY = process.env.RECORDINGS_ONLY?.split(",");
 
 test.skip(process.env.KIVIRO_E2E_RECORDINGS !== "1", "paid: KIVIRO_E2E_RECORDINGS=1");
-test.describe.configure({ mode: "serial" });
+// Each recording stands alone: one failing doesn't skip the rest.
+test.describe.configure({ mode: "default" });
 
 async function signedIn(browser: Browser, email: string): Promise<BrowserContext> {
   const ctx = await browser.newContext({ baseURL: BASE });
@@ -159,7 +160,11 @@ for (const file of files) {
         .poll(() => readFile(urlFile, "utf8").catch(() => ""), { timeout: 30_000 })
         .toMatch(/\/desktop\/sign-in\?/);
       const web = await interviewer.newPage();
-      await web.goto(await readFile(urlFile, "utf8"), { timeout: 300_000 });
+      // One retry: on a long run the first load can stall while the machine is busy.
+      const signInUrl = await readFile(urlFile, "utf8");
+      await web
+        .goto(signInUrl, { timeout: 120_000 })
+        .catch(() => web.goto(signInUrl, { timeout: 180_000 }));
       const deepLink = await web
         .locator('a[href^="kiviro://auth"]')
         .first()
@@ -225,7 +230,9 @@ for (const file of files) {
       await shot(dash, `${name}-review`);
       if (state === "ready") {
         const text = await dash.locator("body").innerText();
-        result.score = (text.match(/Confirmed score[\s\S]{0,80}?\b(\d{1,3})\b/) ?? [])[1] ?? null;
+        // The ring's value, after "n of m ratings confirmed" (a number or "Insufficient evidence").
+        result.score =
+          (text.match(/ratings confirmed\s+(\d{1,3}|Insufficient evidence)/) ?? [])[1] ?? null;
         result.answersJudged = (
           text.match(/\b(Correct|Partially correct|Incorrect|Unclear|Not applicable)\b/g) ?? []
         ).length;

@@ -434,6 +434,16 @@ export function transcriptFinalWorkflow(deps: Deps): AnyWorkflowDefinition {
 export type FinalTranscriptResult =
   ({ ok: true; costUsd: number } & FinalTranscriptOutput) | { ok: false; code: string };
 
+/**
+ * What a final transcript may cost: $0.25 plus $0.03 a minute of audio (transcription is
+ * about $0.006 a minute; the speaker split takes the rest), at most the workflow's $3.
+ * Measured: an 18-minute interview cost $0.19, a 12-minute one $0.13.
+ */
+export function transcriptBudgetUsd(pieces: readonly { startMs: number; endMs: number }[]): number {
+  const minutes = pieces.reduce((n, p) => n + (p.endMs - p.startMs), 0) / 60_000;
+  return Math.min(TRANSCRIPT_FINAL_BUDGET_USD, Math.round((0.25 + minutes * 0.03) * 100) / 100);
+}
+
 /** Start the run (budget and workspace limits checked), transcribe and split, finish the run. */
 export async function finalTranscript(
   runner: WorkflowRunner,
@@ -442,24 +452,23 @@ export async function finalTranscript(
   input: FinalTranscriptInput,
   signal: AbortSignal = new AbortController().signal,
 ): Promise<FinalTranscriptResult> {
+  // The reservation follows the audio (transcription by the minute, plus the speaker split), so
+  // a short interview doesn't hold back the workspace's daily allowance.
+  const budgetUsd = transcriptBudgetUsd(input.pieces);
   let run;
   try {
     run = await runner.startLive(
       workspace,
       "transcript.final",
       { sessionId },
-      { idempotencyKey: `transcript.final:${sessionId}:${Date.now()}` },
+      { idempotencyKey: `transcript.final:${sessionId}:${Date.now()}`, budgetUsd },
     );
   } catch (err) {
     if (isAiError(err)) return { ok: false, code: err.code };
     throw err;
   }
   try {
-    const out = (await run.invoke(
-      input,
-      signal,
-      TRANSCRIPT_FINAL_BUDGET_USD,
-    )) as FinalTranscriptOutput;
+    const out = (await run.invoke(input, signal, budgetUsd)) as FinalTranscriptOutput;
     const { actualCostUsd } = await run.finish("succeeded");
     return { ok: true, costUsd: actualCostUsd, ...out };
   } catch (err) {
