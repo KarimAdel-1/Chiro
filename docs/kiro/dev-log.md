@@ -864,3 +864,25 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 - **ADR-030:** the AI's ratings count as the score straight away; people can change any rating (with a reason) and still approve the report.
 - **Voice journey (paid, about $0.60):** `apps/desktop/test/e2e/voice-journey.spec.ts` plays a generated, mixed English/Spanish/Arabic interview into the real desktop app (Chromium's fake microphone, and in development a WAV for the call's audio), through real transcription, the live copilot, the worker's analysis, approval and the PDF. In person and video call both pass.
 - **Bugs it found, fixed:** suggestions stayed in the earlier language after a switch (now the last turn decides); repeated gap questions for the same requirement; the desktop's source chips named only must-haves; the report safety check refused a whole analysis when the model skipped one verdict (now batches of 20 and one more try, still fail closed); a missing local migration; four garbled English strings. UX: the live rooms fit the window with new questions scrolled into view, "Mark asked", the dashboard schedule jumps to the next day with interviews, the report renders without waiting for scroll.
+
+### 2026-11-29 · Real recordings: the final transcript, guided answers, English suggestions for Arabic
+
+- **Recordings (paid, owner-requested):** `apps/desktop/test/e2e/recording-journey.spec.ts` plays real interview recordings in person through the desktop app, with no key presses. One Creative Commons HR clip (5 min) and the owner's own Arabic technical interview (18 min, Egyptian Arabic with English terms) passed end to end: transcript, suggestions, analysis, score, approval, PDF. Recordings are never committed.
+- **What the Arabic run showed:** the live transcript was poor. Short fillers came out in Vietnamese, Japanese or Hindi, English terms were garbled, there was no punctuation, and many lines had no speaker. Suggestions came out in Arabic, and one "to clarify" card compared a sentence with itself.
+- **ADR-032, the final transcript:**
+  - After the interview, the worker transcribes the recording again: `gpt-transcribe`, in pieces of 20 to 45 s cut at pauses.
+  - In person, an agent marks the speaker changes. Only its cut points are used, so the words stay exactly as transcribed.
+  - Model probe on 2 minutes: `gpt-transcribe` was word for word; `gpt-4o-transcribe` lost punctuation; the diarize model wrote the English terms in Arabic letters.
+  - Result on the Arabic interview: word for word, English terms kept, interviewer and candidate turns right, the interviewer's hints and explanations labelled as theirs. About $0.19.
+  - Two problems found and fixed on the way: pieces were translated into English when English was listed first, and one near-silent piece came back as the keyword list.
+- **ADR-033, guided answers:**
+  - The transcript is grouped into question exchanges, and answers are judged with the interviewer's help in view.
+  - On the Arabic interview, the answers given unaided (BDD, Cypress tabs, flaky tests) were correct with no guidance. Where the interviewer named getByRole and getByText, supplied the overlapping-element cause, or suggested parallel execution, the answer was marked "Guided" and capped at partially correct.
+- **D37:** live suggestions and the analysis are in English when the interview is Arabic.
+- **Live transcription:** hints for the languages and the role's tool names, plus far-field noise reduction in person.
+- **Also:**
+  - CVs are analysed as soon as the candidate is tied to a job.
+  - Text fields share one custom focus style.
+  - Scroll stays inside cards.
+  - A regex with stray control characters would have sent no keywords; caught by lint.
+- **Checks:** AI suite 282 passing (new: transcript-final helpers, exchange pairing), typechecks for every package, migrations 0018–0020 applied locally.
