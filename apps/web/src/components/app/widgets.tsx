@@ -231,12 +231,9 @@ export function ScheduleWidget({
         })}
       </div>
 
-      {/* Long words in some languages ("Comportemental") would push past the card: the row
-          scrolls sideways inside it instead. */}
-      <div
-        data-lenis-prevent
-        className="mt-5 flex min-w-0 gap-4 overflow-x-auto overscroll-x-contain border-b border-line text-[12.5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
+      {/* Long words in some languages ("Comportemental") don't fit one row: the tabs wrap
+          onto a second line instead of running past the card. */}
+      <div className="mt-5 flex min-w-0 flex-wrap gap-x-4 gap-y-1 border-b border-line text-[12.5px]">
         {[null, ...kinds].map((k) => (
           <button
             key={k ?? "all"}
