@@ -320,3 +320,8 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 
 **Date:** 29 November 2026.
 **Decision:** the candidates page has a List and a Board view (`?view=board`). The board has one column per stage and a card per application, dragged with `@dnd-kit/core` (MIT; mouse, touch and keyboard). A move is shown at once, sent to the same API as the "Move stage" dialog, and undone if refused. The role form asks for the title, job description and interview language; team, level, location, salary, status (now "open" by default) and hiring managers are under "More details". A new role with a job description starts its AI scorecard draft straight away.
+
+## D39 — Reports aren't held back for approval · Accepted
+
+**Date:** 29 November 2026 (the owner: evaluate interviews and produce reports automatically, without mandatory approval).
+**Decision:** the AI's report is there for everyone with access as soon as the analysis is stored, hiring managers included. The reports list, the review page and the PDF show it marked "AI report · not reviewed yet" until a person approves it. Approving stays one optional click that signs the report off and freezes it. People can still change verdicts and ratings (ADR-030) and edit the report.

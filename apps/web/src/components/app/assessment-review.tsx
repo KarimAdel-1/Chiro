@@ -1046,7 +1046,7 @@ function ReportPanel({
     <ReportDocument
       m={m}
       pdfHref={
-        r.status === "approved" && !a.practice && a.interviewId
+        !a.practice && a.interviewId
           ? `/api/v1/workspaces/${workspaceId}/interviews/${a.interviewId}/report-pdf`
           : null
       }

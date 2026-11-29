@@ -460,7 +460,8 @@ describe("the report document (D16, D17)", () => {
     ).toBeTruthy();
     // A draft: the proposed level stands in (7.5 for Meets), marked as a proposal; no PDF yet.
     expect(within(doc).getByTitle("Proposed, not confirmed yet").textContent).toBe("7.5");
-    expect(within(doc).queryByRole("link", { name: /Download PDF/ })).toBeNull();
+    // D39: a report not yet approved can be downloaded too; the document says it isn't reviewed.
+    expect(within(doc).queryByRole("link", { name: /Download PDF/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Edit/ })).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
   });

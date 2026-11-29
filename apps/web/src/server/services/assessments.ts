@@ -164,8 +164,9 @@ async function toView(scope: Scope, d: AssessmentDetail, mode: Mode): Promise<As
     (await listCompetencies(scope, [d.assessment.rubricVersionId])).map((c) => [c.id, c.anchors]),
   );
   const opened = new Set(d.assessment.openedRatingIds);
-  // In read mode the report shown is the latest approved version.
-  const report = review ? d.report : d.report?.status === "approved" ? d.report : null;
+  // D39: the AI's report is there for everyone with access as soon as it's written; approval
+  // is optional (a person signs it off and freezes it), and the report says which it is.
+  const report = d.report;
   let consent: AssessmentView["consent"] = null;
   const session = await getSession(scope, d.assessment.sessionId);
   if (session?.consentId) {
@@ -575,17 +576,16 @@ export type ReportListItem = {
 /** The Reports screen (task 6.3): reviewers see drafts; hiring managers approved ones (D7). */
 export async function listReportItems(scope: Scope, role: Role): Promise<ReportListItem[]> {
   const viewer = await interviewViewer(scope, role);
-  const readOnly = role === "hiring_manager";
-  const rows = await listReports(scope, viewer, { approvedOnly: readOnly });
+  // D39: hiring managers see AI reports too, marked as not reviewed until someone approves.
+  const rows = await listReports(scope, viewer, { approvedOnly: false });
   return rows.map((r) => ({
     assessmentId: r.assessmentId,
     interviewId: r.interviewId,
     candidateName: r.candidateName,
     roleTitle: r.roleTitle,
-    // Hiring managers see the approved version even while a newer draft exists.
-    status: readOnly ? "approved" : r.reportStatus,
+    status: r.reportStatus,
     version: r.version,
-    summary: readOnly && r.reportStatus !== "approved" ? "" : r.summary,
+    summary: r.summary,
     updatedAt: r.updatedAt.toISOString(),
     confirmedScore: r.confirmedScore,
   }));

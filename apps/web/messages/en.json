@@ -487,7 +487,7 @@
   },
   "report": {
     "approved": "Approved",
-    "draft": "Draft",
+    "draft": "AI report · not reviewed yet",
     "badge": "Interview report",
     "download": "Download PDF",
     "title": "Interview Evaluation Report",

@@ -7,10 +7,9 @@ import { getSessionAssessment } from "./assessments";
 import { getInterviewDetail } from "./interviews";
 
 /**
- * The approved interview report as a PDF (spec 03 D16). Same access as the review page
- * (`getSessionAssessment`: assigned interviewers, recruiters and owners; hiring managers see
- * approved reports only), and only an approved report is exported: the PDF is the document that
- * leaves the app, so it never carries an unconfirmed draft.
+ * The interview report as a PDF (spec 03 D16). Same access as the review page
+ * (`getSessionAssessment`). D39: reports aren't held back for approval; a report no person has
+ * approved yet says so on every page.
  */
 export async function loadReportPdf(
   scope: Scope,
@@ -24,7 +23,8 @@ export async function loadReportPdf(
   if (!latest) throw errors.notFound("Report");
   const payload = await getSessionAssessment(scope, role, latest.id);
   const a: AssessmentView | null = payload.assessment;
-  if (!a || a.practice || a.report?.status !== "approved") throw errors.notFound("Approved report");
+  // D39: any current report exports; the PDF says whether a person has approved it.
+  if (!a || a.practice || !a.report) throw errors.notFound("Report");
   return reportPdfModel(a, {
     candidateName: detail.context.candidateName,
     roleTitle: detail.context.roleTitle,

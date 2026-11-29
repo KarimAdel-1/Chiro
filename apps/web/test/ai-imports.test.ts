@@ -16,6 +16,14 @@ const ALLOWED = new Set([
   "@ii/ai/assessment",
 ]);
 
+/**
+ * ADR-034: Ask Copilot's route is the one place the gateway loads in the web app, and only
+ * lazily (`await import`), so no other page or route pays for it.
+ */
+const LAZY_ONLY: Record<string, RegExp> = {
+  "@ii/ai/assistant": /[\\/]api[\\/]v1[\\/]workspaces[\\/]\[workspaceId\][\\/]assistant[\\/]route\.ts$/,
+};
+
 async function files(dir: string): Promise<string[]> {
   const out: string[] = [];
   for (const e of await readdir(dir, { withFileTypes: true })) {
@@ -32,8 +40,10 @@ describe("@ii/ai imports in the web app", () => {
     const bad: string[] = [];
     for (const f of await files(root)) {
       const text = await readFile(f, "utf8");
-      for (const m of text.matchAll(/(?:from|import\()\s*["']((?:@ii\/ai|openai)[^"']*)["']/g)) {
-        if (!ALLOWED.has(m[1]!)) bad.push(`${f}: ${m[1]}`);
+      for (const m of text.matchAll(/(from|import\()\s*["']((?:@ii\/ai|openai)[^"']*)["']/g)) {
+        const lazy = LAZY_ONLY[m[2]!];
+        if (lazy && m[1] === "import(" && lazy.test(f)) continue;
+        if (!ALLOWED.has(m[2]!)) bad.push(`${f}: ${m[2]}`);
       }
     }
     expect(bad).toEqual([]);
