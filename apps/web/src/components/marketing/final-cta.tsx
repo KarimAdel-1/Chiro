@@ -4,7 +4,7 @@ import { ButtonLink, Container } from "../ui";
 
 /**
  * Closing call to action, shared by every public page: a frosted card filled with an interactive
- * dot grid that lights up in the Kiviro colours around the pointer; the message sits in a gap in
+ * dot grid that lights up in the Chiro colours around the pointer; the message sits in a gap in
  * the middle.
  */
 export function FinalCta({

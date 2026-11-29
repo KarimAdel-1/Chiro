@@ -1,9 +1,9 @@
 {
   "name": "@ii/desktop",
-  "productName": "Kiviro",
+  "productName": "Chiro",
   "version": "0.1.0",
   "private": true,
-  "description": "Kiviro desktop app (spec 06): briefing, consent, capture and the live copilot.",
+  "description": "Chiro desktop app (spec 06): briefing, consent, capture and the live copilot.",
   "license": "MIT",
   "type": "module",
   "main": "dist/main.cjs",

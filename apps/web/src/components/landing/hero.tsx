@@ -33,7 +33,7 @@ export function Hero() {
           className="w-full sm:ml-[42%] sm:w-[58%] lg:ml-[46%] lg:w-[50%]"
         >
           <h1 id="hero-title" className="sr-only">
-            Kiviro: the interview copilot for teams that hire with evidence
+            Chiro: the interview copilot for teams that hire with evidence
           </h1>
           <RevealWords
             as="p"
@@ -48,7 +48,7 @@ export function Hero() {
       <Container className="relative grid grid-cols-2 items-end gap-x-6 gap-y-4 pb-7 sm:grid-cols-[1fr_1.1fr_1fr]">
         <FadeIn trigger="mount" delay={2.1} y={6}>
           <p className="text-[11px] font-medium tracking-[0.02em] text-ink/80 uppercase">
-            © 2026 Kiviro
+            © 2026 Chiro
           </p>
         </FadeIn>
         <FadeIn

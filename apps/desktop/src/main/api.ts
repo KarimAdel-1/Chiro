@@ -44,7 +44,7 @@ export function createApiClient(opts: {
         redirect: "error",
       });
     } catch {
-      throw new ApiError(0, "NETWORK", "Can't reach Kiviro. Check your connection.");
+      throw new ApiError(0, "NETWORK", "Can't reach Chiro. Check your connection.");
     }
     const json = (await res.json().catch(() => null)) as {
       error?: { code?: string; message?: string };

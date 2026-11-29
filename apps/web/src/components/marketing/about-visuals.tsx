@@ -50,7 +50,7 @@ function Float({
 
 const chip = "rounded-[16px] border border-white/90 bg-white/90 px-3 py-2.5 backdrop-blur-xl";
 
-/** The Kiviro mark at the centre, with the moments that matter to us floating around it. */
+/** The Chiro mark at the centre, with the moments that matter to us floating around it. */
 export function AboutHeroVisual() {
   return (
     <div
@@ -63,7 +63,7 @@ export function AboutHeroVisual() {
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.8, ease: EASE_OUT, delay: 0.5 }}
       >
-        <LogoMark className="h-14 w-14 sm:h-16 sm:w-16" />
+        <LogoMark className="h-14 w-24 sm:h-16 sm:w-28" />
       </motion.div>
 
       <Float className="top-[9%] left-[6%]" delay={0.8}>

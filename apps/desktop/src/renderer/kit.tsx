@@ -1,4 +1,5 @@
 import { cx } from "@ii/ui/live";
+import { PixelBat } from "@ii/ui";
 import type { ComponentProps, ReactNode } from "react";
 
 /** Buttons and small pieces in the dashboard's style (ink pills, white secondary pills). */
@@ -46,7 +47,7 @@ export function Notice({
 }
 
 export function LogoMark({ className }: { className?: string }) {
-  return <img src="mark.png" alt="" aria-hidden="true" className={cx("h-6 w-6", className)} />;
+  return <PixelBat className={cx("h-6 w-9", className)} />;
 }
 
 export function AiLabel() {

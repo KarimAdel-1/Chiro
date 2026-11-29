@@ -1,4 +1,4 @@
-# Deploying Kiviro on a VPS
+# Deploying Chiro on a VPS
 
 One Linux server runs everything with Docker Compose. Caddy gets HTTPS certificates automatically. About 30 minutes, most of it waiting for the first build.
 

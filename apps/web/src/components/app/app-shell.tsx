@@ -70,9 +70,9 @@ export async function AppShell({
       <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas">
         <div className="mx-auto flex h-16 max-w-[1560px] items-center gap-3 px-4 sm:px-6 md:h-[76px]">
           <Link href={base} className="flex shrink-0 items-center gap-2" title={workspace.name}>
-            <LogoMark className="h-7 w-7" />
+            <LogoMark className="h-7 w-10" />
             <span className="text-[17px] font-semibold tracking-[-0.035em] md:hidden lg:inline">
-              Kiviro
+              Chiro
             </span>
           </Link>
 

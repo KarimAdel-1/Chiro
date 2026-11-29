@@ -112,7 +112,7 @@
     "notSignedIn": "Pas encore connectée",
     "signingOut": "Déconnexion…",
     "signOut": "Déconnecter l'application de bureau",
-    "open": "Ouvrir Kiviro",
+    "open": "Ouvrir Chiro",
     "askOwner": "Demandez l’application de bureau au propriétaire de votre espace."
   },
   "interviews": {
@@ -160,8 +160,8 @@
     "inProgress": "En cours",
     "syncing": "Synchronisation",
     "briefing": "Briefing",
-    "startTitle": "Ouvre l'application de bureau Kiviro dans un nouvel onglet",
-    "startLabel": "Démarrer dans l'application Kiviro : {name} (ouvre un nouvel onglet)",
+    "startTitle": "Ouvre l'application de bureau Chiro dans un nouvel onglet",
+    "startLabel": "Démarrer dans l'application Chiro : {name} (ouvre un nouvel onglet)",
     "start": "Démarrer",
     "failed": "Échec",
     "failure": {
@@ -551,9 +551,9 @@
     "interviewers": "Recruteurs",
     "rubric": "Grille",
     "version": "Version {v}",
-    "openInKiviro": "Ouvrir dans Kiviro",
-    "startInKiviro": "Démarrer dans Kiviro",
-    "opensApp": "Ouvre l'application Kiviro dans un nouvel onglet ; elle enregistre à côté de votre appel",
+    "openInKiviro": "Ouvrir dans Chiro",
+    "startInKiviro": "Démarrer dans Chiro",
+    "opensApp": "Ouvre l'application Chiro dans un nouvel onglet ; elle enregistre à côté de votre appel",
     "cancelled": "Cet entretien a été annulé. Son plan reste ici pour référence.",
     "session": "Session",
     "started": "Début",
@@ -732,7 +732,7 @@
     "seeded": "Exemple",
     "aiGenerated": "Généré par l'IA",
     "cites": "Cite la ligne du CV sur laquelle il s'appuie",
-    "notAnalysed": "Pas encore analysé. Kiviro compare le CV à chaque exigence dès qu'il l'a lu, en citant la ligne du CV sur laquelle il s'appuie.",
+    "notAnalysed": "Pas encore analysé. Chiro compare le CV à chaque exigence dès qu'il l'a lu, en citant la ligne du CV sur laquelle il s'appuie.",
     "analysing": "Analyse du CV pour ce poste…",
     "starting": "Démarrage…",
     "again": "Analyser à nouveau",
@@ -948,7 +948,7 @@
     "salary": "Fourchette de salaire",
     "status": "Statut",
     "language": "Langue de l'entretien",
-    "languageHint": "Kiviro rédige les plans, les suggestions en direct et les rapports dans cette langue.",
+    "languageHint": "Chiro rédige les plans, les suggestions en direct et les rapports dans cette langue.",
     "description": "Description du poste",
     "hiringManagers": "Responsables du recrutement",
     "noHm": "Aucun membre n'a encore le rôle de responsable du recrutement. Invitez-en un dans les paramètres.",
@@ -1248,7 +1248,7 @@
     "crumb": "Comparer",
     "title": "Comparer les candidats · {role}",
     "metaTitle": "Comparer les candidats",
-    "subtitle": "Notes confirmées uniquement, dans l'ordre choisi. Kiviro ne classe jamais les candidats et n'en choisit aucun ; c'est votre équipe qui décide.",
+    "subtitle": "Notes confirmées uniquement, dans l'ordre choisi. Chiro ne classe jamais les candidats et n'en choisit aucun ; c'est votre équipe qui décide.",
     "summarise": "Résumer les différences",
     "summarising": "Résumé en cours…",
     "competencyWeight": "Compétence · poids",
@@ -1395,11 +1395,11 @@
     "copy": "Copier la ligne d'avis"
   },
   "launch": {
-    "metaTitle": "Ouvrir dans Kiviro",
-    "title": "Ouverture de Kiviro pour cet entretien",
-    "body": "Votre navigateur demande d'ouvrir l'application Kiviro : choisissez <b>Ouvrir Kiviro</b>. L'application enregistre l'entretien et fait tourner le copilote à côté de votre visioconférence.",
-    "open": "Ouvrir Kiviro",
-    "opened": "Kiviro devrait maintenant être ouvert. Vous pouvez fermer cet onglet.",
+    "metaTitle": "Ouvrir dans Chiro",
+    "title": "Ouverture de Chiro pour cet entretien",
+    "body": "Votre navigateur demande d'ouvrir l'application Chiro : choisissez <b>Ouvrir Chiro</b>. L'application enregistre l'entretien et fait tourner le copilote à côté de votre visioconférence.",
+    "open": "Ouvrir Chiro",
+    "opened": "Chiro devrait maintenant être ouvert. Vous pouvez fermer cet onglet.",
     "missingAsk": "Rien ne se passe ? L'application n'est peut-être pas installée. Demandez le lien de téléchargement au propriétaire de votre espace de travail.",
     "waiting": "En attente de votre navigateur…",
     "back": "Retour à l'entretien"
@@ -1540,10 +1540,10 @@
   },
   "desktopSignIn": {
     "invalidTitle": "Ce lien de connexion n’est pas valide",
-    "invalidBody": "Recommencez la connexion depuis l’application de bureau Kiviro.",
-    "opening": "Ouverture de l’application Kiviro…",
+    "invalidBody": "Recommencez la connexion depuis l’application de bureau Chiro.",
+    "opening": "Ouverture de l’application Chiro…",
     "body": "Connecté en tant que {email}. Si rien ne se passe, ouvrez l’application avec le bouton ci-dessous. Le lien fonctionne une fois, pendant une minute.",
-    "open": "Ouvrir Kiviro"
+    "open": "Ouvrir Chiro"
   },
   "apiErrors": {
     "UNAUTHENTICATED": "Connectez-vous pour continuer.",
@@ -1594,7 +1594,7 @@
     "REPORT_STALE": "Le rapport a changé. La dernière version est affichée.",
     "REPORT_APPROVED": "Ce rapport est approuvé et ne peut pas être modifié.",
     "INTERNAL": "Une erreur s’est produite de notre côté. Réessayez dans un instant.",
-    "NETWORK": "Impossible de joindre Kiviro. Vérifiez votre connexion et réessayez."
+    "NETWORK": "Impossible de joindre Chiro. Vérifiez votre connexion et réessayez."
   },
   "personaCv": {
     "view": "Voir le CV",

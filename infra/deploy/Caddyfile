@@ -1,4 +1,4 @@
-# HTTPS for Kiviro (certificates from Let's Encrypt, renewed automatically).
+# HTTPS for Chiro (certificates from Let's Encrypt, renewed automatically).
 # DOMAIN and ACME_EMAIL come from infra/deploy/.env.production through compose.prod.yml.
 {
 	email {$ACME_EMAIL}

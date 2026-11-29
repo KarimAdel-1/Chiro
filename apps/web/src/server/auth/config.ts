@@ -24,7 +24,7 @@ export type AuthDeps = {
 
 export function createAuth(deps: AuthDeps) {
   return betterAuth({
-    appName: "Kiviro",
+    appName: "Chiro",
     baseURL: deps.baseURL,
     secret: deps.secret,
     trustedOrigins: [deps.appUrl],

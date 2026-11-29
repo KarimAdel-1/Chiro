@@ -1,4 +1,4 @@
-# Kiviro on one Linux server (ADR-002 update: Ubuntu VPS + Docker Compose + Caddy).
+# Chiro on one Linux server (ADR-002 update: Ubuntu VPS + Docker Compose + Caddy).
 # Everything is driven by infra/deploy/.env.production (made by infra/deploy/setup.sh):
 #   docker compose -f infra/docker/compose.prod.yml --env-file infra/deploy/.env.production up -d --build
 # Only Caddy is reachable from outside (ports 80 and 443). Guide: docs/deploy/vps.md

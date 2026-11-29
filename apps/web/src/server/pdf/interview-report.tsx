@@ -19,7 +19,7 @@ import { join } from "node:path";
 import type { ReportPdfModel } from "@/lib/report-pdf-model";
 
 /**
- * The interview report PDF in Kiviro's design (spec 03 D16): Geist, the ribbon mark, the aurora
+ * The interview report PDF in Chiro's design (spec 03 D16): Geist, the ribbon mark, the aurora
  * strip, cards on the canvas tone and the accent violet (tokens from packages/ui/src/theme.css).
  * Content follows the hiring team's report template section by section.
  */
@@ -64,7 +64,7 @@ function registerFonts() {
   Font.registerHyphenationCallback((word) => [word]);
   fontsReady = true;
 }
-const mark = () => readFileSync(join(process.cwd(), "src", "assets", "kiviro-mark-128.png"));
+const mark = () => readFileSync(join(process.cwd(), "src", "assets", "chiro-mark-128.png"));
 
 const C = {
   canvas: "#f4f4f1",
@@ -245,16 +245,16 @@ export function InterviewReportPdf({ m }: { m: ReportPdfModel }) {
   return (
     <Document
       title={`${m.candidateName}: ${m.title}`}
-      author="Kiviro"
+      author="Chiro"
       subject={m.roleTitle}
-      creator="Kiviro"
-      producer="Kiviro"
+      creator="Chiro"
+      producer="Chiro"
     >
       <Page size="A4" style={s.page}>
         <View style={s.brand}>
           <View style={s.brandLeft}>
             <Image src={{ data: mark(), format: "png" }} style={{ width: 20, height: 20 }} />
-            <Text style={s.wordmark}>Kiviro</Text>
+            <Text style={s.wordmark}>Chiro</Text>
           </View>
           <Text style={s.pill}>Interview report</Text>
         </View>

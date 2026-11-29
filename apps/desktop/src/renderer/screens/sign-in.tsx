@@ -26,7 +26,7 @@ export function SignIn({ revoked }: { revoked: boolean }) {
       <Panel className="w-full max-w-[420px] p-7" label="Sign in">
         <LogoMark className="h-9 w-9" />
         <h1 className="mt-5 text-[26px] leading-tight font-normal tracking-[-0.03em]">
-          Sign in to Kiviro
+          Sign in to Chiro
         </h1>
         <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
           Your browser opens to sign you in. Your password never goes through this app.

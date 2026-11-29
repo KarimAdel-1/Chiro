@@ -1,7 +1,7 @@
 /**
- * "Open in Kiviro" links from the web app (the Zoom/Teams pattern; structure after Jitsi Meet's
+ * "Open in Chiro" links from the web app (the Zoom/Teams pattern; structure after Jitsi Meet's
  * deep-linking page, no code taken): `kiviro://interview/<interviewId>?workspace=<workspaceId>`.
- * The browser asks "Open Kiviro?", Windows starts the app (or hands the link to the running one)
+ * The browser asks "Open Chiro?", Windows starts the app (or hands the link to the running one)
  * and the app opens that interview's briefing. Anything else is ignored.
  */
 

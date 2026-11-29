@@ -11,8 +11,8 @@ import { LocalDateTime } from "./local-time";
 
 /**
  * The launch tab for an interview (the Zoom/Teams pattern; page structure after Jitsi Meet's
- * deep-linking page, no code taken): it asks the browser to open the Kiviro desktop app at this
- * interview, which records and runs the copilot beside the call. "Open Kiviro" tries again, the
+ * deep-linking page, no code taken): it asks the browser to open the Chiro desktop app at this
+ * interview, which records and runs the copilot beside the call. "Open Chiro" tries again, the
  * download link covers a computer without the app, and the tab can be closed afterwards.
  */
 export function DesktopLaunch({

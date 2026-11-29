@@ -1,26 +1,13 @@
-import Image from "next/image";
+import { PixelBat } from "@ii/ui";
 import Link from "next/link";
-// 128 px copy of the master artwork (kiviro-mark.png, 481 px): sharp for a 28 px mark on 4×
-// screens. Images aren't optimized at runtime (next.config.ts `images.unoptimized`, ADR-021),
-// so the file is pre-sized instead of shipping the 166 KB master on every page.
-import mark from "@/assets/kiviro-mark-128.png";
 import { cx } from "./ui";
 
-/** Brand mark: the Kiviro ribbon "K" (transparent PNG cut from the master artwork). */
+/** Brand mark: Chiro's pixel bat, wings up (drawn as SVG, crisp at any size). */
 export function LogoMark({ className }: { className?: string }) {
-  return (
-    <Image
-      src={mark}
-      alt=""
-      aria-hidden="true"
-      priority
-      sizes="64px"
-      className={cx("h-7 w-7 shrink-0 object-contain", className)}
-    />
-  );
+  return <PixelBat className={cx("h-7 w-7 shrink-0", className)} />;
 }
 
-/** Mark + wordmark. The wordmark is live text until a high-resolution version exists. */
+/** Mark + wordmark. */
 export function Logo({ href = "/", className }: { href?: string; className?: string }) {
   return (
     <Link
@@ -30,8 +17,8 @@ export function Logo({ href = "/", className }: { href?: string; className?: str
         className,
       )}
     >
-      <LogoMark />
-      <span>Kiviro</span>
+      <LogoMark className="h-7 w-9" />
+      <span>Chiro</span>
     </Link>
   );
 }

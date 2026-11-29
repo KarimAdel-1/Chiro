@@ -112,7 +112,7 @@
     "notSignedIn": "Noch nicht angemeldet",
     "signingOut": "Wird abgemeldet…",
     "signOut": "Desktop-App abmelden",
-    "open": "Kiviro öffnen",
+    "open": "Chiro öffnen",
     "askOwner": "Die Desktop-App bekommst du von der Person, der der Workspace gehört."
   },
   "interviews": {
@@ -160,8 +160,8 @@
     "inProgress": "Läuft",
     "syncing": "Wird synchronisiert",
     "briefing": "Briefing",
-    "startTitle": "Öffnet die Kiviro-Desktop-App in einem neuen Tab",
-    "startLabel": "In der Kiviro-App starten: {name} (öffnet einen neuen Tab)",
+    "startTitle": "Öffnet die Chiro-Desktop-App in einem neuen Tab",
+    "startLabel": "In der Chiro-App starten: {name} (öffnet einen neuen Tab)",
     "start": "Starten",
     "failed": "Fehlgeschlagen",
     "failure": {
@@ -551,9 +551,9 @@
     "interviewers": "Interviewer",
     "rubric": "Bewertungsraster",
     "version": "Version {v}",
-    "openInKiviro": "In Kiviro öffnen",
-    "startInKiviro": "In Kiviro starten",
-    "opensApp": "Öffnet die Kiviro-App in einem neuen Tab; sie nimmt neben deinem Call auf",
+    "openInKiviro": "In Chiro öffnen",
+    "startInKiviro": "In Chiro starten",
+    "opensApp": "Öffnet die Chiro-App in einem neuen Tab; sie nimmt neben deinem Call auf",
     "cancelled": "Dieses Interview wurde abgesagt. Sein Plan bleibt zur Referenz hier.",
     "session": "Sitzung",
     "started": "Begonnen",
@@ -732,7 +732,7 @@
     "seeded": "Beispiel",
     "aiGenerated": "Von KI erstellt",
     "cites": "Zitiert die Zeile im Lebenslauf, auf die es sich stützt",
-    "notAnalysed": "Noch nicht analysiert. Kiviro vergleicht den Lebenslauf mit jeder Anforderung, sobald er gelesen ist, und zitiert die Zeile, auf die es sich stützt.",
+    "notAnalysed": "Noch nicht analysiert. Chiro vergleicht den Lebenslauf mit jeder Anforderung, sobald er gelesen ist, und zitiert die Zeile, auf die es sich stützt.",
     "analysing": "Der Lebenslauf wird für diese Stelle analysiert…",
     "starting": "Wird gestartet…",
     "again": "Erneut analysieren",
@@ -948,7 +948,7 @@
     "salary": "Gehaltsspanne",
     "status": "Status",
     "language": "Interviewsprache",
-    "languageHint": "Kiviro schreibt Pläne, Live-Vorschläge und Berichte in dieser Sprache.",
+    "languageHint": "Chiro schreibt Pläne, Live-Vorschläge und Berichte in dieser Sprache.",
     "description": "Stellenbeschreibung",
     "hiringManagers": "Hiring Manager",
     "noHm": "Noch hat kein Mitglied die Rolle Hiring Manager. Lade jemanden in den Einstellungen ein.",
@@ -1248,7 +1248,7 @@
     "crumb": "Vergleich",
     "title": "Kandidaten vergleichen · {role}",
     "metaTitle": "Kandidaten vergleichen",
-    "subtitle": "Nur bestätigte Einstufungen, in der von dir gewählten Reihenfolge. Kiviro erstellt nie eine Rangfolge und wählt niemanden aus; dein Team entscheidet.",
+    "subtitle": "Nur bestätigte Einstufungen, in der von dir gewählten Reihenfolge. Chiro erstellt nie eine Rangfolge und wählt niemanden aus; dein Team entscheidet.",
     "summarise": "Unterschiede zusammenfassen",
     "summarising": "Wird zusammengefasst…",
     "competencyWeight": "Kompetenz · Gewicht",
@@ -1395,11 +1395,11 @@
     "copy": "Hinweiszeile kopieren"
   },
   "launch": {
-    "metaTitle": "In Kiviro öffnen",
-    "title": "Kiviro wird für dieses Interview geöffnet",
-    "body": "Dein Browser fragt, ob die Kiviro-App geöffnet werden soll: Wähle <b>Kiviro öffnen</b>. Die App nimmt das Interview auf und lässt den Copilot neben deinem Videocall laufen.",
-    "open": "Kiviro öffnen",
-    "opened": "Kiviro sollte jetzt geöffnet sein. Du kannst diesen Tab schließen.",
+    "metaTitle": "In Chiro öffnen",
+    "title": "Chiro wird für dieses Interview geöffnet",
+    "body": "Dein Browser fragt, ob die Chiro-App geöffnet werden soll: Wähle <b>Chiro öffnen</b>. Die App nimmt das Interview auf und lässt den Copilot neben deinem Videocall laufen.",
+    "open": "Chiro öffnen",
+    "opened": "Chiro sollte jetzt geöffnet sein. Du kannst diesen Tab schließen.",
     "missingAsk": "Nichts passiert? Die App ist vielleicht noch nicht installiert. Frag den Eigentümer deines Arbeitsbereichs nach dem Download-Link.",
     "waiting": "Warte auf deinen Browser…",
     "back": "Zurück zum Interview"
@@ -1540,10 +1540,10 @@
   },
   "desktopSignIn": {
     "invalidTitle": "Dieser Anmeldelink ist ungültig",
-    "invalidBody": "Starte die Anmeldung erneut in der Kiviro-Desktop-App.",
-    "opening": "Die Kiviro-App wird geöffnet …",
+    "invalidBody": "Starte die Anmeldung erneut in der Chiro-Desktop-App.",
+    "opening": "Die Chiro-App wird geöffnet …",
     "body": "Angemeldet als {email}. Wenn nichts passiert, öffne die App mit der Schaltfläche unten. Der Link funktioniert einmal, eine Minute lang.",
-    "open": "Kiviro öffnen"
+    "open": "Chiro öffnen"
   },
   "apiErrors": {
     "UNAUTHENTICATED": "Melde dich an, um fortzufahren.",
@@ -1594,7 +1594,7 @@
     "REPORT_STALE": "Der Bericht hat sich geändert. Die neueste Version wird angezeigt.",
     "REPORT_APPROVED": "Dieser Bericht ist freigegeben und kann nicht geändert werden.",
     "INTERNAL": "Bei uns ist etwas schiefgelaufen. Versuch es gleich noch einmal.",
-    "NETWORK": "Kiviro ist nicht erreichbar. Prüfe deine Verbindung und versuch es erneut."
+    "NETWORK": "Chiro ist nicht erreichbar. Prüfe deine Verbindung und versuch es erneut."
   },
   "personaCv": {
     "view": "Lebenslauf ansehen",

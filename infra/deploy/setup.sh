@@ -16,7 +16,7 @@ if [ ! -f "$ENV_FILE" ]; then
   fi
   secret() { openssl rand -hex "${1:-24}"; }
   cat > "$ENV_FILE" <<EOF
-# Kiviro production settings. Keep this file private (chmod 600); never commit it.
+# Chiro production settings. Keep this file private (chmod 600); never commit it.
 DOMAIN=$DOMAIN
 ACME_EMAIL=$ACME_EMAIL
 CONTACT_EMAIL=$ACME_EMAIL
@@ -32,7 +32,7 @@ S3_SECRET_KEY=$(secret)
 # Email (verification, password reset, invitations): a Resend API key and a sender on a
 # domain verified in Resend. Required in production.
 RESEND_API_KEY=
-EMAIL_FROM="Kiviro <no-reply@$DOMAIN>"
+EMAIL_FROM="Chiro <no-reply@$DOMAIN>"
 
 # AI (OpenAI). Copy the model settings from your working local .env.
 OPENAI_API_KEY=

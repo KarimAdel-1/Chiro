@@ -289,7 +289,7 @@ export function Live({
           <span className="text-[12px] text-subtle">
             {speaking
               ? "New lines get this speaker until you press Auto. Fix any line in the transcript."
-              : "Kiviro tells who's speaking. Press I or C to set it yourself; fix any line in the transcript."}
+              : "Chiro tells who's speaking. Press I or C to set it yourself; fix any line in the transcript."}
           </span>
         </div>
       ) : null}
@@ -299,8 +299,8 @@ export function Live({
       {cap?.failure ? (
         <Notice>
           {cap.failure === "system_unavailable"
-            ? "Kiviro lost the call's audio. Check that the call plays through this computer's default output."
-            : "Kiviro lost the microphone. Check the device; the rest of the session is kept."}{" "}
+            ? "Chiro lost the call's audio. Check that the call plays through this computer's default output."
+            : "Chiro lost the microphone. Check the device; the rest of the session is kept."}{" "}
           <button
             type="button"
             onClick={() => void call("capture:restart").catch(() => undefined)}

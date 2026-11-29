@@ -113,7 +113,7 @@ await copyFile(join(src, "renderer", "index.html"), join(out, "renderer", "index
 for (const f of ["index.html", "tap-worklet.js"])
   await copyFile(join(src, "capture", f), join(out, "renderer", "capture", f));
 await copyFile(
-  join(web, "src", "assets", "kiviro-mark-128.png"),
+  join(web, "src", "assets", "chiro-mark-128.png"),
   join(out, "renderer", "mark.png"),
 );
 await copyFile(
@@ -201,10 +201,10 @@ async function packageWindows(metafiles) {
     JSON.stringify(
       {
         name: "kiviro",
-        productName: "Kiviro",
+        productName: "Chiro",
         version: pkg.version,
-        description: "Kiviro: interview copilot for the desktop.",
-        author: "Kiviro",
+        description: "Chiro: interview copilot for the desktop.",
+        author: "Chiro",
         license: pkg.license,
         main: "dist/main.cjs",
       },
@@ -219,8 +219,8 @@ async function packageWindows(metafiles) {
     publish: "never",
     config: {
       appId: "app.kiviro.desktop",
-      productName: "Kiviro",
-      artifactName: "Kiviro-Setup-${version}.${ext}",
+      productName: "Chiro",
+      artifactName: "Chiro-Setup-${version}.${ext}",
       directories: { output: join(here, "release") },
       files: ["dist/**/*", "package.json", "THIRD_PARTY_NOTICES.txt"],
       extraResources: [{ from: "THIRD_PARTY_NOTICES.txt", to: "THIRD_PARTY_NOTICES.txt" }],
@@ -229,8 +229,8 @@ async function packageWindows(metafiles) {
       ).version,
       npmRebuild: false,
       asar: true,
-      // Registered at install time, so the browser's "Open Kiviro?" works before the first launch.
-      protocols: [{ name: "Kiviro", schemes: ["kiviro"] }],
+      // Registered at install time, so the browser's "Open Chiro?" works before the first launch.
+      protocols: [{ name: "Chiro", schemes: ["kiviro"] }],
       win: {
         icon: join(web, "src", "app", "icon.png"),
         // Unsigned for now (D23): SmartScreen shows "More info → Run anyway".
@@ -243,7 +243,7 @@ async function packageWindows(metafiles) {
         allowToChangeInstallationDirectory: false,
         createDesktopShortcut: true,
         createStartMenuShortcut: true,
-        shortcutName: "Kiviro",
+        shortcutName: "Chiro",
         license: undefined,
       },
     },
@@ -274,10 +274,10 @@ async function packageMac(metafiles) {
     JSON.stringify(
       {
         name: "kiviro",
-        productName: "Kiviro",
+        productName: "Chiro",
         version: pkg.version,
-        description: "Kiviro: interview copilot for the desktop.",
-        author: "Kiviro",
+        description: "Chiro: interview copilot for the desktop.",
+        author: "Chiro",
         license: pkg.license,
         main: "dist/main.cjs",
       },
@@ -292,8 +292,8 @@ async function packageMac(metafiles) {
     publish: "never",
     config: {
       appId: "app.kiviro.desktop",
-      productName: "Kiviro",
-      artifactName: "Kiviro-${version}-${arch}.${ext}",
+      productName: "Chiro",
+      artifactName: "Chiro-${version}-${arch}.${ext}",
       directories: { output: join(here, "release") },
       files: ["dist/**/*", "package.json", "THIRD_PARTY_NOTICES.txt"],
       extraResources: [{ from: "THIRD_PARTY_NOTICES.txt", to: "THIRD_PARTY_NOTICES.txt" }],
@@ -302,19 +302,19 @@ async function packageMac(metafiles) {
       ).version,
       npmRebuild: false,
       asar: true,
-      protocols: [{ name: "Kiviro", schemes: ["kiviro"] }],
+      protocols: [{ name: "Chiro", schemes: ["kiviro"] }],
       mac: {
         icon: join(here, "build-assets", "icon-1024.png"),
         category: "public.app-category.business",
         identity: null, // unsigned until there's an Apple Developer ID
         extendInfo: {
           NSMicrophoneUsageDescription:
-            "Kiviro transcribes the interview after the candidate is told and agrees.",
+            "Chiro transcribes the interview after the candidate is told and agrees.",
           NSAudioCaptureUsageDescription:
-            "Kiviro hears the call's audio (the candidate) to transcribe the interview.",
+            "Chiro hears the call's audio (the candidate) to transcribe the interview.",
         },
       },
-      dmg: { title: "Kiviro ${version}" },
+      dmg: { title: "Chiro ${version}" },
     },
   });
   for (const f of await readdir(join(here, "release")))

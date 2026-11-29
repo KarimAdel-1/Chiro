@@ -9,7 +9,7 @@ import { EASE_OUT } from "../motion/reveal";
 import { cx } from "../ui";
 
 /**
- * A miniature of the real Kiviro dashboard (same shell, panels and widgets as /app): round icon
+ * A miniature of the real Chiro dashboard (same shell, panels and widgets as /app): round icon
  * navigation, the Ask Copilot card, the week schedule, big stats, the role × stage grid, pipeline,
  * to-do list and hiring-ratio gauge. Fictional data; plays once when scrolled into view, then the
  * schedule and the copilot prompt keep cycling.
@@ -101,13 +101,13 @@ export function DashboardPreview() {
     <div
       ref={ref}
       role="img"
-      aria-label="Kiviro dashboard: open roles, new applicants and reports awaiting review, today's interview schedule, candidates per role and stage, and a hiring-ratio gauge."
+      aria-label="Chiro dashboard: open roles, new applicants and reports awaiting review, today's interview schedule, candidates per role and stage, and a hiring-ratio gauge."
       className="overflow-hidden rounded-[26px] border border-white/90 bg-[#f4f4f1] text-left"
     >
       {/* Top bar, as in the app */}
       <div className="flex items-center gap-3 border-b border-black/[0.05] px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2 text-[13px] font-semibold tracking-[-0.03em]">
-          <LogoMark className="h-5 w-5" /> Kiviro
+          <LogoMark className="h-5 w-8" /> Chiro
         </div>
         <div className="mx-auto hidden items-center gap-1.5 md:flex">
           {NAV.map((ic, i) =>

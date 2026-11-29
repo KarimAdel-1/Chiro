@@ -113,7 +113,7 @@ const keyCipher = {
   encrypt: (s: string) => safeStorage.encryptString(s),
   decrypt: (b: Buffer) => safeStorage.decryptString(b),
 };
-// %APPDATA%/Kiviro/sessions/<sessionId>/<channel>/ (design "Local store and upload").
+// %APPDATA%/Chiro/sessions/<sessionId>/<channel>/ (design "Local store and upload").
 const SESSIONS_DIR = join(app.getPath("userData"), "sessions");
 const RECEIPTS_DIR = join(app.getPath("userData"), "receipts");
 
@@ -283,7 +283,7 @@ async function followRedirect(url: string) {
   if (location) await controller.handleProtocolUrl(location);
 }
 
-/** An "Open in Kiviro" link from the web app, until the signed-in renderer takes it. */
+/** An "Open in Chiro" link from the web app, until the signed-in renderer takes it. */
 let pendingOpen: OpenInterview | null = null;
 
 function handleLink(url: string) {
@@ -506,7 +506,7 @@ function createWindow() {
     height: 820,
     minWidth: 420,
     minHeight: 560,
-    title: "Kiviro",
+    title: "Chiro",
     backgroundColor: "#f4f4f1",
     show: false,
     autoHideMenuBar: true,

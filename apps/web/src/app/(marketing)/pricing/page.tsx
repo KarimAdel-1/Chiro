@@ -9,7 +9,7 @@ import { ButtonLink, cx } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "Kiviro is free during early access. Plans for teams and agencies follow.",
+  description: "Chiro is free during early access. Plans for teams and agencies follow.",
 };
 
 const PLANS = [

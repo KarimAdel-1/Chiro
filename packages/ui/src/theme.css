@@ -223,3 +223,20 @@ select:focus-visible {
   background-clip: text;
   color: transparent;
 }
+
+/* Chiro's pixel bat: one wing position visible at a time, a flap every 0.6 s. */
+.chiro-flap {
+  opacity: 0;
+  animation: chiro-flap 0.6s steps(1) infinite;
+}
+@keyframes chiro-flap {
+  0% {
+    opacity: 1;
+  }
+  25% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}

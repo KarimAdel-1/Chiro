@@ -59,8 +59,8 @@ export function EndSync({
       : upload.state === "complete"
         ? { tone: "green" as const, text: "Uploaded. The copy on this computer was deleted." }
         : upload.state === "waiting"
-          ? { tone: "amber" as const, text: "Waiting for the connection. Kiviro keeps trying." }
-          : { tone: "red" as const, text: "The upload failed. Kiviro will try again later." };
+          ? { tone: "amber" as const, text: "Waiting for the connection. Chiro keeps trying." }
+          : { tone: "red" as const, text: "The upload failed. Chiro will try again later." };
 
   return (
     <Panel className="mx-auto max-w-2xl p-6" label="Session ended">

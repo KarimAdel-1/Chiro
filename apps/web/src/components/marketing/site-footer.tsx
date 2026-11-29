@@ -71,7 +71,7 @@ export function SiteFooter() {
           aria-hidden="true"
           className="-mb-[0.22em] px-3 text-center text-[8.4vw] leading-none font-semibold tracking-[-0.06em] whitespace-nowrap text-transparent [background-image:linear-gradient(180deg,rgb(13_13_16/0.16),rgb(13_13_16/0.03))] bg-clip-text"
         >
-          Kiviro
+          Chiro
         </p>
       </FadeIn>
     </footer>

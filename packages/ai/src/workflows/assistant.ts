@@ -35,7 +35,7 @@ import type {
  * confirms in the app (the move itself goes through the normal API, with its checks).
  */
 
-export const ASSISTANT = { id: "assistant.chat", version: 1 } as const;
+export const ASSISTANT = { id: "assistant.chat", version: 2 } as const;
 export const ASSISTANT_BUDGET_USD = 0.25;
 
 /** What the asking person may see, decided by the web app before the run. */
@@ -251,7 +251,7 @@ export const assistantAgent: AgentDefinition<AssistantInput, AssistantOutput> = 
   ...ASSISTANT,
   description: "Ask Copilot: answers recruiting questions from the workspace's data with tools.",
   tier: "balanced",
-  prompt: { id: "assistant.chat", version: 1 },
+  prompt: { id: "assistant.chat", version: 2 },
   input: AssistantInput,
   output: AssistantOutput,
   tools: [

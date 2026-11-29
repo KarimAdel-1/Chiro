@@ -29,7 +29,7 @@ export default async function DesktopSignInPage({
   const shell = (body: React.ReactNode) => (
     <main id="main" className="flex min-h-dvh items-center justify-center bg-canvas px-4">
       <div className="w-full max-w-md rounded-[24px] border border-white/90 bg-white/70 p-8 text-center backdrop-blur-xl">
-        <LogoMark className="mx-auto h-10 w-10" />
+        <LogoMark className="mx-auto h-10 w-16" />
         {body}
       </div>
     </main>

@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="apps/web/src/assets/kiviro-mark.png" alt="Kiviro" width="88" />
+<img src="apps/web/src/assets/kiviro-mark.png" alt="Chiro" width="88" />
 
-# Kiviro
+# Chiro
 
 **The interview copilot for fair, evidence-based hiring.**
 
-Kiviro prepares every interview from the CV and the role, suggests the next best question while you talk, and turns the conversation into an evidence-backed scorecard. People make every decision.
+Chiro prepares every interview from the CV and the role, suggests the next best question while you talk, and turns the conversation into an evidence-backed scorecard. People make every decision.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-0d0d10.svg)](LICENSE)
 [![Kiroween 2026](https://img.shields.io/badge/Kiroween%202026-Frankenstein-9a86ff.svg)](https://kiroween.devpost.com/)
@@ -19,19 +19,19 @@ Kiviro prepares every interview from the CV and the role, suggests the next best
 
 <br />
 
-![Kiviro dashboard](docs/media/landing-dashboard.png)
+![Chiro dashboard](docs/media/landing-dashboard.png)
 
-## Why Kiviro
+## Why Chiro
 
 Most interviews are run from memory and judged by gut feeling. Interviewers juggle notes, questions and the conversation at once. Candidates for the same role are asked different things, and hiring teams end up comparing impressions instead of evidence.
 
-Kiviro gives every interview the same structure and keeps the interviewer present:
+Chiro gives every interview the same structure and keeps the interviewer present:
 
 - **Before:** a briefing maps the CV against the role's must-haves, flags claims worth probing and plans questions for every competency.
 - **During:** a desktop copilot listens (after the candidate is told and agrees), tracks which competencies are covered and suggests the next best follow-up, grounded in what was just said.
 - **After:** each competency gets a proposed rating with quotes as evidence. Missing evidence is labelled _not assessed_, never guessed. The interviewer confirms every rating, approves the report, and the team compares candidates on the same rubric.
 
-> **AI drafts; people decide.** Kiviro never rejects, shortlists, ranks or hires anyone on its own. Scores come only from ratings a person has confirmed.
+> **AI drafts; people decide.** Chiro never rejects, shortlists, ranks or hires anyone on its own. Scores come only from ratings a person has confirmed.
 
 ## Features
 
@@ -61,7 +61,7 @@ The product screens are responsive (desktop and phone). Screens for modules that
 
 ## The Frankenstein stack
 
-Kiviro is our entry in the **Frankenstein** category of Kiroween 2026: one product stitched together from parts that don't usually live together.
+Chiro is our entry in the **Frankenstein** category of Kiroween 2026: one product stitched together from parts that don't usually live together.
 
 ```mermaid
 flowchart LR
@@ -97,7 +97,7 @@ flowchart LR
 
 ## Built with Kiro
 
-Kiviro is developed spec-first with [Kiro](https://kiro.dev). Everything Kiro works from is committed:
+Chiro is developed spec-first with [Kiro](https://kiro.dev). Everything Kiro works from is committed:
 
 - **[`.kiro/specs/`](.kiro/specs/):** one spec per roadmap phase, with requirements, design and tasks (foundation, AI engine, assessment agents, and more as each phase starts).
 - **[`.kiro/steering/`](.kiro/steering/):** product rules, architecture, coding standards, safety and privacy, UI rules and the hackathon plan, so every Kiro session starts with the same context.

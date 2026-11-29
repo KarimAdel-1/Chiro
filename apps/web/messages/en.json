@@ -112,7 +112,7 @@
     "notSignedIn": "Not signed in yet",
     "signingOut": "Signing out…",
     "signOut": "Sign out the desktop app",
-    "open": "Open Kiviro",
+    "open": "Open Chiro",
     "askOwner": "Get the desktop app from your workspace owner."
   },
   "interviews": {
@@ -160,8 +160,8 @@
     "inProgress": "In progress",
     "syncing": "Syncing",
     "briefing": "Briefing",
-    "startTitle": "Opens the Kiviro desktop app in a new tab",
-    "startLabel": "Start in the Kiviro app: {name} (opens a new tab)",
+    "startTitle": "Opens the Chiro desktop app in a new tab",
+    "startLabel": "Start in the Chiro app: {name} (opens a new tab)",
     "start": "Start",
     "failed": "Failed",
     "failure": {
@@ -551,9 +551,9 @@
     "interviewers": "Interviewers",
     "rubric": "Rubric",
     "version": "Version {v}",
-    "openInKiviro": "Open in Kiviro",
-    "startInKiviro": "Start in Kiviro",
-    "opensApp": "Opens the Kiviro app in a new tab; it records beside your call",
+    "openInKiviro": "Open in Chiro",
+    "startInKiviro": "Start in Chiro",
+    "opensApp": "Opens the Chiro app in a new tab; it records beside your call",
     "cancelled": "This interview was cancelled. Its plan stays here for reference.",
     "session": "Session",
     "started": "Started",
@@ -732,7 +732,7 @@
     "seeded": "Seeded",
     "aiGenerated": "AI generated",
     "cites": "Cites the CV line it relies on",
-    "notAnalysed": "Not analysed yet. Kiviro compares the CV with each requirement as soon as the CV is read, citing the CV line it relies on.",
+    "notAnalysed": "Not analysed yet. Chiro compares the CV with each requirement as soon as the CV is read, citing the CV line it relies on.",
     "analysing": "Analysing the CV against this role…",
     "starting": "Starting…",
     "again": "Analyse again",
@@ -948,7 +948,7 @@
     "salary": "Salary range",
     "status": "Status",
     "language": "Interview language",
-    "languageHint": "Kiviro writes plans, live suggestions and reports in this language.",
+    "languageHint": "Chiro writes plans, live suggestions and reports in this language.",
     "description": "Job description",
     "hiringManagers": "Hiring managers",
     "noHm": "No members have the hiring manager role yet. Invite one in Settings.",
@@ -1248,7 +1248,7 @@
     "crumb": "Compare",
     "title": "Compare candidates · {role}",
     "metaTitle": "Compare candidates",
-    "subtitle": "Confirmed ratings only, in the order you picked. Kiviro never ranks candidates or picks one; your team decides.",
+    "subtitle": "Confirmed ratings only, in the order you picked. Chiro never ranks candidates or picks one; your team decides.",
     "summarise": "Summarise differences",
     "summarising": "Summarising…",
     "competencyWeight": "Competency · weight",
@@ -1395,11 +1395,11 @@
     "copy": "Copy notice line"
   },
   "launch": {
-    "metaTitle": "Open in Kiviro",
-    "title": "Opening Kiviro for this interview",
-    "body": "Your browser asks to open the Kiviro app: choose <b>Open Kiviro</b>. The app records the interview and runs the copilot beside your video call.",
-    "open": "Open Kiviro",
-    "opened": "Kiviro should be open now. You can close this tab.",
+    "metaTitle": "Open in Chiro",
+    "title": "Opening Chiro for this interview",
+    "body": "Your browser asks to open the Chiro app: choose <b>Open Chiro</b>. The app records the interview and runs the copilot beside your video call.",
+    "open": "Open Chiro",
+    "opened": "Chiro should be open now. You can close this tab.",
     "missingAsk": "Nothing happened? The app may not be installed yet. Ask your workspace owner for the download link.",
     "waiting": "Waiting for your browser…",
     "back": "Back to the interview"
@@ -1540,10 +1540,10 @@
   },
   "desktopSignIn": {
     "invalidTitle": "This sign-in link isn’t valid",
-    "invalidBody": "Start signing in again from the Kiviro desktop app.",
-    "opening": "Opening the Kiviro app…",
+    "invalidBody": "Start signing in again from the Chiro desktop app.",
+    "opening": "Opening the Chiro app…",
     "body": "Signed in as {email}. If nothing happens, open the app with the button below. The link works once, for one minute.",
-    "open": "Open Kiviro"
+    "open": "Open Chiro"
   },
   "apiErrors": {
     "UNAUTHENTICATED": "Sign in to continue.",
@@ -1594,7 +1594,7 @@
     "REPORT_STALE": "The report changed. Showing the latest version.",
     "REPORT_APPROVED": "This report is approved and can't be changed.",
     "INTERNAL": "Something went wrong on our side. Try again in a moment.",
-    "NETWORK": "Can't reach Kiviro. Check your connection and try again."
+    "NETWORK": "Can't reach Chiro. Check your connection and try again."
   },
   "personaCv": {
     "view": "View CV",

@@ -36,7 +36,7 @@ export function App() {
     return off;
   }, []);
 
-  // "Open in Kiviro" from the web app: open that interview's briefing once signed in, switching to
+  // "Open in Chiro" from the web app: open that interview's briefing once signed in, switching to
   // its workspace first. Never during a session (the live view keeps the screen).
   const [openNotice, setOpenNotice] = useState<string | null>(null);
   const signedIn = auth?.signedIn === true;
@@ -71,7 +71,7 @@ export function App() {
     <div className="min-h-dvh">
       <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-line/70 bg-canvas/90 px-4 backdrop-blur-xl sm:px-6">
         <LogoMark />
-        <span className="text-[15px] font-semibold tracking-[-0.035em]">Kiviro</span>
+        <span className="text-[15px] font-semibold tracking-[-0.035em]">Chiro</span>
         {auth.workspaces.length > 1 ? (
           <select
             aria-label="Workspace"
