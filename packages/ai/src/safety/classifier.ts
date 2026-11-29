@@ -55,7 +55,8 @@ export const CLASSIFIER_AGENT = { id: "safety.classifier", version: 2 } as const
 export const CLASSIFIER_PROMPT = { id: "safety.classify", version: 3 } as const;
 /** The live path's prompt (D35): `safety.classify` v2's rules, verdicts without reasons. */
 export const LIVE_CLASSIFIER_PROMPT = { id: "safety.classify_live", version: 2 } as const;
-const MAX_ITEMS = 50;
+/** Items per classifier call: long batches were slower and more likely to miss a verdict. */
+const MAX_ITEMS = 20;
 
 export type SafetyVerdict =
   | { allowed: true }
@@ -139,6 +140,21 @@ export class SafetyFilter {
       batch.forEach((itemIndex, k) => {
         verdicts[itemIndex] = results[k]!;
       });
+      // Items the model skipped are asked once more on their own; still missing = blocked.
+      const missed = batch.filter((i) => {
+        const v = verdicts[i]!;
+        return !v.allowed && v.by === "fail_closed";
+      });
+      if (missed.length) {
+        const again = await this.classify(
+          missed.map((i) => items[i]!),
+          context,
+          ctx,
+        );
+        missed.forEach((itemIndex, k) => {
+          verdicts[itemIndex] = again[k]!;
+        });
+      }
     }
     const final = verdicts as SafetyVerdict[];
     const by = (x: string) => final.filter((v) => !v.allowed && v.by === x).length;
@@ -197,9 +213,15 @@ export class SafetyFilter {
           maxOutputTokens: this.deps.live ? 120 + texts.length * 40 : 400 + texts.length * 100,
         },
       );
-      // Exactly one verdict per item, numbered 1..n, or the whole batch fails closed.
+      // One verdict per item, numbered 1..n. Duplicate or out-of-range numbers make the batch
+      // untrustworthy (it fails closed); an item without a verdict fails closed on its own and
+      // is asked again by the caller.
       const byIndex = new Map(out.verdicts.map((v) => [v.index, v]));
-      if (out.verdicts.length !== texts.length || byIndex.size !== texts.length) return closed();
+      if (
+        byIndex.size !== out.verdicts.length ||
+        out.verdicts.some((v) => v.index < 1 || v.index > texts.length)
+      )
+        return closed();
       return texts.map((_, i): SafetyVerdict => {
         const v = byIndex.get(i + 1);
         if (!v) return { allowed: false, by: "fail_closed", categories: [] };

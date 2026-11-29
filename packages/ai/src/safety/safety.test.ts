@@ -121,11 +121,18 @@ describe("SafetyFilter (Req 8.1–8.3, 8.5)", () => {
     expect(provider.calls).toHaveLength(0);
   });
 
-  it("fails closed when the verdict list doesn't match the items", async () => {
+  it("asks again for an item the model skipped; still missing means blocked", async () => {
     const { provider, filter } = setup();
+    // Item 2 skipped, then answered on its own.
     provider.script({ kind: "json", value: { verdicts: [allow(1)] } });
+    provider.script({ kind: "json", value: { verdicts: [allow(1)] } });
+    const ok = await filter.check(["Question one?", "Question two?"], "question", ctx());
+    expect(ok.counts.failedClosed).toBe(0);
+    // Skipped twice: blocked (fail closed), the answered item stays allowed.
+    provider.script({ kind: "json", value: { verdicts: [allow(1)] } });
+    provider.script({ kind: "json", value: { verdicts: [] } });
     const { counts } = await filter.check(["Question one?", "Question two?"], "question", ctx());
-    expect(counts.failedClosed).toBe(2);
+    expect(counts.failedClosed).toBe(1);
 
     provider.script({ kind: "json", value: { verdicts: [allow(1), allow(1)] } });
     expect(
