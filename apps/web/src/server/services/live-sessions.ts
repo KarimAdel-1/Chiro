@@ -18,6 +18,7 @@ import {
   listChunks,
   listMediaAssets,
   liveMinutesThisMonth,
+  listCompetencies,
   listRequirements,
   recordAudit,
   recordChunks,
@@ -205,6 +206,15 @@ export async function getBriefing(
         .filter((r) => r.priority === "must")
         .map((r) => ({ id: r.id, text: r.text }))
         .slice(0, 40),
+      targets: [
+        ...requirements.map((r) => ({ id: r.id, text: r.text })),
+        ...(interview.rubricVersionId
+          ? (await listCompetencies(scope, [interview.rubricVersionId])).map((c) => ({
+              id: c.id,
+              text: c.name,
+            }))
+          : []),
+      ].slice(0, 80),
     },
     plan:
       plan && plan.items.some((i) => !i.deletedAt)

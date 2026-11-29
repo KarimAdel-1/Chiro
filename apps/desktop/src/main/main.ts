@@ -166,7 +166,9 @@ function withFakeSystemAudio(cmd: CaptureCommand): Promise<CaptureCommand> | Cap
   const file = process.env.KIVIRO_FAKE_SYSTEM_AUDIO_FILE;
   if (!dev || process.env.KIVIRO_FAKE_MEDIA !== "1" || !file) return cmd;
   if (cmd.type !== "start" || cmd.mode !== "video_call") return cmd;
-  fakeSystemAudio ??= readFile(file).then((b) => new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer));
+  fakeSystemAudio ??= readFile(file).then(
+    (b) => new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer),
+  );
   return fakeSystemAudio.then((bytes) => ({ ...cmd, fakeSystemAudio: bytes }));
 }
 

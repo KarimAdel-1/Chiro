@@ -177,6 +177,11 @@ export function ScheduleWidget({
   const list = items
     .filter((i) => i.dayOffset === day && (!kind || i.kind === kind))
     .sort((a, b) => a.time.localeCompare(b.time));
+  // An empty day offers the next day in the strip that has interviews.
+  const nextDay = days.find(
+    (d) =>
+      d.offset > day && items.some((i) => i.dayOffset === d.offset && (!kind || i.kind === kind)),
+  );
 
   return (
     <section className="rounded-[24px] border border-white/90 bg-white/70 p-5 backdrop-blur-xl">
@@ -244,7 +249,18 @@ export function ScheduleWidget({
 
       <ul className="mt-2 min-h-[132px]">
         {list.length === 0 ? (
-          <li className="py-6 text-center text-[12.5px] text-subtle">{t("nothingScheduled")}</li>
+          <li className="flex flex-col items-center gap-2 py-6 text-center text-[12.5px] text-subtle">
+            {t("nothingScheduled")}
+            {nextDay ? (
+              <button
+                type="button"
+                onClick={() => setDay(nextDay.offset)}
+                className="rounded-full border border-line/70 bg-white px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-surface"
+              >
+                {t("nextOn", { day: `${nextDay.weekday} ${nextDay.date}` })}
+              </button>
+            ) : null}
+          </li>
         ) : (
           list.map((i, idx) => (
             <motion.li

@@ -103,7 +103,8 @@
     "all": "Todas",
     "nothingScheduled": "Nada programado.",
     "thisWeek": "Esta semana",
-    "lastWeek": "Semana pasada"
+    "lastWeek": "Semana pasada",
+    "nextOn": "Siguiente: {day}"
   },
   "desktopCard": {
     "title": "Copiloto de escritorio",
@@ -377,7 +378,8 @@
     "explain": "Explicar",
     "explainQuoted": "Explicar «{term}»",
     "explaining": "Explicando…",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "markAsked": "Marcar como hecha"
   },
   "review": {
     "backTo": "Volver a {label}",

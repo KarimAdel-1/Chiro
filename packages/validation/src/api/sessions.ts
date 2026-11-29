@@ -198,6 +198,11 @@ export const BriefingView = z.strictObject({
   role: z.strictObject({
     title: z.string(),
     mustHaves: z.array(z.strictObject({ id: z.uuid(), text: z.string() })).max(40),
+    /** Every requirement and rubric competency by name, for the copilot's source chips. */
+    targets: z
+      .array(z.strictObject({ id: z.uuid(), text: z.string() }))
+      .max(80)
+      .optional(),
   }),
   plan: z
     .strictObject({

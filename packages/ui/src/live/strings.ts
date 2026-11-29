@@ -36,6 +36,7 @@ export const LIVE_STRINGS_EN = {
   srcPrevious: "Earlier round",
   pinned: "Pinned",
   asked: "Asked",
+  markAsked: "Mark asked",
   dismissed: "Dismissed",
   fromPlan: "From plan",
   sources: "Sources",

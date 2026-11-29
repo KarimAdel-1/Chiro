@@ -65,6 +65,7 @@ export default async function PracticeSessionPage({
         ]}
         title={t("title")}
         subtitle={`${data.view.roleTitle} · ${t("noReal")}`}
+        compact
       />
       <PracticeLive
         workspaceId={workspace.workspaceId}

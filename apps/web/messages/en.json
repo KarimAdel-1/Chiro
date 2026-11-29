@@ -20,7 +20,7 @@
       "settings": "Settings",
       "members": "Members",
       "signOut": "Sign out",
-      "signingOut": "Signing outâ€¦",
+      "signingOut": "Signing out…",
       "language": "Language"
     }
   },
@@ -65,7 +65,7 @@
       "open": "Open reports",
       "empty": "Nothing waiting for you right now.",
       "review": "Review the {round} interview",
-      "reviewMeta": "Report Â· needs review",
+      "reviewMeta": "Report · needs review",
       "prepare": "Prepare the {round} interview"
     },
     "ratio": {
@@ -94,7 +94,7 @@
       }
     },
     "askAnything": "Ask anything",
-    "placeholder": "Ask me anythingâ€¦",
+    "placeholder": "Ask me anything…",
     "ask": "Ask"
   },
   "widgets": {
@@ -103,14 +103,15 @@
     "all": "All",
     "nothingScheduled": "Nothing scheduled.",
     "thisWeek": "This week",
-    "lastWeek": "Last week"
+    "lastWeek": "Last week",
+    "nextOn": "Next: {day}"
   },
   "desktopCard": {
     "title": "Desktop copilot",
     "body": "Runs beside any video call or in the room. Opens your briefing, records after the candidate is told, and syncs the session here.",
     "signedIn": "Desktop app signed in, last active",
     "notSignedIn": "Not signed in yet",
-    "signingOut": "Signing outâ€¦",
+    "signingOut": "Signing out…",
     "signOut": "Sign out the desktop app",
     "open": "Open Kiviro",
     "download": "Download for Windows",
@@ -377,7 +378,8 @@
     "explain": "Explain",
     "explainQuoted": "Explain “{term}”",
     "explaining": "Explaining…",
-    "close": "Close"
+    "close": "Close",
+    "markAsked": "Mark asked"
   },
   "review": {
     "backTo": "Back to {label}",

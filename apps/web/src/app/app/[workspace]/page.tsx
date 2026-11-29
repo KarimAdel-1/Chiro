@@ -345,7 +345,9 @@ export default async function DashboardPage({
                 >
                   <Avatar name={t.who} size={36} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium">{t.what}</span>
+                    <span className="line-clamp-2 block text-[13px] leading-snug font-medium">
+                      {t.what}
+                    </span>
                     <span className="block truncate text-[11.5px] text-subtle">
                       {t.who} · {t.meta}
                     </span>

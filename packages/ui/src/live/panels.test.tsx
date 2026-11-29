@@ -158,7 +158,7 @@ describe("SuggestionsPanel", () => {
     expect(onAction).toHaveBeenLastCalledWith(ids[1], "dismissed");
     // Buttons say which key they answer to.
     expect(
-      within(second).getByRole("button", { name: "Asked" }).getAttribute("aria-keyshortcuts"),
+      within(second).getByRole("button", { name: "Mark asked" }).getAttribute("aria-keyshortcuts"),
     ).toBe("A");
   });
 

@@ -484,11 +484,14 @@ export function PracticeLive({
         </Panel>
       ) : null}
 
+      {/* The live room fits the window from tablet width: conversation and suggestions side by
+          side, each scrolling on its own, so new questions are always in view. Phones: the
+          suggestions come first. */}
       <TermLayer
         onExplain={ended ? undefined : explain}
-        className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[300px_minmax(0,1fr)_380px] xl:grid-cols-[320px_minmax(0,1fr)_400px]"
+        className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:h-[calc(100dvh-14rem)] lg:min-h-[480px] lg:grid-cols-[280px_minmax(0,1fr)_minmax(0,1.1fr)] xl:grid-cols-[300px_minmax(0,1fr)_420px]"
       >
-        <div className="order-3 flex min-w-0 flex-col gap-4 lg:order-none">
+        <div className="order-3 flex min-h-0 min-w-0 flex-col gap-4 md:col-span-2 md:h-auto lg:order-none lg:col-span-1 lg:overflow-y-auto lg:[scrollbar-width:thin]">
           <PersonaCard
             name={initial.persona.name}
             role={initial.roleTitle}
@@ -504,7 +507,7 @@ export function PracticeLive({
           title={t("conversation")}
           subtitle={ended ? t("transcript") : t("liveHint")}
           live={!ended}
-          className="order-1 h-[60dvh] lg:order-none lg:h-[calc(100dvh-280px)] lg:min-h-[620px]"
+          className="order-2 h-[55dvh] md:order-none md:h-[65dvh] lg:h-full lg:min-h-0"
           lines={shownLines}
           footer={!ended ? <div className="mt-4 hidden md:block">{inputBar}</div> : null}
         />
@@ -514,7 +517,7 @@ export function PracticeLive({
           onAction={ended ? undefined : onAction}
           onExplain={ended ? undefined : explain}
           status={status}
-          className="order-2 lg:order-none"
+          className="order-1 max-h-[60dvh] md:order-none md:h-[65dvh] md:max-h-none lg:h-full lg:min-h-0"
         />
       </TermLayer>
 

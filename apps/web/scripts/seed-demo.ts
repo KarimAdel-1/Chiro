@@ -40,7 +40,9 @@ const env = loadEnv(
 );
 // The hackathon demo server runs NODE_ENV=production and opts in explicitly (ALLOW_DEMO_SEED=1).
 if (env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "1") {
-  console.error("Refusing to seed demo accounts in production (set ALLOW_DEMO_SEED=1 for a demo server).");
+  console.error(
+    "Refusing to seed demo accounts in production (set ALLOW_DEMO_SEED=1 for a demo server).",
+  );
   process.exit(1);
 }
 
@@ -93,7 +95,7 @@ async function ensureAccount(email: string, name: string): Promise<string> {
   }
   await app.db
     .update(authSchema.authUser)
-    .set({ emailVerified: true })
+    .set({ emailVerified: true, name })
     .where(eq(authSchema.authUser.id, authId));
 
   // Older seeds created users without a sign-in ("seed|…" placeholder IDs). Link them to the
@@ -174,7 +176,7 @@ try {
         // One account for judges that can see and do everything: an owner of the demo
         // workspace, also on every interview the owner runs (so it can open briefings, run
         // the desktop copilot and review). Idempotent.
-        const judgeId = await ensureAccount(JUDGE_EMAIL, "Kiviro Judge");
+        const judgeId = await ensureAccount(JUDGE_EMAIL, "Judge");
         if (!(await isMember(scope, judgeId)))
           await insertMembership(scope, { userId: judgeId, role: "owner" });
         const added = await scope.tx.execute(sql`

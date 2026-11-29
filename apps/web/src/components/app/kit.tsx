@@ -128,11 +128,14 @@ export function PageIntro({
   subtitle,
   crumbs,
   stats,
+  compact = false,
 }: {
   title: string;
   subtitle?: string;
   crumbs?: { label: string; href?: string }[];
   stats?: ReactNode;
+  /** Breadcrumbs only, the title kept for screen readers (the live rooms, to fit the window). */
+  compact?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5 px-1 pt-1 pb-1 sm:pt-2">
@@ -155,10 +158,16 @@ export function PageIntro({
             ))}
           </nav>
         ) : null}
-        <h1 className="text-[26px] leading-tight font-normal tracking-[-0.03em] text-ink sm:text-[34px]">
+        <h1
+          className={
+            compact
+              ? "sr-only"
+              : "text-[26px] leading-tight font-normal tracking-[-0.03em] text-ink sm:text-[34px]"
+          }
+        >
           {title}
         </h1>
-        {subtitle ? <p className="mt-1.5 text-[14px] text-muted">{subtitle}</p> : null}
+        {subtitle && !compact ? <p className="mt-1.5 text-[14px] text-muted">{subtitle}</p> : null}
       </div>
       {stats ? (
         <div className="grid w-full grid-cols-3 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:gap-x-14 sm:gap-y-4">

@@ -370,7 +370,7 @@ function SuggestionCard({
             className="flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-white hover:bg-[#26262c] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           >
             <LiveIcon name="check" className="h-3.5 w-3.5" />
-            {t.asked}
+            {t.markAsked}
           </button>
           {s.status !== "pinned" ? (
             <button
@@ -422,6 +422,15 @@ export function SuggestionsPanel({
   const visible = items.filter((s) => s.status !== "dismissed").slice(-8);
   const openIndex = visible.findIndex((x) => x.status === "shown" || x.status === "pinned");
   const list = useRef<HTMLDivElement>(null);
+  // New questions are added below; bring them into view unless the interviewer is reading or
+  // scrolling the list right now (shown cards never move, the view does).
+  const touched = useRef(0);
+  const newest = visible.at(-1)?.id;
+  useEffect(() => {
+    const el = list.current;
+    if (!el || !newest || Date.now() - touched.current < 6_000) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [newest]);
   const keyed = useRef({ visible, openIndex, onAction });
   keyed.current = { visible, openIndex, onAction };
 
@@ -468,6 +477,9 @@ export function SuggestionsPanel({
       ) : null}
       <div
         ref={list}
+        onWheel={() => (touched.current = Date.now())}
+        onTouchStart={() => (touched.current = Date.now())}
+        onPointerDown={() => (touched.current = Date.now())}
         className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pe-1 [scrollbar-width:thin]"
       >
         {visible.length === 0 ? (

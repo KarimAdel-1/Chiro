@@ -103,7 +103,8 @@
     "all": "Alle",
     "nothingScheduled": "Nichts geplant.",
     "thisWeek": "Diese Woche",
-    "lastWeek": "Letzte Woche"
+    "lastWeek": "Letzte Woche",
+    "nextOn": "Nächster: {day}"
   },
   "desktopCard": {
     "title": "Desktop-Copilot",
@@ -377,7 +378,8 @@
     "explain": "Erklären",
     "explainQuoted": "„{term}“ erklären",
     "explaining": "Wird erklärt…",
-    "close": "Schließen"
+    "close": "Schließen",
+    "markAsked": "Als gestellt markieren"
   },
   "review": {
     "backTo": "Zurück zu {label}",

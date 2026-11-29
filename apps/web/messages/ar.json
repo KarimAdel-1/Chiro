@@ -103,7 +103,8 @@
     "all": "الكل",
     "nothingScheduled": "لا شيء مجدول.",
     "thisWeek": "هذا الأسبوع",
-    "lastWeek": "الأسبوع الماضي"
+    "lastWeek": "الأسبوع الماضي",
+    "nextOn": "التالي: {day}"
   },
   "desktopCard": {
     "title": "المساعد على سطح المكتب",
@@ -377,7 +378,8 @@
     "explain": "اشرح",
     "explainQuoted": "اشرح «{term}»",
     "explaining": "جارٍ الشرح…",
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "markAsked": "علّمه كمطروح"
   },
   "review": {
     "backTo": "العودة إلى {label}",

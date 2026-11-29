@@ -91,7 +91,9 @@ export function Live({
 
   const labels = useMemo(
     () => ({
-      requirement: (id: string) => briefing.role.mustHaves.find((m) => m.id === id)?.text,
+      requirement: (id: string) =>
+        (briefing.role.targets ?? briefing.role.mustHaves).find((m) => m.id === id)?.text,
+      competency: (id: string) => briefing.role.targets?.find((m) => m.id === id)?.text,
       planItem: (id: string) => briefing.plan?.items.find((p) => p.id === id)?.question,
     }),
     [briefing],
@@ -329,7 +331,9 @@ export function Live({
         className={
           compact
             ? "grid gap-3"
-            : "grid min-h-[60vh] gap-4 lg:grid-cols-[minmax(0,1fr)_380px_280px]"
+            : // Fits the window: each panel scrolls on its own, so new questions stay in view.
+              // Narrow windows: suggestions first.
+              "grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:h-[calc(100vh-11.5rem)] lg:min-h-[420px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_260px]"
         }
       >
         {compact ? (
@@ -346,12 +350,18 @@ export function Live({
           })()
         ) : (
           <TranscriptPanel
+            className="order-2 h-[50vh] md:order-none md:h-[62vh] lg:h-full lg:min-h-0"
             lines={[...state.lines, ...partials]}
             onEdit={editLine}
             onSpeaker={correctSpeaker}
           />
         )}
         <SuggestionsPanel
+          className={
+            compact
+              ? undefined
+              : "order-1 max-h-[60vh] md:order-none md:h-[62vh] md:max-h-none lg:h-full lg:min-h-0"
+          }
           compact={compact}
           items={state.suggestions}
           labels={labels}
@@ -369,7 +379,7 @@ export function Live({
         />
         <CoveragePanel
           rows={rows}
-          className="self-start"
+          className="order-3 self-start md:col-span-2 lg:col-span-1 lg:max-h-full lg:overflow-y-auto"
           onSet={(row, set) =>
             void call("copilot:send", {
               message: {
