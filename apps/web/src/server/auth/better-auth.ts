@@ -19,6 +19,7 @@ export function getBetterAuth(): Auth {
       appUrl: env.APP_URL,
       production: env.NODE_ENV === "production",
       sendEmail: (message) => sendInBackground(message),
+      signUpsOpen: env.SIGNUPS !== "closed",
       // `bearer`: the desktop app sends `Authorization: Bearer <session token>` (spec 06 D1).
       plugins: [nextCookies(), bearer()],
     });

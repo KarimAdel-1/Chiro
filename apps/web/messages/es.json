@@ -1405,6 +1405,8 @@
     "back": "Volver a la entrevista"
   },
   "auth": {
+    "closedTitle": "El registro está cerrado",
+    "closedBody": "Chiro está en periodo de evaluación, así que ahora no se pueden crear cuentas nuevas. Si ya tienes una cuenta, inicia sesión.",
     "error": {
       "wrong": "El correo y la contraseña no coinciden. Revísalos e inténtalo de nuevo.",
       "exists": "Ya existe una cuenta con este correo. Inicia sesión.",

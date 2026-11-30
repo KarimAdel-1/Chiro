@@ -1405,6 +1405,8 @@
     "back": "Retour à l'entretien"
   },
   "auth": {
+    "closedTitle": "Les inscriptions sont fermées",
+    "closedBody": "Chiro est en période d'évaluation : impossible de créer un compte pour le moment. Si vous avez déjà un compte, connectez-vous.",
     "error": {
       "wrong": "Cet e-mail et ce mot de passe ne correspondent pas. Vérifiez-les et réessayez.",
       "exists": "Un compte existe déjà avec cet e-mail. Connectez-vous plutôt.",

@@ -1405,6 +1405,8 @@
     "back": "Zurück zum Interview"
   },
   "auth": {
+    "closedTitle": "Registrierung geschlossen",
+    "closedBody": "Chiro wird gerade bewertet, daher können derzeit keine neuen Konten erstellt werden. Wenn du ein Konto hast, melde dich an.",
     "error": {
       "wrong": "E-Mail und Passwort passen nicht zusammen. Prüfe sie und versuche es erneut.",
       "exists": "Für diese E-Mail gibt es bereits ein Konto. Melde dich stattdessen an.",

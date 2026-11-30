@@ -47,16 +47,52 @@ if (env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "1") {
 }
 
 const PASSWORD = process.env.DEMO_PASSWORD || "demo-password-2026";
-/** The single login for judges: full access to the demo workspace. */
+/** A general judge login on the main demo workspace (also used for local testing). */
 const JUDGE_EMAIL = "judge@chiro.demo";
+/**
+ * Extra evaluator logins, each the owner of their own copy of the demo workspace, so one
+ * person's clicks (approving a report, moving a candidate) never change what another sees, and
+ * each has its own daily AI budget. The names come from the server's environment
+ * (DEMO_EVALUATORS="First Last,First Last"), never from the repository; each signs in as
+ * <first name>@chiro.demo.
+ */
+const JUDGES = (process.env.DEMO_EVALUATORS ?? "")
+  .split(",")
+  .map((name) => name.trim())
+  .filter(Boolean)
+  .map((name) => {
+    const first = name.split(" ")[0]!.toLowerCase();
+    return { name, first, email: `${first}@chiro.demo` };
+  });
 if (PASSWORD.length < 12) {
   console.error("DEMO_PASSWORD must be at least 12 characters.");
   process.exit(1);
 }
 
-const WORKSPACES = [
-  { name: "Northwind Recruiting", slug: "northwind", domain: "northwind.example.com" },
-  { name: "Contoso Talent", slug: "contoso", domain: "contoso.example.com" },
+type SeedWorkspace = {
+  name: string;
+  slug: string;
+  domain: string;
+  /** Gets the synthetic roles, candidates, interviews and personas. */
+  demo: boolean;
+  judge?: { email: string; name: string };
+};
+const WORKSPACES: SeedWorkspace[] = [
+  {
+    name: "Northwind Recruiting",
+    slug: "northwind",
+    domain: "northwind.example.com",
+    demo: true,
+    judge: { email: JUDGE_EMAIL, name: "Judge" },
+  },
+  { name: "Contoso Talent", slug: "contoso", domain: "contoso.example.com", demo: false },
+  ...JUDGES.map((j) => ({
+    name: "Northwind Recruiting",
+    slug: `northwind-${j.first}`,
+    domain: `${j.first}.northwind.example.com`,
+    demo: true,
+    judge: { email: j.email, name: j.name },
+  })),
 ];
 
 // Object storage is optional here: with it, the seeded CV's PDF is stored like an upload;
@@ -141,7 +177,7 @@ try {
         }
       }
       // Synthetic roles and candidates for the demo workspace only (spec 04 Req 13).
-      if (ws.slug === "northwind") {
+      if (ws.demo) {
         const seeded = await seedRolesAndCandidates(scope, {
           ownerId: ids.owner,
           recruiterId: ids.recruiter,
@@ -176,7 +212,8 @@ try {
         // One account for judges that can see and do everything: an owner of the demo
         // workspace, also on every interview the owner runs (so it can open briefings, run
         // the desktop copilot and review). Idempotent.
-        const judgeId = await ensureAccount(JUDGE_EMAIL, "Judge");
+        if (!ws.judge) return;
+        const judgeId = await ensureAccount(ws.judge.email, ws.judge.name);
         if (!(await isMember(scope, judgeId)))
           await insertMembership(scope, { userId: judgeId, role: "owner" });
         const added = await scope.tx.execute(sql`
@@ -185,15 +222,17 @@ try {
           from interview_participants p
           where p.workspace_id = ${workspaceId} and p.user_id = ${ids.owner}
           on conflict (interview_id, user_id) do nothing`);
-        pipeline.push(`${ws.name}: judge account on ${added.rowCount ?? 0} more interviews`);
+        pipeline.push(`${ws.slug}: ${ws.judge.email} on ${added.rowCount ?? 0} more interviews`);
       }
     });
   }
 
   console.warn("\nDemo accounts (local only). Password for all: " + PASSWORD + "\n");
   console.warn(
-    `  Judges: ${JUDGE_EMAIL}, owner of Northwind Recruiting (sees and runs everything)\n`,
+    `  Judges: ${JUDGE_EMAIL} (northwind), and one account per judge with its own copy:\n`,
   );
+  for (const j of JUDGES)
+    console.warn(`    ${j.name.padEnd(28)} ${j.email}  /app/northwind-${j.first}`);
   for (const r of rows) console.warn(`  ${r.workspace.padEnd(22)} ${r.role.padEnd(16)} ${r.email}`);
   for (const line of pipeline) console.warn(`  ${line}`);
   console.warn(`Sign in at ${env.APP_URL}/sign-in\n`);

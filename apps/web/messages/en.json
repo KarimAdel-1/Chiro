@@ -1405,6 +1405,8 @@
     "back": "Back to the interview"
   },
   "auth": {
+    "closedTitle": "Sign-ups are closed",
+    "closedBody": "Chiro is in its judging period, so new accounts can't be created right now. If you have an account, sign in.",
     "error": {
       "wrong": "That email and password don't match. Check them and try again.",
       "exists": "An account with this email already exists. Sign in instead.",

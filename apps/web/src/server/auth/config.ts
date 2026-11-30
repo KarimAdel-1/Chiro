@@ -20,6 +20,8 @@ export type AuthDeps = {
   /** Fire-and-forget email sending. Must not throw. */
   sendEmail: (message: EmailMessage) => void;
   plugins?: BetterAuthPlugin[];
+  /** false: refuse new accounts (SIGNUPS=closed); existing accounts still sign in. */
+  signUpsOpen?: boolean;
 };
 
 export function createAuth(deps: AuthDeps) {
@@ -31,6 +33,7 @@ export function createAuth(deps: AuthDeps) {
     database: drizzleAdapter(deps.db, { provider: "pg", schema: authSchema.betterAuthTables }),
     emailAndPassword: {
       enabled: true,
+      disableSignUp: deps.signUpsOpen === false,
       minPasswordLength: 12,
       maxPasswordLength: 128,
       autoSignIn: true,

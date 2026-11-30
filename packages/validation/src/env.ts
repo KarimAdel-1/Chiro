@@ -124,6 +124,8 @@ export const webEnv = baseEnv
     OBJECT_STORAGE_PUBLIC_ENDPOINT: url.optional(),
     /** The realtime socket browsers connect to (spec 06); default: `/ws` on the app's host, or :4200 locally. */
     REALTIME_PUBLIC_URL: url.optional(),
+    /** "closed": nobody can create an account (judging period); seeded accounts still sign in. */
+    SIGNUPS: z.enum(["open", "closed"]).default("open"),
   })
   .extend(databaseEnv.shape)
   .extend(authEnv.shape)
