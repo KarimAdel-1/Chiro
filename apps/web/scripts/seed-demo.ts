@@ -31,6 +31,7 @@ import { seedPracticePersonas } from "./seed-data/seed-practice";
 import { seedInterviews } from "./seed-data/seed-interviews";
 import { seedFinishedSession } from "./seed-data/seed-sessions";
 import { seedRolesAndCandidates } from "./seed-data/seed-pipeline";
+import { seedFinishedReports } from "./seed-data/seed-reports";
 
 const env = loadEnv(
   databaseEnv
@@ -223,6 +224,16 @@ try {
           where p.workspace_id = ${workspaceId} and p.user_id = ${ids.owner}
           on conflict (interview_id, user_id) do nothing`);
         pipeline.push(`${ws.slug}: ${ws.judge.email} on ${added.rowCount ?? 0} more interviews`);
+        // Judges' copies get two finished interviews with AI reports (the main workspace
+        // already has the originals they were exported from).
+        if (ws.slug !== "northwind") {
+          const reports = await seedFinishedReports(scope, {
+            workspaceId,
+            users: ids,
+            viewers: [judgeId],
+          });
+          pipeline.push(`${ws.slug}: +${reports} finished AI reports`);
+        }
       }
     });
   }
