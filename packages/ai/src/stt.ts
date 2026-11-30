@@ -4,6 +4,11 @@
  * web app never loads the gateway, prompts or graphs.
  */
 
+/** ADR-036: live words as soon as they're heard, unless STT_REALTIME_DELAY says otherwise. */
+export const STT_DELAYS = ["minimal", "low", "medium", "high", "xhigh"] as const;
+export type SttDelay = (typeof STT_DELAYS)[number];
+export const DEFAULT_STT_DELAY: SttDelay = "minimal";
+
 export type SttChannel = "mic" | "system" | "browser";
 
 export type SttToken = {
@@ -45,7 +50,7 @@ export class FakeSttTokenMinter implements SttTokenMinter {
 }
 
 class OpenAiSttTokenMinter implements SttTokenMinter {
-  constructor(private readonly opts: { apiKey: string; model: string }) {}
+  constructor(private readonly opts: { apiKey: string; model: string; delay: SttDelay }) {}
 
   async mint(req: {
     channel: SttChannel;
@@ -61,6 +66,7 @@ class OpenAiSttTokenMinter implements SttTokenMinter {
       languages: req.languages,
       keywords: req.keywords,
       farField: req.farField,
+      delay: this.opts.delay,
     });
     return { token, expiresAt, model: this.opts.model, mode: "live" };
   }
@@ -75,8 +81,16 @@ export function loadSttTokenMinter(env: {
   AI_DISABLED?: "1";
   AI_FAKE?: "1";
   STT_MODEL_REALTIME?: string;
+  STT_REALTIME_DELAY?: string;
 }): SttTokenMinter | null {
   if (env.AI_FAKE === "1") return new FakeSttTokenMinter();
   if (!env.OPENAI_API_KEY || env.AI_DISABLED === "1" || !env.STT_MODEL_REALTIME) return null;
-  return new OpenAiSttTokenMinter({ apiKey: env.OPENAI_API_KEY, model: env.STT_MODEL_REALTIME });
+  const delay = (STT_DELAYS as readonly string[]).includes(env.STT_REALTIME_DELAY ?? "")
+    ? (env.STT_REALTIME_DELAY as SttDelay)
+    : DEFAULT_STT_DELAY;
+  return new OpenAiSttTokenMinter({
+    apiKey: env.OPENAI_API_KEY,
+    model: env.STT_MODEL_REALTIME,
+    delay,
+  });
 }

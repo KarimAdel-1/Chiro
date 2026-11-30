@@ -37,6 +37,28 @@ describe("mintTranscriptionSecret", () => {
     expect(seen).toEqual([`Bearer ${KEY}`]);
   });
 
+  it("sends the live-words delay with the transcription settings, and none when unset", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        return new Response(JSON.stringify({ value: "ek", expires_at: 2_000_000_000 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }),
+    );
+    const base = { apiKey: KEY, model: "gpt-live-transcribe", seconds: 600 };
+    await mintTranscriptionSecret({ ...base, delay: "minimal" });
+    await mintTranscriptionSecret(base);
+    const transcription = (b: Record<string, unknown>) =>
+      (b as { session: { audio: { input: { transcription: Record<string, unknown> } } } }).session
+        .audio.input.transcription;
+    expect(transcription(bodies[0]!)).toMatchObject({ model: "gpt-live-transcribe", delay: "minimal" });
+    expect(transcription(bodies[1]!)).not.toHaveProperty("delay");
+  });
+
   it("maps a provider failure to a ProviderError without the key", async () => {
     vi.stubGlobal(
       "fetch",

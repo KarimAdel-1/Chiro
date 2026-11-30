@@ -91,6 +91,8 @@ function refuseFakeInProduction(
 export const sttEnv = z.object({
   /** Realtime transcription model (D26: `gpt-live-transcribe`); live sessions need it. */
   STT_MODEL_REALTIME: z.string().optional(),
+  /** ADR-036: how soon live words appear (minimal | low | medium | high | xhigh); default minimal. */
+  STT_REALTIME_DELAY: z.enum(["minimal", "low", "medium", "high", "xhigh"]).optional(),
   /** File transcription with speaker labels for in-person sessions (D29). */
   STT_MODEL_LABELS: z.string().optional(),
 });

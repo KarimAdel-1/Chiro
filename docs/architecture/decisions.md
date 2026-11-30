@@ -355,3 +355,22 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 
 **Date:** 29 November 2026 (the owner: the desktop app is on GitHub only, so nobody can download it from the site and spend the AI allowance).
 **Decision:** the web app shows whether the desktop app is signed in and offers "Open Chiro" (`chiro://open`), but no download link. `DESKTOP_DOWNLOAD_URL` is gone. The installer is published on GitHub releases and the owner shares it. The landing page mentions the desktop app as a feature only.
+
+## ADR-036 — Live words as soon as they're heard · Accepted
+
+**Date:** 30 November 2026 (the owner: the live transcript lags the speaker; it should feel like dictation).
+**Context:**
+
+- `gpt-live-transcribe` streams words while the person speaks, and its `delay` setting (`minimal`, `low`, `medium`, `high`, `xhigh`) trades how soon words appear against how much audio the model hears first. Chiro never set it.
+- Measured on 30 Nov 2026: the same 7.5 s answer streamed in real time in 100 ms slices, as the desktop app sends it.
+
+| `delay` | first word after speech starts | last live word after speech ends | final after commit |
+| --- | --- | --- | --- |
+| provider default | 1,231 ms | 797 ms | 648 ms |
+| `low` | 1,010 ms | 619 ms | 662 ms |
+| `minimal` | 500 ms | 167 ms | 504 ms |
+
+The text was identical across the three settings.
+
+**Decision:** live transcription tokens carry `delay: "minimal"` by default; `STT_REALTIME_DELAY` can set another level without a code change. The final line after each pause is unchanged: the report and the evidence quotes keep its text and timestamps.
+**Consequences:** live words trail the speaker by about half a second. If a harder recording (accents, crosstalk, a far microphone) shows more errors at `minimal`, `low` is the next setting to try.
