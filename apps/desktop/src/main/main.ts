@@ -90,8 +90,11 @@ app.userAgentFallback = `ChiroDesktop/${app.getVersion()}`;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
-if (process.defaultApp && process.argv[1])
-  app.setAsDefaultProtocolClient("chiro", process.execPath, [process.argv[1]]);
+// In development Electron runs the app folder, which must follow in the registered command. It's
+// app.getAppPath(), not argv[1]: launched with a flag first (`electron --inspect=0 .`, as test
+// runners do), argv[1] is the flag, and chiro:// links would open a bare Electron instead.
+if (process.defaultApp)
+  app.setAsDefaultProtocolClient("chiro", process.execPath, [app.getAppPath()]);
 else app.setAsDefaultProtocolClient("chiro");
 
 let win: BrowserWindow | null = null;
