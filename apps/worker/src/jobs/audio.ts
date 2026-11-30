@@ -53,13 +53,18 @@ export function frameRms(pcm: Int16Array): Float32Array {
 }
 
 /**
- * Cut points at pauses: a piece runs at least `minMs` and is closed at the first pause of 300 ms
- * after that, or at the quietest moment of its last 6 s when it reaches `maxMs`. Silent pieces
- * (nothing above the noise floor) are left out, so no silence is sent to be transcribed.
+ * Cut points at pauses: a piece runs at least `minMs` and is closed at the first pause of `pauseMs`
+ * (300 ms) after that, or at the quietest moment of its last 6 s when it reaches `maxMs`. Silent
+ * pieces (nothing above the noise floor) are left out, so no silence is sent to be transcribed.
+ * A video call's channel holds one speaker, so it's cut at every longer pause (the other person
+ * talking): one turn per piece, each with its own start time (`TURN_PIECES`).
  */
+/** One speaker per channel (video call): a piece per turn, closed at pauses of 0.9 s or more. */
+export const TURN_PIECES = { minMs: 400, maxMs: 30_000, pauseMs: 900 } as const;
+
 export function cutPieces(
   pcm: Int16Array,
-  opts: { minMs?: number; maxMs?: number } = {},
+  opts: { minMs?: number; maxMs?: number; pauseMs?: number } = {},
 ): { startMs: number; endMs: number }[] {
   const rms = frameRms(pcm);
   if (!rms.length) return [];
@@ -70,7 +75,7 @@ export function cutPieces(
   const quiet = Math.max(60, floor + (speechLevel - floor) * 0.12);
   const minF = Math.round((opts.minMs ?? 20_000) / 20);
   const maxF = Math.round((opts.maxMs ?? 45_000) / 20);
-  const pauseF = 15; // 300 ms
+  const pauseF = Math.round((opts.pauseMs ?? 300) / 20);
   const pieces: { startMs: number; endMs: number }[] = [];
   let start = 0;
   let run = 0;

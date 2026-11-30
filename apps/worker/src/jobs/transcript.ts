@@ -19,7 +19,7 @@ import type { Storage } from "@ii/storage";
 import { SessionJobPayload } from "@ii/validation";
 import type { Job } from "pg-boss";
 import type { Logger } from "pino";
-import { cutPieces, decodeToPcm, wavOf } from "./audio";
+import { cutPieces, TURN_PIECES, decodeToPcm, wavOf } from "./audio";
 
 type Deps = {
   db: Database;
@@ -128,7 +128,9 @@ async function run(deps: Deps, workspaceId: string, sessionId: string) {
   for (const asset of assets) {
     const bytes = await deps.storage.getObject({ workspaceId }, { key: asset.storageKey });
     const pcm = await decodeToPcm(bytes, deps.ffmpeg);
-    for (const p of cutPieces(pcm))
+    // A video call's channel is one speaker: one turn per piece, so the lines and their times
+    // follow the conversation instead of 20-second blocks that glue turns together.
+    for (const p of cutPieces(pcm, session.captureMode === "video_call" ? TURN_PIECES : {}))
       pieces.push({
         channel: asset.channel as "mic" | "system",
         startMs: p.startMs,
