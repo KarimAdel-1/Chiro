@@ -177,8 +177,15 @@ async function openSystem(): Promise<MediaStream | null> {
   }
 }
 
-/** Development tests only: the call's audio from a WAV, looped like Chromium's fake mic. */
-async function fakeSystem(c: AudioContext, wav: Uint8Array): Promise<MediaStream | null> {
+/**
+ * Development tests only: the call's audio from a WAV, looped like Chromium's fake mic. Decoded
+ * before the microphone opens and started with it (`play`), so the two test tracks stay in step:
+ * decoding a long file takes seconds, during which Chromium's fake microphone file already plays.
+ */
+async function fakeSystem(
+  c: AudioContext,
+  wav: Uint8Array,
+): Promise<{ stream: MediaStream; play: () => void } | null> {
   try {
     const buffer = await c.decodeAudioData(wav.slice().buffer);
     const source = c.createBufferSource();
@@ -186,8 +193,7 @@ async function fakeSystem(c: AudioContext, wav: Uint8Array): Promise<MediaStream
     source.loop = true;
     const out = c.createMediaStreamDestination();
     source.connect(out);
-    source.start();
-    return out.stream;
+    return { stream: out.stream, play: () => source.start() };
   } catch {
     window.chiroCapture.failed("system_unavailable");
     return null;
@@ -196,19 +202,22 @@ async function fakeSystem(c: AudioContext, wav: Uint8Array): Promise<MediaStream
 
 /** Opens the devices and connects them to the session's channels (start and restart). */
 async function connectDevices(c: AudioContext, cmd: StartCommand) {
+  const fake =
+    cmd.mode === "video_call" && cmd.fakeSystemAudio
+      ? await fakeSystem(c, cmd.fakeSystemAudio)
+      : null;
   const mic = await openMic(cmd.micDeviceId);
   if (mic) {
     streams.push(mic);
     attach(c, "mic", mic, cmd.record);
   }
   if (cmd.mode === "video_call") {
-    const display = cmd.fakeSystemAudio
-      ? await fakeSystem(c, cmd.fakeSystemAudio)
-      : await openSystem();
+    const display = cmd.fakeSystemAudio ? (fake?.stream ?? null) : await openSystem();
     if (display) {
       streams.push(display);
       attach(c, "system", new MediaStream(display.getAudioTracks()), cmd.record);
     }
+    fake?.play();
   }
 }
 
