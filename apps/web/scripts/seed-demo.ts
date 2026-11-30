@@ -101,6 +101,15 @@ const WORKSPACES: SeedWorkspace[] = [
     judge: { email: j.email, name: j.name },
   })),
 ];
+// Only for filming the explanation video (SEED_VIDEO=1): a clean demo workspace with a fictional hiring manager.
+if (process.env.SEED_VIDEO === "1")
+  WORKSPACES.push({
+    name: "Northwind Recruiting",
+    slug: "northwind-studio",
+    domain: "studio.northwind.example.com",
+    demo: true,
+    judge: { email: "studio@chiro.demo", name: "Alex Rivera" },
+  });
 
 // Object storage is optional here: with it, the seeded CV's PDF is stored like an upload;
 // without it, only its extracted text is seeded (the plan and the CV drawer still work).
