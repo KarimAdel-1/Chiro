@@ -47,6 +47,12 @@ if (env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "1") {
   process.exit(1);
 }
 
+// The fallback is for local development only: it's public in this repository, so production
+// must set its own DEMO_PASSWORD (the judges' logins depend on it staying private).
+if (process.env.NODE_ENV === "production" && !process.env.DEMO_PASSWORD) {
+  console.error("DEMO_PASSWORD is required in production; the local default is public.");
+  process.exit(1);
+}
 const PASSWORD = process.env.DEMO_PASSWORD || "demo-password-2026";
 /** A general judge login on the main demo workspace (also used for local testing). */
 const JUDGE_EMAIL = "judge@chiro.demo";
