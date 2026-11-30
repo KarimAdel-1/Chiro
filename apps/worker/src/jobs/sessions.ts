@@ -146,6 +146,11 @@ export async function processMediaFinalize(deps: Deps, job: Pick<Job<unknown>, "
   return { outcome: "complete" as const };
 }
 
+/** The channels a capture mode records (as the desktop's capture controller does). */
+export function expectedChannels(mode: string): ("mic" | "system")[] {
+  return mode === "video_call" ? ["system", "mic"] : ["mic"];
+}
+
 /**
  * `session.finalize`: a `syncing` session becomes `completed` once its record is stored and every
  * recorded channel is complete (or recording is off), `failed` when a channel failed. Otherwise it
@@ -165,7 +170,15 @@ export async function processSessionFinalize(deps: Deps, job: Pick<Job<unknown>,
         await transitionSession(s, sessionId, "failed", { code: "UPLOAD_FAILED" });
         return { outcome: "failed" as const };
       }
-      if (assets.length === 0 || assets.some((a) => a.uploadStatus !== "complete"))
+      // Every channel the capture mode records must be complete, not only the ones that have
+      // started uploading: the desktop uploads its channels one after another (video call:
+      // system, then mic), so finishing the first must not complete the session and lock the
+      // second out (CHUNK uploads to a completed session are refused).
+      const expected = expectedChannels(session.captureMode);
+      const done = new Set(
+        assets.filter((a) => a.uploadStatus === "complete").map((a) => a.channel),
+      );
+      if (assets.some((a) => a.uploadStatus !== "complete") || expected.some((c) => !done.has(c)))
         return { outcome: "waiting" as const };
     }
     await transitionSession(s, sessionId, "completed");

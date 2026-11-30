@@ -45,7 +45,9 @@ const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const inWs = <T>(fn: Parameters<typeof withWorkspace<T>>[2]) =>
   withWorkspace(db, { workspaceId: W.workspaceId, userId: W.interviewerId }, fn);
 
-async function session(): Promise<InterviewSession> {
+async function session(
+  captureMode: "in_person" | "video_call" = "in_person",
+): Promise<InterviewSession> {
   return inWs(async (s) => {
     const interview = await insertInterview(s, {
       applicationId: W.applicationId,
@@ -69,7 +71,7 @@ async function session(): Promise<InterviewSession> {
       interviewId: interview.id,
       consentId: consent.id,
       userId: W.interviewerId,
-      captureMode: "in_person",
+      captureMode,
       appVersion: "0.1.0",
       device: { os: "win32", arch: "x64" },
     });
@@ -78,9 +80,14 @@ async function session(): Promise<InterviewSession> {
   });
 }
 
-async function upload(s: InterviewSession, parts: Uint8Array[], tamper?: number) {
-  const prefix = buildKey(W.workspaceId, "candidates", W.candidateId, "sessions", s.id, "mic");
-  const asset = await inWs((sc) => ensureMediaAsset(sc, s.id, "mic", `${prefix}/full`));
+async function upload(
+  s: InterviewSession,
+  parts: Uint8Array[],
+  tamper?: number,
+  channel: "mic" | "system" = "mic",
+) {
+  const prefix = buildKey(W.workspaceId, "candidates", W.candidateId, "sessions", s.id, channel);
+  const asset = await inWs((sc) => ensureMediaAsset(sc, s.id, channel, `${prefix}/full`));
   await inWs((sc) =>
     recordChunks(
       sc,
@@ -180,6 +187,46 @@ describe.skipIf(!storageConfig)("session jobs", () => {
         })
       ).outcome,
     ).toBe("completed");
+    expect((await inWs((sc) => getSession(sc, s.id)))?.status).toBe("completed");
+  });
+
+  it("a video call waits for both channels: finishing the call audio first doesn't lock out the microphone", async () => {
+    // The desktop uploads a video call's channels one after another (system, then mic). Before
+    // the fix, the session completed as soon as the first finished, and the mic upload was refused.
+    const s = await session("video_call");
+    const deps = { db, storage, logger };
+    await inWs((sc) => transitionSession(sc, s.id, "syncing"));
+    await inWs((sc) =>
+      storeSessionRecord(sc, s.id, {
+        durationMs: 20_000,
+        endedAt: new Date(),
+        screenShareWarningAcknowledged: null,
+        questionsAsked: 1,
+        finalCoverage: [],
+        audioQuality: { warnings: 0, codes: [] },
+        record: {},
+        appVersion: "0.1.0",
+      }),
+    );
+    const system = await upload(
+      s,
+      [new Uint8Array([1, 2]), new Uint8Array([3])],
+      undefined,
+      "system",
+    );
+    const sysJob = {
+      id: "vs",
+      data: { workspaceId: W.workspaceId, mediaAssetId: system.asset.id },
+    };
+    expect((await processMediaFinalize(deps, sysJob)).outcome).toBe("complete");
+    const fin = { id: "vf", data: { workspaceId: W.workspaceId, sessionId: s.id } };
+    expect((await processSessionFinalize(deps, fin)).outcome).toBe("waiting");
+    expect((await inWs((sc) => getSession(sc, s.id)))?.status).toBe("syncing");
+
+    const mic = await upload(s, [new Uint8Array([4, 5, 6])], undefined, "mic");
+    const micJob = { id: "vm", data: { workspaceId: W.workspaceId, mediaAssetId: mic.asset.id } };
+    expect((await processMediaFinalize(deps, micJob)).outcome).toBe("complete");
+    expect((await processSessionFinalize(deps, fin)).outcome).toBe("completed");
     expect((await inWs((sc) => getSession(sc, s.id)))?.status).toBe("completed");
   });
 
