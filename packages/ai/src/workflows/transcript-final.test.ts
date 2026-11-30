@@ -5,7 +5,9 @@ import {
   mapTurns,
   timeTurns,
   transcriptBudgetUsd,
+  withRetries,
 } from "./transcript-final";
+import { AiError } from "../errors";
 
 describe("final transcript (ADR-032)", () => {
   const piece =
@@ -83,5 +85,40 @@ describe("final transcript budget", () => {
     expect(transcriptBudgetUsd(min(12))).toBe(0.61);
     expect(transcriptBudgetUsd(min(60))).toBe(2.05);
     expect(transcriptBudgetUsd(min(200))).toBe(3);
+  });
+});
+
+describe("piece retries", () => {
+  it("recovers a piece the provider refused for a moment", async () => {
+    let calls = 0;
+    const text = await withRetries(async () => {
+      calls++;
+      if (calls < 3) throw new Error("provider_other");
+      return "What was the hardest part of that rebuild?";
+    }, [1, 1]);
+    expect(text).toBe("What was the hardest part of that rebuild?");
+    expect(calls).toBe(3);
+  });
+
+  it("still fails after the last retry", async () => {
+    let calls = 0;
+    await expect(
+      withRetries(async () => {
+        calls++;
+        throw new Error("provider_other");
+      }, [1, 1]),
+    ).rejects.toThrow("provider_other");
+    expect(calls).toBe(3);
+  });
+
+  it("never retries a cancelled run or a spent budget", async () => {
+    let calls = 0;
+    await expect(
+      withRetries(async () => {
+        calls++;
+        throw new AiError("BUDGET_EXCEEDED", "spent");
+      }, [1, 1]),
+    ).rejects.toThrow("spent");
+    expect(calls).toBe(1);
   });
 });

@@ -310,6 +310,27 @@ async function splitBatch(
   return map;
 }
 
+/**
+ * A piece's transcription is retried after these pauses before it counts as failed: the provider
+ * sometimes refuses a burst of requests for a moment, and losing pieces to that would throw away
+ * the whole final transcript (more than 30 % failed) for something a second later would fix.
+ */
+export const PIECE_RETRY_DELAYS_MS = [1_500, 4_000];
+
+/** Runs `fn`, and again after each delay while it fails (never on a cancelled run or a spent budget). */
+export async function withRetries<T>(fn: () => Promise<T>, delays: readonly number[]): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (isAiError(err, "RUN_CANCELLED") || isAiError(err, "BUDGET_EXCEEDED")) throw err;
+      const wait = delays[attempt];
+      if (wait === undefined) throw err;
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+}
+
 function finalGraph(deps: Deps) {
   return (rt: WorkflowRuntime): LiveGraph => ({
     invoke: async (raw, config) => {
@@ -324,16 +345,19 @@ function finalGraph(deps: Deps) {
       const texts = await Promise.all(
         input.pieces.map((piece) =>
           rt.limit(() =>
-            deps.gateway
-              .transcribe(
-                { ...call, agent: TRANSCRIPT_TURNS, prompt: null },
-                {
-                  audio: piece.audio,
-                  durationMs: piece.endMs - piece.startMs,
-                  languages: input.languages,
-                  keywords: input.keywords,
-                },
-              )
+            withRetries(
+              () =>
+                deps.gateway.transcribe(
+                  { ...call, agent: TRANSCRIPT_TURNS, prompt: null },
+                  {
+                    audio: piece.audio,
+                    durationMs: piece.endMs - piece.startMs,
+                    languages: input.languages,
+                    keywords: input.keywords,
+                  },
+                ),
+              PIECE_RETRY_DELAYS_MS,
+            )
               // A near-silent piece can come back as the keyword list itself: not speech.
               .then((text) => (keywordEcho(text, input.keywords) ? null : text))
               .catch((err) => {
