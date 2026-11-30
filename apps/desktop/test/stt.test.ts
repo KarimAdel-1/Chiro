@@ -65,6 +65,37 @@ describe("ProviderSource", () => {
   });
 });
 
+describe("ChannelStt start", () => {
+  it("waits for the provider's socket to open before capture may start (no queued burst)", async () => {
+    let opened = 0;
+    const p = await provider(() => {});
+    server!.on("connection", () => opened++);
+    const stt = new ChannelStt({
+      mint: async () => ({ token: "ek_live", expiresAt: new Date(Date.now() + 600_000), mode: "live" }),
+      fixtureLines: [],
+      providerUrl: p.url,
+      events: { onPartial: () => {}, onFinal: () => {}, onError: () => {}, onState: () => {} },
+    });
+    await stt.start();
+    // By the time start() returns, the provider has the connection: the first audio goes straight out.
+    expect(opened).toBe(1);
+    stt.stop();
+  });
+
+  it("doesn't hold capture up when the provider can't be reached", async () => {
+    const stt = new ChannelStt({
+      mint: async () => ({ token: "ek_live", expiresAt: new Date(Date.now() + 600_000), mode: "live" }),
+      fixtureLines: [],
+      providerUrl: "ws://127.0.0.1:9/closed",
+      events: { onPartial: () => {}, onFinal: () => {}, onError: () => {}, onState: () => {} },
+    });
+    const t0 = Date.now();
+    await stt.start();
+    expect(Date.now() - t0).toBeLessThan(4_500);
+    stt.stop();
+  });
+});
+
 describe("FixtureSource and ChannelStt", () => {
   it("uses the fixture for a fake token and opens no provider connection", async () => {
     const finals: Piece[] = [];

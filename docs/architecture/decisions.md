@@ -373,4 +373,4 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 The text was identical across the three settings.
 
 **Decision:** live transcription tokens carry `delay: "minimal"` by default; `STT_REALTIME_DELAY` can set another level without a code change. The final line after each pause is unchanged: the report and the evidence quotes keep its text and timestamps.
-**Consequences:** live words trail the speaker by about half a second. If a harder recording (accents, crosstalk, a far microphone) shows more errors at `minimal`, `low` is the next setting to try.
+**Consequences:** live words trail the speaker by about half a second. The desktop app also waits (at most 4 s) for the provider's socket to open before it starts capturing: in a filmed session the audio sent during the handshake queued up and went out in one burst, and the live words then trailed by about 1.5 s for the whole interview. If a harder recording (accents, crosstalk, a far microphone) shows more errors at `minimal`, `low` is the next setting to try.

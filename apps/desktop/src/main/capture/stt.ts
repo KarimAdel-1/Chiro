@@ -25,6 +25,8 @@ export interface TranscriptSource {
   close(): void;
   /** Pieces committed and not yet answered. */
   readonly pending: number;
+  /** Resolves when the source can take audio (its connection is open, or failed to open). */
+  ready(): Promise<void>;
 }
 
 /** The provider's realtime transcription over a plain WebSocket (ai-sdk.md). */
@@ -35,6 +37,7 @@ export class ProviderSource implements TranscriptSource {
   private spans: Commit[] = [];
   private partial = "";
   private closedByUs = false;
+  private readonly opened: Promise<void>;
 
   constructor(
     secret: string,
@@ -42,6 +45,11 @@ export class ProviderSource implements TranscriptSource {
     url = PROVIDER_URL,
   ) {
     this.ws = new WebSocket(url, { headers: { authorization: `Bearer ${secret}` } });
+    this.opened = new Promise((resolve) => {
+      this.ws.once("open", () => resolve());
+      this.ws.once("error", () => resolve());
+      this.ws.once("close", () => resolve());
+    });
     this.ws.on("open", () => {
       this.open = true;
       for (const m of this.queue) this.ws.send(m);
@@ -55,6 +63,10 @@ export class ProviderSource implements TranscriptSource {
       if (!this.closedByUs && this.open) this.events.onError("closed");
       this.open = false;
     });
+  }
+
+  ready(): Promise<void> {
+    return this.opened;
   }
 
   private send(m: object) {
@@ -125,6 +137,8 @@ export class FixtureSource implements TranscriptSource {
 
   appendPcm() {}
 
+  async ready(): Promise<void> {}
+
   get pending(): number {
     return this.timers.size;
   }
@@ -145,6 +159,14 @@ export class FixtureSource implements TranscriptSource {
     this.timers.clear();
   }
 }
+
+/**
+ * How long the first connection may take before capture starts anyway (ADR-036). Audio sent before
+ * the provider's socket opens waits in a queue and goes out in one burst, and the live words then
+ * trail the speaker by that wait for the whole session (measured: about 1 s), so capture waits for
+ * the socket; a slow provider never holds an interview up longer than this.
+ */
+export const FIRST_CONNECT_WAIT_MS = 4_000;
 
 export type MintedToken = { token: string; expiresAt: Date; mode: "live" | "fake" };
 
@@ -169,8 +191,15 @@ export class ChannelStt {
     },
   ) {}
 
+  /** Connects, and waits (at most FIRST_CONNECT_WAIT_MS) until the provider can take audio. */
   async start(): Promise<void> {
     await this.connect();
+    const source = this.source;
+    if (source)
+      await Promise.race([
+        source.ready(),
+        new Promise<void>((r) => setTimeout(r, FIRST_CONNECT_WAIT_MS).unref?.()),
+      ]);
   }
 
   private async connect(): Promise<void> {
