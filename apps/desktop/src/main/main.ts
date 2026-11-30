@@ -294,11 +294,7 @@ function handleLink(url: string) {
   if (open) {
     pendingOpen = open;
     send("event:open", {});
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.show();
-      win.focus();
-    }
+    bringToFront();
     return;
   }
   void controller.handleProtocolUrl(url).catch(() => undefined);
@@ -309,12 +305,26 @@ function handleArgv(argv: string[]) {
   if (url) handleLink(url);
 }
 
+/**
+ * Shows the window in front of the browser that sent a chiro:// link. Windows won't let a background
+ * process take the foreground with focus() alone (the window stays behind the browser, or only
+ * flashes in the taskbar), so it's raised as topmost for a moment, then put back as it was (the
+ * live view's "keep on top" setting is kept).
+ */
+function bringToFront() {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  const onTop = win.isAlwaysOnTop();
+  win.setAlwaysOnTop(true);
+  win.moveTop();
+  win.focus();
+  win.setAlwaysOnTop(onTop);
+}
+
 app.on("second-instance", (_e, argv) => {
   handleArgv(argv);
-  if (win) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-  }
+  bringToFront();
 });
 app.on("open-url", (e, url) => {
   e.preventDefault();
