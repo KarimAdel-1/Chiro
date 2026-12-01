@@ -3,9 +3,10 @@
 import { ROLES, type Role } from "@ii/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { Alert, Badge, Button, Field } from "../ui";
+import { useDateFormat } from "./local-time";
 
 export type MemberRow = {
   membershipId: string;
@@ -31,13 +32,6 @@ type Props = {
   can: { invite: boolean; updateRole: boolean; remove: boolean; revoke: boolean };
 };
 
-const dateFmtFor = (locale: string) =>
-  new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-
 const selectClass =
   "h-9 rounded-lg border border-line bg-surface-raised px-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30";
 
@@ -46,7 +40,7 @@ export function MembersManager({ workspaceId, members, invitations, can }: Props
   const t = useTranslations("members");
   const ts = useTranslations("settings");
   const c = useTranslations("common");
-  const dateFmt = dateFmtFor(useLocale());
+  const dateFmt = useDateFormat({ day: "numeric", month: "short", year: "numeric" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);

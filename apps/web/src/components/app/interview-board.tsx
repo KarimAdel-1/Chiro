@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { GhostEmpty } from "./ghost-empty";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   BOARD_TABS,
   withSessionState,
@@ -17,7 +17,7 @@ import { EASE_OUT } from "../motion/reveal";
 import { defaultLabel } from "@/i18n/labels";
 import { cx } from "../ui";
 import { Pill } from "./kit";
-import { dayKey, dayLabel, formatTime, useTimeZone } from "./local-time";
+import { dayKey, dayLabel, formatTime, useTimeZone, useDateLocale } from "./local-time";
 import { PrepStatusPill } from "./prep-status";
 import { useDashboardStatus } from "./use-dashboard-status";
 
@@ -41,7 +41,7 @@ export function InterviewBoard({
   workspaceId?: string;
 }) {
   const tr = useTranslations("board");
-  const locale = useLocale();
+  const locale = useDateLocale();
   const [interviews, setInterviews] = useState(initial);
   useEffect(() => setInterviews(initial), [initial]);
   const onStatus = useCallback((interviewId: string, s: SessionState) => {
@@ -156,7 +156,7 @@ function Row({
   showUnassigned: boolean;
 }) {
   const tr = useTranslations("board");
-  const locale = useLocale();
+  const locale = useDateLocale();
   const td = useTranslations("defaults");
   const failed = i.failureCode && FAILURE_KEYS.has(i.failureCode) ? i.failureCode : "default";
   const briefing = `${base}/interviews/${i.id}`;

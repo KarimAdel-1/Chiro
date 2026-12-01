@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type { ApplicationView } from "@/lib/views/candidates";
 import type { ScheduleOptionsView } from "@/lib/views/interviews";
@@ -12,13 +12,7 @@ import { FormError, PrimaryButton, SecondaryButton, SelectInput, TextArea } from
 import { Panel, PanelHeader, StageChip } from "./kit";
 import { MoveStageDialog } from "./move-stage";
 import { ScheduleInterviewDialog } from "./schedule-interview";
-
-const dateFmt = (locale: string) =>
-  new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+import { useDateFormat } from "./local-time";
 
 /** The candidate's applications with "Move stage" (Req 9, 10.5). */
 export function ApplicationsPanel({
@@ -41,7 +35,7 @@ export function ApplicationsPanel({
 }) {
   const t = useTranslations("applications");
   const tc = useTranslations("candidates");
-  const locale = useLocale();
+  const dateFmt = useDateFormat({ day: "numeric", month: "short", year: "numeric" });
   const [moving, setMoving] = useState<ApplicationView | null>(null);
   const [scheduling, setScheduling] = useState<ApplicationView | null>(null);
   const position = (id: string) => stages.find((s) => s.id === id)?.position ?? 0;
@@ -62,7 +56,7 @@ export function ApplicationsPanel({
                   {a.roleTitle}
                 </Link>
                 <p className="text-[12px] text-subtle">
-                  {t("applied", { date: dateFmt(locale).format(new Date(a.createdAt)) })}
+                  {t("applied", { date: dateFmt.format(new Date(a.createdAt)) })}
                 </p>
               </div>
               <StageChip stage={{ ...a.stage, position: position(a.stage.id) }} />

@@ -2,13 +2,14 @@
 
 import { motion } from "motion/react";
 import { useEffect, useRef } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { defaultLabel } from "@/i18n/labels";
 import type { StageRef } from "@/lib/views/candidates";
 import { Icon, type IconName } from "../icons";
 import { EASE_OUT } from "../motion/reveal";
 import { cx } from "../ui";
 import { StageChip } from "./kit";
+import { useDateFormat } from "./local-time";
 
 /** Icons for the default stage keys; stages a workspace adds get a neutral one. */
 const ICONS: Record<string, IconName> = {
@@ -40,11 +41,7 @@ export function StageStepper({
 }) {
   const t = useTranslations("stepper");
   const td = useTranslations("defaults");
-  const locale = useLocale();
-  const dateFmt = new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
-    month: "short",
-    day: "numeric",
-  });
+  const dateFmt = useDateFormat({ month: "short", day: "numeric" });
   const closed = current.kind === "closed";
   // For a closed application, show progress up to the furthest stage it reached.
   const reached = stages.reduce((last, s, i) => (dates[s.id] ? i : last), -1);

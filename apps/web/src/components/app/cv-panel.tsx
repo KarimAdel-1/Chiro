@@ -3,12 +3,13 @@
 import { CV_MAX_BYTES, CV_MIME_TYPES } from "@ii/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type { DocumentView } from "@/lib/views/candidates";
 import { Icon } from "../icons";
 import { FormError, PrimaryButton, SecondaryButton } from "./forms";
 import { Panel, PanelHeader, Pill } from "./kit";
+import { useDateFormat } from "./local-time";
 
 const STATUS: Record<DocumentView["status"], { tone: "grey" | "blue" | "green" | "red" }> = {
   uploaded: { tone: "blue" },
@@ -38,12 +39,6 @@ const ANALYSIS = new Set([
   "DOCUMENT_NOT_EXTRACTED",
 ]);
 
-const dateFmtFor = (locale: string) =>
-  new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 const kb = (n: number) =>
   n < 1024 * 1024
     ? `${Math.max(1, Math.round(n / 1024))} KB`
@@ -69,7 +64,7 @@ export function CvPanel({
   aiEnabled?: boolean;
 }) {
   const t = useTranslations("cv");
-  const dateFmt = dateFmtFor(useLocale());
+  const dateFmt = useDateFormat({ day: "numeric", month: "short", year: "numeric" });
   const analysisFailure = (code: string | null) =>
     code && ANALYSIS.has(code) ? t(`analysis.${code}`) : t("analysis.default");
   const router = useRouter();

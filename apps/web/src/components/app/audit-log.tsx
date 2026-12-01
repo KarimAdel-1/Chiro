@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import { describeAuditEvent } from "@/lib/audit-format";
 import { Alert, Button } from "../ui";
+import { useDateFormat } from "./local-time";
 
 export type AuditRow = {
   id: string;
@@ -24,11 +25,7 @@ export function AuditLog({
   initialCursor: string | null;
 }) {
   const t = useTranslations("audit");
-  const locale = useLocale();
-  const timeFmt = new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const timeFmt = useDateFormat({ dateStyle: "medium", timeStyle: "short" });
   const [events, setEvents] = useState(initial);
   const [cursor, setCursor] = useState(initialCursor);
   const [pending, setPending] = useState(false);

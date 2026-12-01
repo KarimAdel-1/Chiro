@@ -24,7 +24,7 @@ import { Avatar } from "../marketing/animated/kit";
 import { EASE_OUT } from "../motion/reveal";
 import { cx } from "../ui";
 import { CvCoverage } from "./cv-coverage";
-import { LocalDateTime } from "./local-time";
+import { LocalDateTime, useDateFormat } from "./local-time";
 import { MoveStageDialog } from "./move-stage";
 import { ScheduleInterviewDialog } from "./schedule-interview";
 import { ScoreChip, StageChip, Tag } from "./kit";
@@ -33,13 +33,6 @@ import { TimelineList } from "./timeline-list";
 
 /** Default stage keys with their own words (designs: "New", "Offered"); others use their label. */
 const TAB_KEYS = new Set(["applied", "screening", "interview", "assessment", "offer"]);
-
-const dateFmtFor = (locale: string) =>
-  new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 
 type Filters = {
   q?: string;
@@ -77,8 +70,7 @@ export function CandidatesTable({
   aiEnabled?: boolean;
 }) {
   const t = useTranslations("candidates");
-  const locale = useLocale();
-  const dateFmt = dateFmtFor(locale);
+  const dateFmt = useDateFormat({ day: "numeric", month: "short", year: "numeric" });
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -744,7 +736,7 @@ function Overview({
   onMove?: () => void;
 }) {
   const t = useTranslations("candidates");
-  const dateFmt = dateFmtFor(useLocale());
+  const dateFmt = useDateFormat({ day: "numeric", month: "short", year: "numeric" });
   const profile = detail.profile?.data;
   const years = profile ? experienceYears(profile.experience) : null;
   return (

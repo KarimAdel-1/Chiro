@@ -3,7 +3,7 @@
 import { ANCHOR_LEVELS, type AnchorLevel } from "@ii/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type {
   AiDraftView,
@@ -15,6 +15,7 @@ import { Icon } from "../icons";
 import { FormError, PrimaryButton, SecondaryButton } from "./forms";
 import { Panel, PanelHeader, Pill } from "./kit";
 import { IconButton } from "./requirements-editor";
+import { useDateFormat } from "./local-time";
 
 type Draft = {
   key: string;
@@ -64,13 +65,6 @@ const toBody = (d: Draft[]) =>
     ),
   }));
 
-const dateFmtFor = (locale: string) =>
-  new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-
 const input =
   "w-full rounded-xl border border-line bg-white px-3 py-2 text-[16px] outline-none transition-colors placeholder:text-subtle focus:border-accent focus:ring-2 focus:ring-accent/25 sm:text-[13px]";
 
@@ -94,7 +88,7 @@ export function RubricEditor({
 }) {
   const t = useTranslations("rubric");
   const tp = useTranslations("plan");
-  const dateFmt = dateFmtFor(useLocale());
+  const dateFmt = useDateFormat({ day: "numeric", month: "short", year: "numeric" });
   const router = useRouter();
   const latest = rubric.latest;
   const isDraft = Boolean(latest && latest.status === "draft" && !latest.locked);

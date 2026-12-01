@@ -3,11 +3,12 @@
 import { CEFR_LEVELS, POLICY_LIMITS } from "@ii/validation";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
 import type { RolePolicyView, WorkspacePolicyView } from "@/server/services/policies";
 import { Alert, Button, cx } from "../ui";
 import { Panel, PanelHeader } from "./kit";
+import { useDateFormat } from "./local-time";
 
 /**
  * Assessment policy (spec 03 Req 1, D5, D6): what the agents and the score follow. Every save is
@@ -165,7 +166,7 @@ function History({
   items: { version: number; createdAt: string; createdBy: string | null }[];
 }) {
   const t = useTranslations("policy");
-  const locale = useLocale();
+  const dateFmt = useDateFormat({ day: "numeric", month: "short" });
   if (!items.length) return <p className="text-[13px] text-subtle">{t("notSaved")}</p>;
   return (
     <ol className="space-y-1.5 text-[13px]">
@@ -173,10 +174,7 @@ function History({
         <li key={h.version} className="flex justify-between gap-3">
           <span>{t("version", { v: h.version })}</span>
           <span className="text-subtle">
-            {new Date(h.createdAt).toLocaleDateString(locale === "en" ? undefined : locale, {
-              day: "numeric",
-              month: "short",
-            })}
+            {dateFmt.format(new Date(h.createdAt))}
             {h.createdBy ? ` · ${h.createdBy}` : ""}
           </span>
         </li>

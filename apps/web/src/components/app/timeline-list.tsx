@@ -1,6 +1,9 @@
-import { useLocale, useTranslations } from "next-intl";
+"use client";
+
+import { useTranslations } from "next-intl";
 import type { TimelineEventView } from "@/lib/views/candidates";
 import { defaultLabel } from "@/i18n/labels";
+import { useDateFormat } from "./local-time";
 
 type Tr = ReturnType<typeof useTranslations>;
 
@@ -26,8 +29,7 @@ function title(e: TimelineEventView, t: Tr, td: Tr): string {
 export function TimelineList({ events }: { events: TimelineEventView[] }) {
   const t = useTranslations("timeline");
   const td = useTranslations("defaults");
-  const locale = useLocale();
-  const dateFmt = new Intl.DateTimeFormat(locale === "en" ? undefined : locale, {
+  const dateFmt = useDateFormat({
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -48,10 +50,7 @@ export function TimelineList({ events }: { events: TimelineEventView[] }) {
             </p>
           ) : null}
           <p className="mt-0.5 text-[11.5px] text-subtle">
-            <time dateTime={e.at} suppressHydrationWarning>
-              {dateFmt.format(new Date(e.at))}
-            </time>{" "}
-            · {e.by}
+            <time dateTime={e.at}>{dateFmt.format(new Date(e.at))}</time> · {e.by}
           </p>
         </li>
       ))}

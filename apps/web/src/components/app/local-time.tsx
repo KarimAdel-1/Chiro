@@ -26,6 +26,25 @@ export function useTimeZone(): string | undefined {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * The locale to format dates with, for `fmtLocale`. English keeps the browser's own region format,
+ * which the server doesn't know, so the first render uses en-GB on both sides and the browser
+ * switches right after hydration. Without this React sees different text and rebuilds the page.
+ */
+export function useDateLocale(): string | undefined {
+  const locale = useLocale();
+  const hydrated = useHydrated();
+  if (locale !== "en") return locale;
+  return hydrated ? undefined : "en-GB";
+}
+
+/** A date formatter for client components: same text on the server and in the first browser render. */
+export function useDateFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const locale = useDateLocale();
+  const timeZone = useTimeZone();
+  return new Intl.DateTimeFormat(locale, { timeZone, ...options });
+}
+
 /** A calendar day in a time zone, as `YYYY-MM-DD` (for grouping and comparing days). */
 export function dayKey(date: Date, timeZone?: string): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -91,7 +110,7 @@ export function LocalDateTime({
   className?: string;
 }) {
   const tz = useTimeZone();
-  const locale = useLocale();
+  const locale = useDateLocale();
   const now = new Date();
   const day = dayLabel(iso, now, tz, locale);
   const text =
