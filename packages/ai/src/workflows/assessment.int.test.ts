@@ -299,14 +299,15 @@ describe("assessment.analyse (spec 03 Req 2–7, 11)", () => {
       label: "TypeScript services in production",
       result: "met",
     });
-    // Draft score from the proposed level (Meets = 75, full coverage); no confirmed score yet.
+    // Draft score from the proposed level (Meets = 75, full coverage); the AI's ratings count
+    // straight away (ADR-030), so the confirmed score equals it until a person changes one.
     expect(d.scores.draft).toMatchObject({
       score: 75,
       coverage: 1,
       formulaVersion: "1",
       policyVersion: "0.0",
     });
-    expect(d.scores.confirmed).toBeNull();
+    expect(d.scores.confirmed).toMatchObject({ score: 75, coverage: 1 });
     expect(d.report).toMatchObject({ version: 1, status: "draft", critic: { pass: true } });
     expect(d.report!.sections.strengths.length).toBeGreaterThan(0);
     // Audit: IDs and counts only.
@@ -325,15 +326,21 @@ describe("assessment.analyse (spec 03 Req 2–7, 11)", () => {
     const f = await fixture();
     const { p } = withOverrides([
       [
-        "assessment_competency_assessor",
+        // ADR-035: one call rates all the role's competencies, keyed c1, c2, …
+        "assessment_competencies_assessor",
         {
           kind: "json",
           value: {
-            level: "exceeds",
-            anchorLevel: "exceeds",
-            rationale: "Strong.",
-            evidence: [{ quote: "I invented the relational database", supports: true }],
-            limitations: [],
+            ratings: [
+              {
+                key: "c1",
+                level: "exceeds",
+                anchorLevel: "exceeds",
+                rationale: "Strong.",
+                evidence: [{ quote: "I invented the relational database", supports: true }],
+                limitations: [],
+              },
+            ],
           },
         },
       ],
@@ -354,7 +361,7 @@ describe("assessment.analyse (spec 03 Req 2–7, 11)", () => {
   it("a failing assessor degrades to 'Not assessed: analysis failed'; the run still succeeds", async () => {
     const f = await fixture();
     const { p } = withOverrides([
-      ["assessment_competency_assessor", { kind: "error", error: "server", status: 500 }],
+      ["assessment_competencies_assessor", { kind: "error", error: "server", status: 500 }],
     ]);
     expect((await analyse(f, f.session.id, f.applicationId, p)).result).toEqual({
       status: "succeeded",

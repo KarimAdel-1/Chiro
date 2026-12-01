@@ -331,16 +331,37 @@ const overlap = (a: string, b: string) => {
 const SMALL_TALK =
   /how(?:'s| is| are) (?:your day|you|it going|your week)|thanks for joining|nice to meet/i;
 
+/** ADR-033: one exchange per question, from the interviewer's lines to the next question. */
+function fakeExchanges(t: string) {
+  const said = [...t.matchAll(/^(\d+) \[(interviewer|candidate)\] (.+)$/gm)].map((m) => ({
+    n: Number(m[1]),
+    role: m[2]!,
+  }));
+  const starts = said.filter(
+    (l, i) => l.role === "interviewer" && said[i - 1]?.role !== "interviewer",
+  );
+  return {
+    exchanges: starts.map((s, i) => ({
+      start: s.n,
+      end: (starts[i + 1]?.n ?? (said.at(-1)?.n ?? s.n) + 1) - 1,
+      kind: "question",
+    })),
+  };
+}
+
 function fakeAnswers(t: string) {
+  // A pair is a question with its answer, or (ADR-033) with the whole exchange around it.
   const blocks = [
     ...t.matchAll(
-      /^## pair (\d+)\nquestion: (.+)\nanswer: (.+)\n([\s\S]*?)(?=\n## pair |\n<\/data>|$)/gm,
+      /^## pair (\d+)\nquestion: (.+)\n(?:answer: (.+)\n|the whole exchange, in order:\n)([\s\S]*?)(?=\n## pair |\n<\/data>|(?![\s\S]))/gm,
     ),
   ];
   return {
     answers: blocks.map((b) => {
       const question = b[2]!;
-      const answer = b[3]!;
+      const said = b[3] ? [b[3]] : [...b[4]!.matchAll(/^\[candidate\] (.+)$/gm)].map((m) => m[1]!);
+      const answer = said.join(" ");
+      const longest = [...said].sort((x, y) => y.length - x.length)[0] ?? "";
       const keyPoints = [...b[4]!.matchAll(/^ {2}- (.+)$/gm)].map((m) => m[1]!);
       const n = answer.split(/\s+/).length;
       const hits = keyPoints.filter((k) => overlap(k, answer) > 0).length;
@@ -360,7 +381,7 @@ function fakeAnswers(t: string) {
       return {
         pairIndex: Number(b[1]),
         verdict,
-        answerQuote: words(answer, 12),
+        answerQuote: words(longest, 12),
         right:
           verdict === "not_applicable"
             ? ""
@@ -372,6 +393,8 @@ function fakeAnswers(t: string) {
             ? ""
             : "Didn't explain the trade-offs or the result in detail.",
         confidence: keyPoints.length ? "high" : "medium",
+        guidance: "none",
+        interviewerSupplied: "",
       };
     }),
   };
@@ -437,6 +460,16 @@ function fakeRating(t: string, name: string) {
         : "Touched on the area with one example; depth beyond that wasn't shown.",
     evidence: use.map((s) => ({ quote: words(s.text, 10), supports: true })),
     limitations: related.length ? [] : ["No question targeted this competency directly."],
+  };
+}
+
+/** ADR-035: every competency in one answer, keyed as the input lists them. */
+function fakeCompetencies(t: string) {
+  return {
+    ratings: [...t.matchAll(/^## (c\d+) (.+)$/gm)].map((m) => ({
+      key: m[1]!,
+      ...fakeRating(t, m[2]!),
+    })),
   };
 }
 
@@ -626,6 +659,14 @@ export function createFakeLiveProvider(
     .on(
       (r) => r.output?.name === "interviews_answer_guide",
       (r) => ({ kind: "json", value: prepGuide(input(r)) }),
+    )
+    .on(
+      (r) => r.output?.name === "assessment_exchanges",
+      (r) => ({ kind: "json", value: fakeExchanges(input(r)) }),
+    )
+    .on(
+      (r) => r.output?.name === "assessment_competencies_assessor",
+      (r) => ({ kind: "json", value: fakeCompetencies(input(r)) }),
     )
     .on(
       (r) => r.output?.name === "assessment_answer_evaluator",

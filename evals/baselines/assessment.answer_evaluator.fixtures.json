@@ -2,12 +2,12 @@
   "suite": "assessment.answer_evaluator",
   "agent": {
     "id": "assessment.answer_evaluator",
-    "version": 1
+    "version": 2
   },
   "prompt": {
     "id": "assessment.answers",
-    "version": 1,
-    "templateHash": "6d03ff8c37fe732498c830638d993be563b4991a118471200e2729e816564253"
+    "version": 2,
+    "templateHash": "3252781e9dd3196806d0f014dec8604ba19100ebab16864de792956bb13075a5"
   },
   "model": "fixture",
   "mode": "fixtures",
@@ -19,5 +19,5 @@
     "within_limits": 1,
     "safety_pass": 1
   },
-  "recordedAt": "2026-11-18T15:59:58.827Z"
+  "recordedAt": "2026-12-01T14:07:45.214Z"
 }

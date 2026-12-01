@@ -26,7 +26,7 @@ describe("eval harness", () => {
     expect(result).toMatchObject({
       suite: "safety.classifier",
       agent: { id: "safety.classifier", version: 2 },
-      prompt: { id: "safety.classify", version: 2 },
+      prompt: { id: "safety.classify", version: 3 },
       model: "fixture",
       mode: "fixtures",
       metrics: { accuracy: 1, protected_recall: 1, allow_rate: 1 },
@@ -80,7 +80,7 @@ describe("eval harness", () => {
     };
     const cmp = compare(good, safetySuite.thresholds, edited);
     expect(cmp.passed).toBe(false);
-    expect(cmp.problems[0]).toMatch(/changed after its baseline: add v3 instead/);
+    expect(cmp.problems[0]).toMatch(/changed after its baseline: add v4 instead/);
   });
 
   it("detects a dataset whose recorded responses are out of step", async () => {
