@@ -329,9 +329,15 @@ test.describe.serial("interview prep journey", () => {
     expect(ws, "run `pnpm db:seed` first: the Northwind demo workspace is missing").toBeTruthy();
     const list = (await (
       await page.request.get(`/api/v1/workspaces/${ws!.workspaceId}/interviews`)
-    ).json()) as { items: { id: string; candidateName: string; roundType: string }[] };
+    ).json()) as {
+      items: { id: string; candidateName: string; roundType: string; status: string }[];
+    };
+    // The upcoming one (the workspace also has finished sample interviews with AI reports).
     const seeded = list.items.find(
-      (i) => i.candidateName === "Maya Okafor" && i.roundType === "technical",
+      (i) =>
+        i.candidateName === "Maya Okafor" &&
+        i.roundType === "technical" &&
+        i.status === "scheduled",
     );
     expect(seeded, "run `pnpm db:seed` first: the seeded interview is missing").toBeTruthy();
     seededPrepUrl = `/app/northwind/interviews/${seeded!.id}`;

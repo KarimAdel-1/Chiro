@@ -131,6 +131,8 @@ export async function seedFinishedReports(
     )
   )
     return 0;
+  // A workspace that already has finished reports (the original demo database) keeps them.
+  if (await one(scope, sql`select id from assessments where practice = false limit 1`)) return 0;
 
   // Outside references → this workspace's rows; everything else → a derived fresh id.
   const map = new Map<string, string | null>();
