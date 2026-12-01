@@ -46,6 +46,7 @@ The script writes `infra/deploy/.env.production` with fresh random passwords and
 - `RESEND_API_KEY`, and `EMAIL_FROM` with a sender on your verified domain.
 - `OPENAI_API_KEY` and every `LLM_*`, `STT_*` and `TTS_*` value, copied from your local `.env`.
 - `SEED_DEMO=1` keeps the demo workspace and the judge account. `DEMO_PASSWORD` is their password; the script generated one, so change it to whatever you'll give the judges (12 characters or more).
+- `DEMO_EVALUATORS` (optional) gives named people their own login and demo workspace: `DEMO_EVALUATORS="First Last,First Last"`. Each signs in as `<first name>@chiro.demo` with `DEMO_PASSWORD`. Keep the names on the server, not in the repository.
 
 ## 4. Start
 

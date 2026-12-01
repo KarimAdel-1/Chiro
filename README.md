@@ -160,7 +160,7 @@ Health checks: `GET /api/health` and `/api/ready` on the web app, `/health` and 
 
 ### Demo accounts (local only)
 
-`pnpm db:seed` creates the Northwind Recruiting and Contoso Talent workspaces with one verified account per role. It also creates logins for evaluators (`judge@chiro.demo`, plus a separate demo workspace per evaluator). The local password for all of them is `demo-password-2026`; set `DEMO_PASSWORD` to change it. In production the seed runs only with `ALLOW_DEMO_SEED=1` and its own `DEMO_PASSWORD`.
+`pnpm db:seed` creates the Northwind Recruiting and Contoso Talent workspaces with one verified account per role. It also creates `judge@chiro.demo` for evaluators; set `DEMO_EVALUATORS` (comma-separated full names) to give each person their own login and demo workspace. The local password for all of them is `demo-password-2026`; set `DEMO_PASSWORD` to change it. In production the seed runs only with `ALLOW_DEMO_SEED=1` and its own `DEMO_PASSWORD`.
 
 | Workspace            | Owner                         | Recruiter                         | Hiring manager                         | Interviewer                         |
 | -------------------- | ----------------------------- | --------------------------------- | -------------------------------------- | ----------------------------------- |

@@ -111,6 +111,7 @@ services:
       SEED_DEMO: ${SEED_DEMO:-0}
       ALLOW_DEMO_SEED: ${SEED_DEMO:-0}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      DEMO_EVALUATORS: ${DEMO_EVALUATORS:-}
     working_dir: /app/packages/database
     command:
       - sh

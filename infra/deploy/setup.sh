@@ -58,6 +58,9 @@ TTS_VOICE=
 # hackathon. DEMO_PASSWORD must be at least 12 characters.
 SEED_DEMO=1
 DEMO_PASSWORD=$(secret 9)
+# Optional: extra evaluator logins, each with their own demo workspace. Comma-separated full
+# names in quotes; each signs in as <first name>@chiro.demo with DEMO_PASSWORD.
+DEMO_EVALUATORS=
 EOF
   chmod 600 "$ENV_FILE"
   echo "Wrote infra/deploy/$ENV_FILE. Fill in RESEND_API_KEY, OPENAI_API_KEY and the model settings."
