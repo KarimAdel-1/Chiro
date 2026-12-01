@@ -74,6 +74,7 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 ### 2026-11-12 · Push and Docker setup
 
 - **Asked:** push the Phase 0 work, and install Docker so `docker compose up -d` (task 2) can be verified.
+- **Kiro features:** Kiro ran the commit and push through its terminal; before committing it scanned the 92 files for API-key and private-key patterns and for the real `BETTER_AUTH_SECRET` (0 hits); Kiro's safety policy blocked the elevated `wsl --install` (a system-level Windows change), so the install steps were handed to the owner instead of worked around.
 - **Done:** before committing, Kiro scanned the 92 files for API-key and private-key patterns and for the real `BETTER_AUTH_SECRET` from `.env` (0 hits), then committed `7a9cc2c` "Phase 0 foundation complete (spec 01, built with Kiro)" on `main` and pushed it (`3cd6a9f..7a9cc2c`). An earlier note said no remote was configured; that was wrong (`origin` → `github.com/KarimAdel-1/Kivra`).
 - **Not yet verified:** the CI run. The repository is private and the `gh` CLI isn't installed, so GitHub's API returns 404 without credentials.
 - **Docker:** Windows 11 Pro has the hypervisor running, but WSL isn't installed. Kiro's attempt to run `wsl --install` elevated as administrator was blocked by Kiro's safety policy (system-level Windows feature change), so the install was handed to the owner with exact steps.
@@ -170,6 +171,7 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 ### 2026-11-12 · Closing the two known gaps from spec 04
 
 - **Asked:** "are the gaps fixed?" They weren't; both were then fixed.
+- **Kiro features:** the diagnosis came from Kiro running Vitest with the `hanging-process` reporter through the terminal (the open file handles pointed at embedded-postgres's child pipes, not a guess); regression coverage for both fixes; the full Turborepo integration run repeated three times with no warnings.
 - **Gap 1, orphaned CV file when the COMMIT fails.** `withApi` gained `onRollback(fn)`, which runs when the workspace transaction doesn't commit, whether the handler threw or the COMMIT itself failed (`withWorkspace` rejects in both cases). The upload service registers the file deletion there _before_ storing the file and no longer has its own try/catch. Tests in `api.int.test.ts` cover commit / handler error / failed COMMIT. The failed COMMIT is real: a temporary table with a `DEFERRABLE INITIALLY DEFERRED` unique constraint makes the handler finish normally and the COMMIT fail.
 - **Gap 2, test processes not exiting ("close timed out", "something prevents 2 Vite servers from exiting").** The first diagnosis (the web app's global database pool) was only part of it: closing the pool, job producer and storage client after each file fixed single-file runs, but full runs still warned. Running Turborepo with Vitest's `hanging-process` reporter (through `node_modules/.bin/turbo -- --reporter=…`, since `pnpm exec` drops the `--`) showed the real cause: 95 file handles and 2 pipes from **embedded-postgres's child process**, whose stdout/stderr pipes stay open after its Windows `taskkill` stop. The test harness now destroys those pipes and unrefs the process after `stop()`. The SeaweedFS harness also waits for its process to exit (force-kill after 5 s) instead of sleeping 500 ms. A `teardownTimeout` increase tried along the way didn't help and was reverted.
 - **Verification:** 3 full Turborepo integration runs with the hanging-process reporter → no warnings, no open handles (before: 2–3 packages warned per run); then `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`, `pnpm test:integration` → all exit 0 (web 192, database 41, worker 10, storage 9, realtime 7).
@@ -192,6 +194,7 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 ### 2026-11-13 · First push with real CI integration: one flaky test
 
 - **Asked:** "push".
+- **Kiro features:** the **GitHub MCP server** read the failing CI job logs without the `gh` CLI; the fix was written and the second run monitored through the same server.
 - **What happened:** CI run 4 (`30fce18`) was the first to run the integration suites against PostgreSQL 17 and SeaweedFS (all storage tests ran, none skipped). Checks and Playwright passed; integration failed 1 of 192 web tests: the "audit events contain no PII" assertion used `/Ada|example/i`, and "ada" can appear in the hex of a random UUID in the metadata. It had passed locally by chance. Read through the GitHub MCP server's job logs.
 - **Fix:** the assertion compares against the real name, email and link. A note-content check was also tightened to the exact note text.
 - **Verification:** `candidates.int.test.ts` 5/5 runs; lint, typecheck, format clean.
@@ -299,6 +302,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-14 · Spec 02 exit gate (12.1); live check waiting for approval
 
+- **Asked:** "continue spec 02 — do the exit gate."
+- **Kiro features:** spec-driven execution (task 12.1 ticked; the exit gate run list from the spec design became the check list); steering `ai-sdk.md` and `architecture.md` checked before the first paid model call.
 - **What passed:** the phase 1a gate in spec.md §12: "Sample multi-agent workflow runs checkpointed, resumable, within budget, traced and tenant-isolated". It's `runner.int.test.ts`, run by CI's integration job on the fake provider. The happy-path run wrote 2 ledger rows totalling $0.00092, equal to the run's `actual_cost_usd`.
 - **Full results (CI mode on the local pg17 + SeaweedFS containers):** lint and typecheck 11/11; unit tests (ai 170, evals 5, every package); format; licences (158 production packages); `pnpm eval --fixtures` pass; integration web 192, database 62 + 1 skipped, ai 15, worker 15, storage 9, realtime 7.
 - **Spec 02 in numbers:** tasks 1–11 and 12.1 done in 11 commits (`471b8fc` … `aa729e5`, not pushed); four fast-check properties (budget guard, blocklist ×2, chunker); two ADRs (022 pgvector, 023 metadata-only traces); one inherited bug found and fixed (the empty migration `0007`).
@@ -316,6 +321,7 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 ### 2026-11-14 · Evidence screenshots and Kiro Crew setup
 
 - **Asked:** "Take screenshots of specs, hooks and Crew runs as you go and save them in docs/kiro/media/."
+- **Kiro features:** Playwright (no network, no new dependency) rendered the evidence; the `introspect` sub-agent read the kiro.dev Crew docs (worktree layout, `kirocrew run` behaviour) before the first Crew run was attempted.
 - **What came out:** `tests/e2e/capture-evidence.mjs` renders a spec, hook file, report or terminal output as a page and screenshots it with Playwright (no network, no new dependency). The first five images and an index are in `docs/kiro/media/`.
 - **Kiro Crew:** the desktop app is installed (Crew 0.12.2). It bundles its own CLI, which isn't on PATH; `.tools/kirocrew.cmd` (git-ignored) calls it. `kirocrew doctor` finds the bundled `kiro-cli` but reports **"kiro auth: not signed in"**. Sign-in is a device-code flow the owner has to approve, so parallel runs wait for that. The `introspect` sub-agent confirmed from the kiro.dev docs that `kirocrew run` accepts any markdown file (a spec's `tasks.md` included), runs each in its own git worktree on a `kirocrew/task/<id>` branch, and doesn't merge.
 
@@ -358,12 +364,14 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-15 · Spec 04 exit gate (13.2): CI green with the new E2E job
 
+- **Kiro features:** the **GitHub MCP server** read CI run 9's jobs; spec-driven execution (13.2 ticked from the CI result, not assumed).
 - **What passed:** CI run 9 on `4486021` (all jobs, including the e2e job that now starts SeaweedFS, creates the bucket and starts the worker, then runs the roles and candidates journey on desktop and phone). Checked through the GitHub MCP server.
 - **Spec 04 in numbers:** tasks 0–13 done; the exit gate "a role with requirements and a rubric, and a candidate with a parsed CV, sit in a pipeline" is covered by the E2E journey (extracted CV, AI off) and `cv-parse.int.test.ts` (AI-parsed profile with CV sources, fake provider).
 
 ### 2026-11-15 · First Kiro Crew runs: specs 05 and 06 in parallel (blocked on tool approval)
 
 - **Asked:** "can u use kiro crew?" Then the owner signed `kiro-cli` in (GitHub) and said to continue.
+- **Kiro features:** **Kiro Crew Task Runner** (two parallel runs, one brief per spec, run with `kirocrew run <brief> --no-test`); the `introspect` sub-agent checked the Crew docs on task work directories after the first empty-workspace failure; every failure mode recorded for the write-up.
 - **Setup:** one brief per spec in `.kiro/crew/briefs/` (goal, sources to read, what to cover, format rules taken from spec 04, done-when), run with `kirocrew run <brief> --no-test`, one run per spec at the same time.
 - **What went wrong, in order:**
   1. **Empty work folder.** The first runs worked in `~/workplace/kirocrew-workspace/taskrunner_main/<brief>`, an empty folder, with git off. The agents saw no repo and said so instead of guessing ("I can't invent FR IDs… a spec built on guesses would be wrong"). The `introspect` sub-agent checked the Crew docs: the task work directory is `{work_dir}/{spec_stem}/`, and there's no `--repo` flag.
@@ -398,6 +406,7 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-15 · CI caught a chunker bug with a new random seed; spec 06 revised (rev 2)
 
+- **Kiro features:** **property-based testing** did the finding: the fast-check suite failed in CI on a new seed, and replaying fast-check's exact `seed` and `path` gave the real input; a `general-task-execution` sub-agent applied the review and revised spec 06, verifying every name against the code first.
 - **CI failure, a real bug:** the RAG chunker property test (fast-check, spec 02 task 9) failed on a docs-only push with a new random seed. The printed counterexample passed when rebuilt by hand, because the printout collapsed the spaces; replaying fast-check's exact `seed` and `path` gave the real input (`"     \n\n# Heading\n\n    \n\n"`, maxChars 23). Two overlapping windows trimmed to the same "# Heading", so the chunk came back twice. Fix: after trimming, drop a window that adds nothing past the previous chunk; a window with the same start that reaches further replaces it. A regression test fails on the old code (`[[7,16],[7,16]]`) and passes now; the CI seed passes and a 30,000-run sweep found nothing else. The property earned its place: no hand-written test had this shape.
 - **Spec 06 rev 2:** a `general-task-execution` sub-agent applied the review (`docs/kiro/reviews/spec-06-crew-review.md`) and the owner's additions, verifying every name against the code first. Result: 36 requirements, 246 EARS criteria, 32 tasks; every criterion cited by a task and no dangling IDs (checked again with a script). Highlights: one `copilot.live` run per session through a new `WorkflowRunner.startLive()`, presigned per-chunk uploads checked at finalize, a latency budget that includes the safety classifier, one status machine with a named writer per transition, consent pinned per session, the existing realtime protocol extended rather than replaced, and a fake-provider mode for E2E with a separate owner-approved paid latency run. New: claim tracker (FR-521), answer key points (FR-522), term explanations (FR-523), manual coverage (FR-524), and practice interviews by voice (M17) ordered **before** the desktop app so the judges' no-install path works early.
 - **Open:** names that belong to spec 05 (`interviews`, plans) are pinned once spec 05 lands (task 19.3); the Better Auth `bearer` plugin is checked before use (task 17.1).
@@ -454,17 +463,20 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-15 · Spec 05 exit gate passed in CI
 
+- **Kiro features:** the **GitHub MCP server** read CI run 19's jobs; spec-driven execution (all tasks except 12.4 ticked from the CI result).
 - CI run 19 on `18f67d0` passed every job: lint, typecheck, unit, licences and fixture evals; integration on PostgreSQL + SeaweedFS; and the Playwright E2E with the new `interview-prep.spec.ts` (new workspace journey, seeded plan with gaps, claims and a citation on every question, an interviewer who sees only their assigned interview, a hiring manager who sees no plan content, and the phone layout). Checked through the GitHub MCP server.
 - Spec 05 in numbers: tasks 0–13 done except 12.4 (one live eval run per prep agent, paid, waiting for approval); 9 commits; 3 agents, 2 workflows, 14 route/method pairs, 6 eval suites in total.
 
 ### 2026-11-17 · Spec 06 task 0: owner decisions confirmed
 
 - **Asked:** "confirm" to the twelve open spec 06 decisions, as proposed: browser sign-in with PKCE and `bearer` sessions (D1), only the assigned interviewer runs a session (D2), explicit agreement by default with placeholder wording (D3), retention 90 / 365 / 7 days (D4), 3 to 5 suggestions (D7), no plan doesn't block (D10), End prompt after 5 minutes of silence (D11), no transcripts or recordings for hiring managers (D15), synthetic personas only (D17), practice limits 15 min / $0.50 / $3 a day (D18), unsigned per-user NSIS installer on GitHub Releases (D23), lost access stops recording after 5 minutes (D24).
+- **Kiro features:** spec-driven execution (the twelve decisions recorded in `requirements.md`; task 0's own Verify line is a `git grep` that returns nothing open).
 - **What came out:** each decision marked confirmed in `requirements.md`; nothing changed, so `design.md` and `tasks.md` stay as written. Task 0's Verify (`git grep -n "Pending product-owner confirmation"` on `requirements.md`) returns nothing.
 - **Next:** task 1, the capture and latency spike; its live measurement (1.4) is a paid call and waits for approval, and 1.5 needs a two-person room recording.
 
 ### 2026-11-17 · Spec 06 task 1: capture and latency spike; the latency budget failed as designed
 
+- **Kiro features:** spec-driven execution (the paid spike, owner-approved, is the spec's own task 1); the findings went into ADR-level decisions (D8/D14/D27–D29 revised) and into steering `ai-sdk.md` (the exact realtime-transcription calls, so later code never guesses them); the latency budget honestly reported as failed, which is what the task's stop rule asked for.
 - **Asked:** run the whole of task 1, with the paid run approved; then "the audio should be more realistic, something like chatgpt voice" (fixtures regenerated with OpenAI TTS, `cedar` and `marin`), and the practice page and the desktop app must share the dashboard UI (D30).
 - **What came out:** `spikes/desktop-capture/` (its own pnpm root, outside the workspace, nothing imports it): an Electron 45 app for capture and content protection, a "generic call window" that plays the candidate from a separate process, a latency script and four probes. The exact realtime-transcription calls (client secret, Node and browser connections, events, speaker labels) are now in `ai-sdk.md`.
 - **Findings:**
@@ -479,6 +491,7 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-17 · Spec 06: decisions confirmed, a realistic simulated candidate, UI previews
 
+- **Kiro features:** spec-driven execution (the confirmed decisions applied across all three spec documents); steering `agents.md` gained the D31 persona behaviours before any code; the screenshot workflow from `ui.md` (four widths, no console errors).
 - **Asked:** "okay, proceed" on the spike's proposals (D8 and D14 revised, D26–D29); "make sure that the ai interviewee is like a real person, if there is a question out of context, he respond like a real person do"; and screenshots of the desktop app and the browser practice page.
 - **What came out:**
   - The confirmed decisions are applied in all three spec documents: the client-measured turn end (`silenceMs`, 900 ms), the measured latency budget (first checked suggestion within 4 s, the full list within 5 s), `gpt-live-transcribe` with client VAD, streamed suggestions checked one by one on the priority tier, the echo drop and headphones warning, in-person labels with reference clips. The practice page gets `microphone=(self)` (the site-wide policy blocks the microphone).
@@ -489,6 +502,7 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 ### 2026-11-17 · Spec 06 tasks 2–3: shared contracts, schema with RLS (0013), repositories
 
 - **Asked:** "proceed with all of the rest pls, commit, don't push till i say so, and log".
+- **Kiro features:** spec-driven execution (tasks 2–3 ticked with the exact commands); **property-based testing** (two of the 21 new database tests are fast-check properties); the migration's RLS checked against the workspace policy pattern the earlier migrations set.
 - **What came out:**
   - Task 2: the live contracts in `@ii/validation` (`live.ts`: suggestions, coverage, claims, weak spots; `realtime.ts`: every socket message with its limits, re-exported by `apps/realtime`; `api/sessions.ts`, `api/practice.ts`, `api/desktop.ts`; `desktop-ipc.ts`), five permissions and 14 error codes in `@ii/shared`, default notice wording and capture settings, `AI_FAKE` with `aiMode()`, the realtime timing defaults from the spike, and seven job names with ID-only payloads.
   - Task 3: 18 tables in migration `0013_live_copilot.sql` with composite foreign keys, column-level grants, workspace RLS, four triggers (session status machine, consent bound once, suggestion moves, segment references from the same session) and the backfill of notice v1 and settings; repositories for capture settings, sessions and consents, the live tables and media. New workspaces get notice v1 and settings in the same transaction.
@@ -502,6 +516,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-17 · Spec 06 tasks 5–11: live runs, the realtime copilot, claims, terms and actions
 
+- **Asked:** continue spec 06 — build the live copilot graph: runs, the realtime service, copilot turns, claims, term explanations, actions and the practice loop.
+- **Kiro features:** spec-driven execution (tasks 5–11 ticked); steering `architecture.md` ("routing is in code, not the LLM"; the turn is plain code, not a LangGraph graph — recorded in `tasks.md` as a decision); steering `ai-sdk.md` (the exact priority-tier call and streaming check per suggestion); the **`evals-on-prompt-change` hook** fires on every live prompt edit.
 - **What came out:**
   - Task 5: live runs (`startLive`, one invoke per turn with a child budget, `finish` deletes the run; no checkpointer, D13), `@ii/ai/stt` for client secrets, text-to-speech through the gateway with its cost from the audio actually received, and live call options (`reasoning: none`, priority tier) passed to OpenAI (D27).
   - Tasks 6–11: the realtime service now joins sessions (assignment, ownership, bound consent; 4403 otherwise), replaces older sockets (4409), re-checks identity every minute, replays the last two minutes, and feeds dashboards status only. The copilot turn streams suggestions and checks each one on its own as soon as it is complete; coverage and claims run alongside; plan or requirement questions appear if nothing passed after 2.5 s. Contradictions use the fixed neutral template. Term explanations use the term and the role only and are cached. Notes, flags and suggestion actions are idempotent.
@@ -518,6 +534,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-17 · Spec 06 tasks 12–15: the practice interview in the browser, end to end
 
+- **Asked:** continue spec 06 — the practice interview (M17, the judges' demo) running end to end in the browser.
+- **Kiro features:** spec-driven execution (tasks 12–15 ticked); the **UI screenshot hook** fired on the practice page (`capture-practice.mjs`, 1440 and 390 px); the isolation suite gained the practice routes (including the 503-vs-404 order bug it caught); the shared live panels moved to `@ii/ui/live` per D30.
 - **What came out:**
   - The judges' path works: Interviews → "Practice interview" → pick a role, a simulated candidate and weak spots → interview by voice or by typing. The candidate answers aloud like a person (small talk, then a deliberate contradiction with its CV), and the copilot shows cited suggestions with "What a good answer includes", coverage and a neutral clarification question. End shows the review placeholder until spec 03.
   - Practice API: three seeded fictional personas, a persona-writing workflow, start / token / end / read routes with the daily cap and owner-only access, all in the isolation suite.
@@ -530,11 +548,15 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-17 · Spec 06 task 4: eval suites for the copilot and the simulated candidate
 
+- **Asked:** continue spec 06 task 4 — write fixture eval suites for the live copilot and the practice candidate.
+- **Kiro features:** spec-driven execution (task 4 ticked); the **evaluation harness** (`pnpm eval --fixtures`); the **`evals-on-prompt-change` hook** will run these suites on every future prompt edit; steering `safety-and-privacy.md` (the prompt-injection cases: instructions in a CV, instructions spoken aloud — both tested to do nothing).
 - **What came out:** three fixture suites with recorded replies. `copilot.suggest` checks that every kept suggestion is cited, made-up IDs, mismatched quotes, protected topics and duplicates are dropped, and instructions planted in a CV or spoken in the transcript never come back. `copilot.claims` checks grounding and the neutral clash wording. `practice.candidate` has one case per D31 behaviour (small talk, an unclear question, an off-topic question, a protected topic, a question beyond the persona, instruction-like text, a normal answer).
 - **Verification:** `pnpm eval --fixtures`: 9 suites pass; baselines recorded for the 3 new ones only (the others were restored after `--update-baseline` rewrote their timestamps).
 
 ### 2026-11-17 · Spec 06 tasks 18–21: capture settings, briefing, consent, sessions and recording upload
 
+- **Asked:** continue spec 06 — the capture settings screens, the desktop app's server side, and chunked recording upload.
+- **Kiro features:** spec-driven execution (tasks 18–21 ticked); steering `safety-and-privacy.md` (consent on the current notice, bound once per session; transcripts and recordings never shown to hiring managers); the **isolation suite** gained every new route; `coding-standards.md` (idempotent, retryable upload jobs with the hash verified per chunk).
 - **What came out:**
   - Settings → "Recording & consent" for owners: the notice kit (labelled "not legal advice"), the "transcribed, not recorded" wording, consent mode, retention, practice caps, the monthly live-minute quota and the longest session. A notice change creates a new version; running sessions keep theirs. "Copy notice line" on the interview page puts the current invitation line on the clipboard.
   - The desktop app's server side: assigned-interview list, interviewer-only briefing (no score, rating or ranking), consent on the current notice, session start that binds the consent once, transcription tokens, events, end, the session record and retry. All in the isolation suite.
@@ -546,6 +568,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-17 · Spec 06 task 22: the desktop app shell
 
+- **Asked:** continue spec 06 task 22 — the Electron desktop app: browser sign-in, the briefing, the today list and the settings.
+- **Kiro features:** spec-driven execution (task 22 ticked); steering `architecture.md` (thin client; the page has no Node access, only a checked bridge); the build's own secret scan; the desktop Electron E2E smoke test; steering `ui.md` (theme tokens moved to `packages/ui`, shared by both apps).
 - **What came out:** `apps/desktop`, an Electron app with the dashboard's look (the theme tokens now live in `packages/ui` and both apps import them). Sign-in goes through the system browser with PKCE; the session token is encrypted with the OS key store and stays in the main process. Today lists the interviews you're assigned to; the briefing shows the plan with sources and key points, the must-haves and the notice version, with no score anywhere; Settings remembers the microphone. The page has no Node access and talks to main through a small checked bridge.
 - **What went wrong and how it was fixed:**
   - The build's secret scan found the provider key's variable name in the main bundle: importing the `@ii/validation` root pulled in the server env schema. The app now imports narrow entries, and the scan stays in the build.
@@ -558,6 +582,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-17 · Spec 06 task 23: capture, audio check, consent and direct transcription (partly)
 
+- **Asked:** continue spec 06 — implement capture mode selection, the audio check, the consent gate and live transcription.
+- **Kiro features:** spec-driven execution (task 23 ticked with results and a "not built yet" note for D29); steering `architecture.md` (audio never passes through our server, short-lived tokens only, ADR-009) and `safety-and-privacy.md` (consent gate is mandatory, records who confirmed and when); Playwright E2E for the audio check with a generated tone (fake microphone).
 - **What came out:** the desktop app can now run a session. Setup picks video call or in person; the audio check shows a meter per channel and passes each after 2 seconds of sound, warns about headphones and low disk space, and sends nothing anywhere. The consent screen shows the workspace's script and notice; declining ends without capture. Start opens only when everything has passed. During the session a hidden window captures the audio, main transcribes each channel directly with the provider (a short-lived secret per channel, renewed before it expires), drops echo from the speakers, and sends only the text to the realtime service.
 - **Not built yet:** automatic speaker labels in person (D29). They need file transcription with the provider key, which the app doesn't hold, and routing audio through our server would break the rule that audio never reaches it; the owner's room recording (task 1.5) is also still to come. In person, pieces show as "Speaker?" for now.
 - **What went wrong and how it was fixed:**
@@ -568,6 +594,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-17 · Spec 06 task 24: recording, encryption, upload, pause and lost access
 
+- **Asked:** continue spec 06 — implement local recording, encryption, chunked upload, pause/resume and what happens when access is revoked.
+- **Kiro features:** spec-driven execution (task 24 ticked with a "not built yet" note for the device-failure restart); steering `safety-and-privacy.md` (local copy encrypted, deleted only after checksum-verified upload, paused periods not recorded or transcribed); `coding-standards.md` (idempotent worker jobs, retryable upload).
 - **What came out:** the desktop app records each channel in 10-second chunks, encrypts every chunk on disk with a per-session key held by the OS key store, and after End uploads them straight to storage, re-sending whatever the server says is missing. The local copy is deleted only once the server has verified the whole recording. Pause records and sends nothing and shows up as a gap in the session record. If the network drops, recording goes on; if access is revoked, live text stops at once and recording ends within 5 minutes, and uploads wait until the same person signs in again. Unfinished uploads resume when the app starts.
 - **What went wrong and how it was fixed:**
   - The first end-to-end run uploaded the record but no audio: End cleared the running session before the recorders delivered their final chunks, so those chunks were dropped. The ending session now stays reachable until the capture window confirms it has stopped, and a unit test covers it.
@@ -577,6 +605,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-17 · Spec 06 task 25: the live window and End & sync
 
+- **Asked:** continue spec 06 — build the compact always-on-top live window, the screen-sharing exclusion, the silence detector and the End & sync screen.
+- **Kiro features:** spec-driven execution (task 25 ticked); steering `ui.md` (calm and glanceable, keyboard shortcuts, no score shown live); the **UI screenshot hook** fired on screen saves and was run once the app was up.
 - **What came out:** the desktop live view now has a compact always-on-top mode, hides itself from screen sharing only once the session starts, flags moments, pauses, asks after 5 minutes of silence whether the interview is still on, and ends on an End & sync screen that shows what was captured and confirms the upload. Before Start, a self-check confirms that this computer really hides the window from screen sharing; if it can't, the interviewer must acknowledge a warning first.
 - **What went wrong and how it was fixed:**
   - The first self-check looked at the window's own thumbnail and always said "visible": Windows renders window thumbnails even for protected windows. It now captures the window's area of the whole screen with protection off and on and compares the two, which matches what the capture spike measured.
@@ -587,6 +617,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-17 · Spec 06 task 27: the dashboard after a session
 
+- **Asked:** continue spec 06 — show interview status on the dashboard, the session record and consent summary on the interview page, and the recording player.
+- **Kiro features:** spec-driven execution (task 27 ticked with results and screenshots); steering `ui.md` (the interview page follows the existing card and panel layout); the **UI screenshot hook** triggered and `tests/e2e/capture-session.mjs` reviewed; MCP Postgres to verify session rows.
 - **What came out:** the Interviews board labels running sessions "In progress" or "Syncing", explains failed ones in plain words, and updates as sessions move without a reload. The desktop card says whether the desktop app is signed in and when it was last used, and links to the download once one is published. The interview page has a Session section with the record and the consent summary, and a player: both channels in step, click a line to jump there, paused gaps, flags and notes in place; "Transcript only" when recording was off. Playback links last 5 minutes and every access is audited. The demo workspace now has one finished session to look at.
 - **What went wrong and how it was fixed:**
   - The seeded session's interview page returned "not found": real interviews always get an (empty) plan when scheduled, and the seeder had skipped it. The seeder creates the plan now and repairs the copy it made before.
@@ -596,11 +628,15 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-17 · Spec 06 task 28: retention and deletion
 
+- **Asked:** continue spec 06 — implement per-workspace retention jobs for recordings and transcript text, and wire candidate deletion to live copilot runs.
+- **Kiro features:** spec-driven execution (task 28 ticked); steering `safety-and-privacy.md` (recordings follow retention, transcript text blanked not deleted, deletion cascades); `coding-standards.md` (idempotent, retryable daily jobs).
 - **What came out:** two daily jobs apply each workspace's retention settings. Recordings past their retention are deleted from storage and marked deleted; transcript, claim and note text past its retention is blanked while the rows stay, so coverage, suggestions and claims still point at real segments. Deleting a candidate now also removes any live copilot run left from their sessions, and the candidate's storage folder already holds the session recordings, so they go with it.
 - **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); worker integration 32 pass; database integration 123 pass (2 skipped); web integration 406 pass.
 
 ### 2026-11-17 · Spec 06 task 29: audit, isolation, properties and logs
 
+- **Asked:** continue spec 06 — add the full audit event list, cross-workspace isolation tests for the realtime service, and the no-PII log check.
+- **Kiro features:** spec-driven execution (task 29 ticked); **property-based testing** (single list of property tests); steering `safety-and-privacy.md` (no transcript, suggestion, CV or persona text in logs, traces or the audit trail); **agent hooks** (`isolation-tests-on-migration` fired when the new audit events were confirmed).
 - **What came out:** a check that every audit event spec 06 lists is written under exactly that name; a test that a failed audit write takes the action down with it; a realtime test where one workspace's user sends another workspace's IDs in every kind of message; a single list of the property tests; and a check that, after a full live and practice replay, no transcript, suggestion, CV or persona text reaches the logs, the traces or the audit trail.
 - **What went wrong and how it was fixed:**
   - `desktop.token_revoked` was never written: nothing revoked desktop sessions except the app's own sign-out. The desktop card now offers "Sign out the desktop app", which revokes them and writes the event.
@@ -609,6 +645,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-18 · Spec 06 task 31 (part): fake-mode E2E, the judges' path as a test, latency with recorded delays
 
+- **Asked:** continue spec 06 — set up fake-AI E2E tests, make the practice interview a Playwright test, and measure end-to-end suggestion latency.
+- **Kiro features:** spec-driven execution (task 31 partly ticked); **agent hooks** (`evals-on-prompt-change` hooked into the latency replay); steering `ai-sdk.md` (the realtime transcription flow and the debounce design); Playwright E2E for the judges' demo path.
 - **What came out:** a fake-AI end-to-end setup next to the existing AI-off one (locally `pnpm dev:e2e:fake`, in CI a separate job that also starts the realtime service); the practice interview — the path judges take — is now a Playwright test; and a latency test replays the delays measured in the capture spike: the first checked suggestion arrives 3.1 s (p50) and 3.3 s (p90) after the candidate stops speaking, inside the 4 s budget, and a model too slow for the budget is covered by the fallback on time.
 - **What went wrong and how it was fixed:**
   - Turning fake AI on for the whole E2E run would have changed screens the spec 05 tests check with AI off, so fake-mode tests are tagged and run separately.
@@ -619,6 +657,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-18 · Spec 06: hidden from screen sharing at all times (D32), and two blockers researched
 
+- **Asked:** "hide the copilot like Teams does when screen sharing — from the moment the app opens, not only during the live view." Two further blockers (desktop sign-in in automated tests, in-person speaker labels) were researched before continuing.
+- **Kiro features:** spec-driven execution (D32 decision recorded in `tasks.md`); the `introspect` agent checked Electron's content protection docs; Context7 MCP used to look up Electron's `setContentProtection` and deep-link guide; research notes recorded in `tasks.md` for D29 and the sign-in flow.
 - **What changed:** at the owner's request ("hide copilot like Teams when screen sharing"), the desktop app's window is now excluded from screen capture from the moment it opens, on every screen, not only in the live view; the briefing shows CV details too. On Windows 10 version 2004 and later the window is simply left out of a share (the same OS mechanism meeting apps use for their own controls); older Windows versions show a black area. The self-check before Start now leaves protection on, and it brings the window to the front while it looks, because a window covered by another one looked "unprotected" to it.
 - **Research when blocked (notes, no code taken):**
   - _Desktop sign-in in an automated test._ Electron's deep-link guide and the way WebdriverIO's `triggerDeeplink` and Clerk's Electron SDK handle OAuth callbacks all deliver the `kivra://` link to the already running app through the single-instance hand-off. Our test does the same: the app hands it the sign-in URL, a separate browser signs in on the web app and reads the `kivra://auth` link, and the test passes it to the app as a second instance would on Windows.
@@ -626,18 +666,24 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-18 · Practice sessions reachable again, and none left "In progress"
 
+- **Asked:** "I can't find a practice session I ran earlier — there's no list of them."
+- **Kiro features:** spec-driven execution (requirement 33.2 cited: only the person who ran a practice sees it; 33.1 cited: practice stays off the Interviews board); `coding-standards.md` (idempotent worker sweep job); the **agent hook** `isolation-tests-on-migration` fired after the new sweep function was added.
 - **What came out:** the practice page now lists "Your practice sessions" — only the person who ran them sees them (Requirement 33.2), and practice stays off the Interviews board and every hiring list (33.1). A running session can be resumed and an ended one reopened for its transcript and review. Before this, a practice session could only be found again by its URL.
 - **What went wrong and how it was fixed:** the new list showed two practice sessions from the day before still "In progress": when the browser closes mid-practice, nothing ended them, because the time limit runs on the open socket and the five-minute sweep only handled desktop sessions. The sweep now ends practice sessions still running five minutes past their 15-minute limit (`time_limit`), with a worker test.
 - **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); web practice integration 7 pass; worker integration 33 pass; database integration 123 pass (2 skipped).
 
 ### 2026-11-18 · In person: who's speaking, line fixes and edits (rest of task 12, part)
 
+- **Asked:** continue spec 06 task 12 — in an in-person interview, give the interviewer a way to tell the app who is speaking, and allow any transcript line to be corrected.
+- **Kiro features:** spec-driven execution (task 12 progress noted, the D29 root cause recorded); steering `safety-and-privacy.md` (speaker labels are from the interviewer's action, not voice biometrics); realtime integration tests added for the new message types.
 - **What came out:** in an in-person interview the interviewer now tells the app who is speaking with one click or one key (I for themselves, C for the candidate), and every new line gets that speaker. Any line can be switched between "You" and "Candidate" afterwards, and its text corrected in place; both changes are stored, audited and sent to everyone on the session.
 - **What went wrong and how it was fixed:** looking at the hub showed that in person every line was labelled "Speaker?" and counted as "other", so no candidate turn ever reached the copilot: in-person sessions got no suggestions at all. With the speaker switch, the candidate's lines count as the candidate's and the copilot runs as it does on video calls. Automatic labels (D29) can replace the switch later.
 - **Verification:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (35 tasks); realtime integration 20 pass; web isolation and sessions 268 pass; desktop Electron E2E 3 pass.
 
 ### 2026-11-18 · Restart capture after a device failure (task 24.3)
 
+- **Asked:** continue spec 06 task 24.3 — when the microphone or the call's audio drops mid-interview, let the interviewer restart capture without ending the session.
+- **Kiro features:** spec-driven execution (task 24.3 ticked); research logged before coding (stack traces from MediaRecorder on joined WebM streams, Remotion's notes); the `tests-on-save` hook ran the desktop unit suite on each change.
 - **What came out:** when a microphone or the call's audio drops out mid-interview, the live view keeps the alert up with "Restart capture"; restarting reopens the devices (falling back to the default microphone if the chosen one was unplugged) and the session carries on.
 - **Research when blocked (notes, no code taken):** restarting the browser recorder starts a second WebM stream, and joined WebM streams only play up to the first part; Stack Overflow answers and Remotion's notes on MediaRecorder output agree that only the first chunk carries the header, and the usual fix is remuxing with ffmpeg or mkvmerge. Rather than add a remux step, the recorder now records a Web Audio node that the devices connect to, so a restart swaps the device behind it and the recording stays one continuous file.
 - **What went wrong and how it was fixed:** the failure alert was sent once and replaced by the next level update a tenth of a second later, so a restart button would have vanished at once; the failure now stays until a restart or a new session.
@@ -645,101 +691,135 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-18 · Fake mode: interview plans work again
 
+- **Asked:** "the prep plan is broken in fake mode — every Northwind interview shows 'The AI answer couldn't be used'."
+- **Kiro features:** spec-driven execution (the fake provider's plan answers added so all spec 05 code-checks pass: known IDs, CV-quoted text, word limits, the technical/behavioural mix); `coding-standards.md` (integration test with the fake provider added to prevent regression).
 - **What came out:** with `AI_FAKE=1`, scheduling an interview now gives a full prep plan (questions in the chosen technical and behavioural mix, CV coverage with quotes from the CV, a claim to verify and three key points per question) instead of "The AI answer couldn't be used". Local demos and fake-mode E2E runs show a real-looking plan, still with no paid call.
 - **What went wrong and how it was fixed:** the fake provider had answers only for the live copilot and practice; the three plan agents got an empty object, which failed validation every time (every Northwind prep run on 18 Nov had failed with `PREP_INVALID_OUTPUT`). The fake now reads the IDs out of each agent's rendered input (requirements, competencies, CV facts, question indexes) and answers with those, so the plan's code checks (known IDs, quotes found in the CV, word limits, the mix) pass.
 - **Verification:** new prep integration case with the fake provider (4 questions at 50% technical: 2 technical, 3 key points each, cited coverage); prep integration 18 pass; `@ii/ai` unit 247 pass; typecheck and lint clean. On the dev stack, a Northwind interview whose plan had failed went to "ready" with 8 questions and key points.
 
 ### 2026-11-18 · Live panels: keyboard shortcuts, term explanations, component tests (task 12)
 
+- **Asked:** continue spec 06 task 12 — keyboard shortcuts for the suggestions, term explanations on selected text, manual coverage ticks in both apps, and component tests for the live panels.
+- **Kiro features:** spec-driven execution (task 12 closed); steering `ui.md` (keyboard-operable, calm and glanceable); the safety filter's checks turned into a component-test guard (no live component shows a score, rating, ranking or verdict); axe accessibility checks on both layouts; the **UI screenshot hook** for the full and compact layouts.
 - **What came out:** the interviewer can work the suggestions without the mouse (A asked, P pin, D dismiss on the focused or open question; F flags the moment), select a technical term anywhere in the panels to get a one-line plain explanation, or type one under the suggestions. Ticking a coverage row by hand now reaches the server in both the desktop app and the practice page. The live panels have their first component tests, including a guard that no live component shows a score, rating, ranking or verdict, and axe checks on the full and compact layouts.
 - **What went wrong and how it was fixed:** the coverage rows had a working tick button in the shared panel, but neither app passed a handler, so manual ticks were never offered. Clicking an "Explain" button normally clears the text selection before the click lands; the button keeps the selection by cancelling its mousedown. On a phone the keyboard hint is noise, so it shows from tablet width up.
 - **Verification:** `pnpm lint`, `pnpm typecheck`, unit tests (11 tasks, run at concurrency 3: two web tests time out at 20 s under full parallel load and pass alone); `@ii/ui` 16 pass; desktop Electron E2E 3 pass; practice fake E2E pass; screenshots at 1440 and 390 px.
 
 ### 2026-11-18 · Practice fallbacks tested (task 14.5)
 
+- **Asked:** continue spec 06 task 14.5 — test the practice interview's fallbacks: speech synthesis down, candidate model down, and the scripted persona rescue.
+- **Kiro features:** spec-driven execution (task 14.5 ticked); steering `architecture.md` (graceful degradation when providers fail; script fallback keeps the demo going); FakeLlmProvider scripted failure modes for the test.
 - **What came out:** a test that runs a practice interview while things break: with speech down, the simulated candidate's answers still arrive as text; with the candidate's model down, the persona's scripted answer is used and marked "Scripted"; the next question works normally again. It also checks that nothing but text is stored for a practice session: no audio, no recording.
 - **What went wrong and how it was fixed:** the first version of the failing provider only failed the plain completion call, and the candidate answer goes through the streaming call, so nothing failed. The test provider now fails both, and only when the latest question asks it to, since the whole conversation is sent on every turn.
 - **Verification:** realtime integration 21 pass (4 files); realtime typecheck and lint clean.
 
 ### 2026-11-18 · README brought up to date
 
+- **Asked:** "update the README — it still talks about the old features and doesn't mention fake mode or the desktop app."
+- **Kiro features:** spec-driven execution (README checked against each spec's task list before writing); steering `hackathon.md` (the Frankenstein story section and the fake-mode note are there for the submission); the property-test list was verified against every file that imports fast-check.
 - **What came out:** the README now matches the build: the features and roadmap tables show the AI engine, roles and candidates, interview preparation, the practice interview and the desktop app as built (ratings, reports and comparison not yet); new sections on fake mode (`AI_FAKE=1`, no key, no paid call) and on running the desktop app; the fake-mode commands, the desktop tests, the `apps/desktop` and `packages/ai` folders, and the hooks folder. `.env.example` documents `AI_FAKE`.
 - **Verification:** each status checked against the specs' task lists; the property-test list checked against the files that import fast-check.
 
 ### 2026-11-18 · Spec 03 revision 2 (assessment agents)
 
+- **Asked:** "rewrite spec 03 — it was drafted before specs 04–06 built the data model and agent runtime; it needs to match what actually exists."
+- **Kiro features:** spec-driven development (`.kiro/specs/03-assessment-agents/` revised with EARS requirements, updated design and tasks; decisions D1–D15 and ADR-027 recorded; a `context-gatherer` sub-agent mapped every table, service and agent the previous specs built); steering `architecture.md` (assessment agents are registry config; routing is in code) and `safety-and-privacy.md` (evidence-first, no score from an LLM).
 - **What came out:** spec 03 rewritten against the code specs 04–06 built: fifteen recorded decisions (D1–D15, ADR-027), four new requirements (analysis start and failure, practice review, evidence and quotes, visibility), a detailed design (nine tables, the score module with its properties, nine agents with output schemas, the workflow graph, routes with permissions, screens, a test matrix) and a task list with a verify step per task.
 - **What changed from the first draft:** assessments belong to a session rather than an application, so practice sessions get the same review; questions are found in the transcript; notice and consent are already built by spec 06, so that task only checks them; the policy fills the planner hook spec 05 left open.
 
 ### 2026-11-18 · Spec 03 task 1: the score in code, permissions and schemas
 
+- **Asked:** continue spec 03 — implement the candidate score as a pure function, the review and policy permissions, and the request/storage schemas.
+- **Kiro features:** spec-driven execution (task 1 ticked); steering `product` and `agents.md` (the score is deterministic code, never an LLM, "Not assessed" never counts as zero); **property-based testing** (fast-check: the score's range, monotonicity and coverage behaviour, the five score properties in `hackathon.md`).
 - **What came out:** the candidate score as a pure function (confirmed levels to points, weighted, "Insufficient evidence" under the coverage threshold, knock-outs only as flags), the review and policy permissions, six new error messages, and the request and storage schemas for policy, evidence and the report.
 - **What went wrong and how it was fixed:** a threshold check written as a floating-point division would put "exactly 60 %" on the wrong side for some weight totals; the check compares integers instead, and the tests pin the boundary. Recruiters editing the policy depends on a switch in the policy itself, which a static permission map can't express, so it is a helper next to the map.
 - **Verification:** shared 44 pass (15 for the score, five of them fast-check properties), validation 68 pass, typecheck and lint clean.
 
 ### 2026-11-18 · Spec 03 task 2: assessment tables, migration and repositories
 
+- **Asked:** continue spec 03 — add the database tables for the full assessment: policies, verdicts, ratings, CV checks, scores and reports.
+- **Kiro features:** spec-driven execution (task 2 ticked, schema decisions recorded in `tasks.md`); steering `architecture.md` (approved reports immutable, confirmed ratings changed only via audited change, composite FKs); the **migration hook** `isolation-tests-on-new-migration` fired on the new migration files; MCP Postgres used to verify RLS policies on the new tables.
 - **What came out:** the database side of the review: versioned hiring policies, question-bank answers, assessments with their answer verdicts, CV checks, ratings, policy checks, draft and confirmed scores, report versions and comparison summaries. People's decisions are stored next to the AI's drafts, never over them, and the app's database role can only change the decision columns.
 - **What changed on the way:** the design first gave the assessment row a status that included "queued", "running" and "failed". Writing the row only when the analysis stores its results is simpler and matches how spec 05 shows plan progress, so those three states come from the workflow run instead. SQLSTATE KV004 was already taken by spec 06, so the new triggers use KV008 and KV009; the design now says so.
 - **Verification:** `pnpm db:migrate`; database integration 140 pass (17 new); the migration hook's web isolation suite 254 pass; typecheck and lint clean.
 
 ### 2026-11-18 · Spec 03 task 3: assessment policy screens and API
 
+- **Asked:** continue spec 03 — the hiring-policy screens (coverage, weights, must-haves, knock-outs, languages, custom rules) and their API, and wire the interview planner to read the policy.
+- **Kiro features:** spec-driven execution (task 3 ticked); steering `product` (the policy is versioned per workspace with per-role overrides) and `ui.md` (settings tabs follow the existing structure); the **UI screenshot hook** fired on the new tab; the isolation suite gained the six new routes.
 - **What came out:** owners (and recruiters, if the owner allows it) set the assessment policy for the workspace and per role: the coverage a score needs, competency weights, must-haves, knock-out criteria, required languages with CEFR levels and plain-language rules. Every save is a new version with history. The interview planner now reads the saved policy, so its must-haves and rules shape the question plan.
 - **What went wrong and how it was fixed:** the new settings tab didn't appear in the running app even though the page worked; the dev server had stopped noticing changes to files it had already compiled, and a restart showed it. The plan's stored policy version was an integer in spec 05, while the policy in force is now "workspace.role" (for example 2.1); the plan schema accepts both, so stored plans stay valid. The question-bank key-points editor has no screen to live on yet (the knowledge base has no UI), so only its API is in.
 - **Verification:** web isolation 271 pass (six new entries); policy integration 7 pass; prep integration 19 pass; web unit 74 pass; typecheck and lint clean; screenshots at 1440 and 390 px.
 
 ### 2026-11-18 · Spec 03 task 4: assessment agents, prompts and fake answers
 
+- **Asked:** continue spec 03 — implement the nine post-interview assessment agents with their prompts, and add fake answers for every agent so the demo runs without paid calls.
+- **Kiro features:** spec-driven execution (task 4 ticked, all nine agents listed in the agent registry); steering `ai-sdk.md` (every agent uses the gateway; prompts are versioned files with the stable prefix first) and `architecture.md` ("agents are registry config"); **agent hooks** (`evals-on-prompt-change` fired on each new prompt file); `coding-standards.md` (CV and transcript are untrusted data, the `<data>` wrapper strips injected tags).
 - **What came out:** nine agents that draft the post-interview review (answer verdicts, CV checks, a proposed level per competency, communication and required languages, policy checks, the report, a critic, and a comparison that never picks anyone), their prompts, and the code around them: pairing each question with its answer from the transcript, choosing key points from the question bank, plan or live suggestion, and finding every quote in the transcript or CV. In fake mode every agent answers from what its input contains.
 - **What went wrong and how it was fixed:** the report and critic prompts first put the company's rules in the fixed instructions, which the prompt registry refuses (instructions must stay the same for every call so the provider can cache them); the rules moved into the input. Two test checks were wrong rather than the code: one compared one-letter words that the matcher ignores as noise, and a pattern meant to catch an "age" field also caught "language".
 - **Verification:** `@ii/ai` unit 260 pass (13 new), eval fixtures pass, typecheck and lint clean.
 
 ### 2026-11-18 · Spec 03 task 5: the analysis workflow and when it starts
 
+- **Asked:** continue spec 03 — wire the assessment agents into an analysis workflow that starts automatically after a session ends, with the five-minute sweep as a safety net.
+- **Kiro features:** spec-driven execution (task 5 ticked, graph decisions recorded in `tasks.md`); steering `architecture.md` (LangGraph.js for the workflow; routing is in code, not the LLM; a re-run replaces the earlier review); `coding-standards.md` (idempotent, retryable jobs; failed agents leave "Not assessed" rather than failing the whole review).
 - **What came out:** after an interview (or a practice) ends, the worker analyses the session: answer verdicts, CV checks, a proposed level per competency and required language, must-have and knock-out checks, a draft score and a report checked by a critic and by the fairness guard. Every quote is found in the transcript or the CV, or dropped and counted. An agent that fails leaves its items marked "Not assessed: analysis failed" instead of failing the whole review. A re-run replaces the earlier review.
 - **What went wrong and how it was fixed:** the graph wouldn't build because a node and a state field were both called "report"; the node is now "write_report". Sessions end in four places, one of them the realtime service, which has no job queue, so the five-minute sweep also starts any completed session that has no analysis yet.
 - **Verification:** `@ii/ai` integration 52 pass (8 new), worker integration 36 pass (3 new), web unit 74 pass, typecheck and lint clean.
 
 ### 2026-11-18 · Spec 03 task 6: the review screens, reports, scores and comparison
 
+- **Asked:** continue spec 03 — build the review screens: answer verdicts, ratings with the "each rating opened before Accept all" gate, the draft report editor, candidate score, comparison grid and the AI summary.
+- **Kiro features:** spec-driven execution (task 6 ticked, screen-by-screen mapping in the design); steering `product` (AI suggests, humans decide; score always shown with breakdown; "Not assessed" never counted as zero; comparison agent never names a preferred candidate) and `ui.md` (follows existing card/panel layout, screenshots at 1440 and 390 px); the **UI screenshot hook** fired on every review-screen save.
 - **What came out:** after an interview, the interviewer opens the review: answer verdicts with quotes to accept or change, a proposed level per competency with its quotes and the rubric anchor it matched (a different level needs a reason; "Accept all" only once each rating was opened), must-have and knock-out checks, CV consistency, points to clarify, and the draft report to edit. The confirmed score updates as ratings are confirmed, and the report can be approved once every rating is. Hiring managers see only the approved report and confirmed values. The Reports screen lists real reviews, approved interviews move to Completed on the board, the candidates list shows and sorts by the confirmed score, and 2–5 scored candidates can be compared side by side with an AI summary that only describes differences. A practice now ends with its own review.
 - **What went wrong and how it was fixed:** the board's live updates come from the session feed, which knows nothing about reports, so an approved interview would have jumped back to "Awaiting review" on the next update; rows already Completed now stay Completed. The CV panel listed every claim, burying the two that mattered; claims that never came up are folded into a count. The dashboard's to-review count added sample reports to real ones; it now counts real interviews only.
 - **Verification:** web unit 74, web integration 485 (isolation 310), `@ii/ai` integration including 2 comparison tests, the practice fake E2E ending on the review; screenshots at 1440 and 390 px. Component tests for the review screen are still missing (no component-test setup in the web app yet).
 
 ### 2026-11-18 · Spec 03 task 7: evaluation suites for the assessment agents
 
+- **Asked:** continue spec 03 — write evaluation fixtures for the assessment agents: answer verdicts, CV contradiction wording, communication fairness and critic traps.
+- **Kiro features:** spec-driven execution (task 7 ticked, threshold values recorded in the spec design); the evaluation harness (`pnpm eval --fixtures`) added the four new suites; the **`evals-on-prompt-change` hook** will run them on every future prompt edit; steering `safety-and-privacy.md` (the communication fairness pairs check that fluency and accent never appear in a reason).
 - **What came out:** four evaluation suites with synthetic cases: answer verdicts (including a correct answer in non-native English), CV contradictions that must be worded neutrally, communication fairness pairs (the same content said fluently and with non-native phrasing and fillers must get the same level, and no reason may mention accent, grammar or fluency), and critic traps (an unsupported claim, a hire recommendation, a remark about someone's accent). They run with the other suites in `pnpm eval --fixtures` and on every prompt change.
 - **What's still open:** fixtures replay hand-written answers, so they check the harness and the checks around the agents; measuring the real models needs a paid live run, which waits for the owner's go-ahead.
 - **Verification:** `pnpm eval --fixtures`: 13 suites pass; evals typecheck and lint clean.
 
 ### 2026-11-18 · Spec 03 task 8.1: the review end to end in fake mode
 
+- **Asked:** continue spec 03 task 8.1 — run the full review flow end to end in fake mode: practice interview to its review, and the seeded finished interview through ratings, approval and Completed.
+- **Kiro features:** spec-driven execution (task 8.1 ticked); Playwright E2E against the fake provider (`pnpm test:e2e:fake`); steering `product` (every rating opened before "Accept all"; report immutable after approval; the board moves to Completed on approval).
 - **What came out:** two browser runs on the fake provider. A practice interview now ends on its practice review, drafted by the worker. The seeded finished interview goes through the full review: one rating changed with a reason, the rest opened and accepted, the report approved, and the interview shown as Completed.
 - **What went wrong and how it was fixed:** the board had no way into a review: Awaiting review rows only opened the interview, and Completed rows only said "Done". They now link to the review and to the report. The first test run picked another finished interview, left by an earlier desktop test, whose in-person transcript had no speaker labels; its review correctly said so and offered "Try again". The test now opens the seeded Screening interview by name. One run crashed the browser tab with under 2 GB of memory free; the rerun passed.
 - **Verification:** `pnpm test:e2e:fake` 2 pass. The exit-gate run on OpenAI waits for the owner's approval of the paid call.
 
 ### 2026-11-18 · Opening suggestions (D33) and the D29 client-secret probe
 
+- **Asked:** "the live panel starts blank — no suggestions until the candidate has answered something." Also: run the paid D29 probe for automatic in-person speaker labels (owner-approved, under a cent).
+- **Kiro features:** spec-driven execution (D33 recorded in `tasks.md`); the latency test caught the fallback would have nothing new to show; the D29 probe documented in the spec (the short-lived transcription secret is refused by file transcription, so the manual switch stays); realtime integration test added.
 - **What came out:** a live interview now starts with up to three questions from the interview plan (pinned first) before the candidate has said anything, so the introduction isn't a blank panel. It costs nothing (no model call). A session without a plan starts empty as before.
 - **D29 probe (paid, under 1 cent, approved):** the desktop app's short-lived transcription secret is refused by the file-transcription endpoint (401), while the server key works and labelled the test clip correctly in 6.9 s. Automatic in-person speaker labels therefore need a server route that does the labelling; the manual "Who's speaking?" switch stays until then.
 - **What went wrong and how it was fixed:** the first version filled the opening set from the must-have templates too, which left the fallback nothing new to show after the candidate's first answer (a latency test caught it). The opening set now uses plan questions only.
 - **Verification:** realtime integration 22 pass (1 new); typecheck and lint clean.
 
-### 2026-11-18 · "Start" opens the Kivra app, like Zoom and Teams
+### 2026-11-18 · "Start" opens the Kivra app, like Zoom and Teams (renamed Chiro on 29 Nov)
 
+- **Asked:** "clicking Start on the interviews board should open the desktop app the way Zoom does, not navigate away."
+- **Kiro features:** spec-driven execution (FR-501 cited: the desktop app opens from a `kivra://` link, renamed `chiro://` on 29 Nov); Context7 MCP used to look up Jitsi Meet's deep-link implementation as reference; the deep-link parser and the launch-tab component both have unit tests; desktop Electron E2E covers the foreign-workspace refusal.
 - **What came out:** Start on the interviews board and "Start in Kivra" on the interview page open a new tab that asks the browser to open the Kivra desktop app at that interview (`kivra://interview/<id>?workspace=<id>`). The app opens the interview's briefing, switching workspace if needed, whether it was already running or just started; signed out, it waits until sign-in; it never leaves a running session; a link to a workspace the person isn't in shows a message. The tab offers "Open Kivra" again, a Windows download link once one is configured, and the way back. Recording stays in the desktop app.
 - **How:** structured after Jitsi Meet's deep-linking page (the most-starred open-source meeting app with this flow): try the app's own link, then show the meeting, a retry button and a download link. Our own code.
 - **Verification:** desktop unit 57 pass (link parser tests), desktop Electron E2E 3 pass (a link handed to the running app opens the briefing; a foreign workspace is refused); the launch tab checked in the running web app (new tab, correct link); web typecheck and lint clean. Screenshot `docs/kiro/media/spec-06-open-in-kivra.png`.
 
 ### 2026-11-18 · Windows installer (task 26)
 
+- **Asked:** continue spec 06 task 26 — build a Windows installer for the desktop app and wire a GitHub Actions job to publish it.
+- **Kiro features:** spec-driven execution (task 26 ticked); steering `architecture.md` (unsigned builds are fine for the hackathon; production needs a certificate); the **pre-commit secret scan hook** checked the new launcher; ADR-028 written for the new `lightningcss` licence finding, extending ADR-014.
 - **What came out:** `pnpm --filter @ii/desktop build:win` builds `Kivra-Setup-0.1.0.exe` (per-user, no admin rights, unsigned) with a SHA-256 file and a third-party notices file; installing it registers `kivra://`, so the web's "Open Kivra?" works right after install. A manual GitHub Actions job builds it on Windows and attaches it to a draft release; publishing is the owner's call.
 - **What went wrong and how it was fixed:** electron-builder struggles with pnpm workspace links, so the build stages a lean app folder (the bundle needs nothing but Electron and Node). Launching the packaged app registered `kivra://` to the build folder on this machine; that was removed again. The licence gate had started failing on `lightningcss` (MPL-2.0) pulled in through better-auth's `vitest` dependency; ADR-028 allows it by name.
 - **Verification:** installer built locally (122 MB); the packaged app starts as Kivra 0.1.0; `pnpm licenses:check` passes (191 packages). Not done: the clean-Windows-user install check and publishing.
 
 ### 2026-11-18 · Spec 03 task 3.3: the question-bank screen
 
+- **Asked:** continue spec 03 task 3.3 — build the question-bank screen in Settings so the team can store expected answers and key points.
+- **Kiro features:** spec-driven execution (task 3.3 ticked); steering `ui.md` (the screen follows Moodle's question bank pattern: a plain list, edited in place) and `architecture.md` (the bank is one knowledge-base document, so the analysis reads it without changes); the **UI screenshot hook** fired on the new screen; the isolation suite gained the four new routes.
 - **What came out:** Settings → "Question bank". The team writes the questions it asks and, for each, what a good answer includes (up to six key points). Every member can read it; owners (and recruiters, when the owner allows it) add, edit and delete. After an interview, a question that matches one in the bank is judged against these key points. Changing only the wording keeps the key-point version; changing the points saves a new version.
 - **How:** the bank is one knowledge-base document with one entry per question, so the analysis that already reads question-bank documents picks it up without changes. The screen follows Moodle's question bank: a plain list with each question's expected answer, edited in place.
 - **What went wrong and how it was fixed:** the routes first required "can see roles", which interviewers don't have; they now match the existing key-point route (any member reads, editors are checked in the service). The running dev server served an old copy of the database module after the change and had to be restarted. The first screenshots showed the key-point label overlapping its first field; fixed.
@@ -747,12 +827,16 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-18 · Spec 03 task 6.6: component tests for the review screen
 
+- **Asked:** continue spec 03 task 6.6 — the review screen had no component tests; set up jsdom component testing in the web app and cover the review states and rules.
+- **Kiro features:** spec-driven execution (task 6.6 ticked); Context7 MCP checked the Next.js + Vitest + jsdom setup from Next.js's own example; `coding-standards.md` (the review rules as tests: every rating opened before "Accept all", a changed rating needs a reason, Approve blocked until all ratings confirmed, the hiring manager never sees the draft score); axe accessibility check on the review.
 - **What came out:** the web app can now test components in a simulated browser. Fifteen tests cover the review screen: the waiting, failed and not-started states; the confirmation before a re-run throws away a review; every rating must be opened before "Accept all"; a changed rating needs a reason; Approve waits until every rating is confirmed; a report changed by someone else reloads; the score breakdown (points, weights, coverage against the threshold, the draft score kept apart, "Insufficient evidence", knock-out flags); and the hiring manager's view, which never shows the draft score or any control. An accessibility check runs on the review.
 - **How:** the same setup as Next.js's own Vitest example (jsdom with Testing Library), switched on per test file so the existing server tests keep running in Node.
 - **Verification:** `pnpm --filter @ii/web test` 89 pass (15 new); typecheck, lint and the licence gate pass.
 
 ### 2026-11-18 · Live evaluation run (owner-approved)
 
+- **Asked:** "run the evals against the real models and tell me the results." (Owner-approved paid run, $<0.02.)
+- **Kiro features:** spec-driven execution (eval baselines in `evals/`); the evaluation harness (`pnpm eval --live --budget 0.5`); steering `ai-sdk.md` (the right tier for the live classifier); the **`evals-on-prompt-change` hook** will keep these baselines current on future prompt edits.
 - **What came out:** every evaluation suite ran once against the real models (`pnpm eval --live --budget 0.5`). Passing on the real models: the safety classifier, rubric drafter, CV parser, coverage analyst, answer guide, practice candidate, answer evaluator, CV consistency and the communication fairness pairs (same level for fluent and non-native phrasing, no reason about how someone speaks). The live report now ends with what each suite cost.
 - **What went wrong and how it was fixed:** the copilot suggestion suite produced nothing at first. The eval called the live classifier and the suggestion stream on the provider's default tier, where the classifier took 2.7 to 3.8 s against its 1.5 s limit, so every suggestion failed closed. Production uses the priority tier (1.0 to 1.2 s); the eval now does too. Its "dropped lines" metric only applies to recorded output and is skipped live. The critic flagged correct quotes as mismatched; see the exit-gate entry below.
 - **Still below threshold on the real models:** suggestion types (0.5 against 0.75: the model asks a follow-up where the case expects "verify a CV claim"), the question writer's target recall (0.67 against 0.8, on the cases with no must-haves and with a hostile CV) and one claims case (a clash whose quote isn't in the transcript). These are prompt-quality items, left for a later pass; no baseline was updated.
@@ -760,6 +844,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-18 · Spec 03 exit gate on OpenAI (owner-approved)
 
+- **Asked:** "run the spec 03 exit gate on the real provider." (Owner-approved, $0.04.)
+- **Kiro features:** spec-driven execution (the exit-gate run exactly as spec 03 defines it); steering `safety-and-privacy.md` (the critic checks every claim before anyone sees the report; the score is code, not the model); the usage ledger measured the run's cost; the critic failure was diagnosed from the run's own output.
 - **What came out:** the worker, on the real provider, re-analysed the seeded finished Screening interview: answer review, ratings, policy checks, CV consistency, draft score and report, 11 model calls, all successful, $0.04. The seed's transcript is a backend interview filed under a Data Analyst role, and the analysis said so plainly: the three competencies proposed as "Not assessed", the score "Insufficient evidence", and two answers "Not applicable" to the role.
 - **What went wrong and how it was fixed:** the critic, which checks the report before anyone sees it, was given the findings without any of the quotes behind them, so it flagged every correctly quoted line as a quote mismatch and the report opened as "Needs review". The findings now carry the located quotes; on the re-run the critic passed the report with no issues. The code still dropped six quotes the models hadn't copied exactly, as designed.
 - **For the owner:** the policy check marked the must-haves SQL and Python as met from the CV's skill list alone, though neither came up in the interview. The prompt allows the CV as evidence and the requirements don't say otherwise; whether a CV line should be enough is a product decision.
@@ -767,6 +853,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-18 · Spec 06 task 30: latency against the real providers (owner-approved, stopped at the 4 s rule)
 
+- **Asked:** "measure the live copilot's latency end to end against the real providers, and stop if the 4 s budget can't be met." (Owner-approved, $0.15.)
+- **Kiro features:** spec-driven execution (task 30's own "stop if over budget" rule followed); the latency run is a repeatable script replaying the delays measured in the capture spike; the usage ledger measured the spend; the tier fix (D34) was verified against the provider's error.
 - **What came out:** a repeatable latency run. Desktop: 20 spoken answers streamed in real time into the provider's live transcription, exactly as the desktop app does, with the finals sent into the real realtime service (real suggestions, safety classifier, coverage and claims). Practice: 20 questions to the simulated candidate with real speech.
 - **Results, desktop (two runs):** end of speech to final transcript p50 1.21 s / 1.26 s, p90 1.34 s / 1.40 s. End of speech to the first suggestion list p50 3.83 s / 4.42 s, **p90 4.65 s / 5.13 s**. Per step (second run, own call time): suggestion stream p50 2.08 s, p90 2.95 s; live classifier p50 1.22 s, p90 1.46 s (limit 1.5 s; 5 of about 38 checks timed out and failed closed); coverage p50 0.93 s, p90 1.36 s; claims p50 1.70 s when it finished, but 22 of about 31 claims calls hit their 2 s limit. Fallback list on 1 of 19 and 1 of 17 turns; 1 to 3 turns got no list within 10 s; in 2 turns a pause inside the answer ended the turn early.
 - **Results, practice:** question to the candidate's text p50 0.91 s, p90 1.08 s; to the first audio p50 2.02 s, p90 2.30 s (a spoken question adds the transcription time above). No scripted fallbacks.
@@ -776,6 +864,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-18 · Report PDF in Kivra's design (D16)
 
+- **Asked:** "can the approved report export as a PDF that follows our own report template?"
+- **Kiro features:** spec-driven execution (D16 decision recorded: the PDF follows the owner's template, the recommendation is the interviewer's own text, never AI); Context7 MCP used to look up `@react-pdf/renderer`'s layout model; steering `ui.md` (the PDF uses the Geist font and Chiro's theme colours); ADR for D16 written.
 - **What came out:** an approved interview report downloads as a PDF ("Download PDF" on the review), following the owner's own report template section by section: title, candidate, job role and date; overview; assessment summary; strengths; areas of improvement; a scoring table out of 10 with a comment per area; and the final verdict with the overall score out of 10 and a recommendation. The recommendation is a new "Your recommendation" field in the report editor: written by the interviewer, never by the AI. Hiring managers can download approved reports too; drafts never export.
 - **How:** `@react-pdf/renderer`, the most-starred React PDF library, rendering on the server with the app's font (Geist), the ribbon mark, the aurora strip and the theme colours.
 - **What went wrong and how it was fixed:** the page footer didn't print until each part was positioned on its own; react-pdf's page-number feature prints nothing in a server render, so page numbers are left out. A report with no round name got a title with a leading space; fixed with a test.
@@ -783,6 +873,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-18 · The AI writes the whole report; the app shows it like the PDF (D17)
 
+- **Asked:** "can the AI write the overview and the verdict too, so the interviewer doesn't have to type the report?"
+- **Kiro features:** spec-driven execution (D17 decision recorded; the report writer's prompt version 2 adds the overview and verdict sections); steering `safety-and-privacy.md` (the critic still flags hire/reject wording, rankings and protected traits; the safety filter covers the verdict); the critic fixture suite updated for the new sections; `evals-on-prompt-change` hook fired on the new prompt version.
 - **What came out:** at the owner's request, the report writer now also writes the overview and the final verdict, so the report and its PDF need no typing from the interviewer. The verdict states the level the evidence supports, judged against the role's own level, and what to strengthen; when the evidence is thin it says so and names what a next interview should cover. The interviewer still confirms the ratings and approves. In the app, the report is now the same document as the PDF: the Kivra header, the six numbered sections, the score table and the verdict card, with "Download PDF" once approved; nobody edits its text.
 - **Guard rails kept:** the critic flags hire or reject wording, rankings and protected traits, and every sentence, including the verdict, goes through the safety filter.
 - **What went wrong and how it was fixed:** the critic first flagged every level verdict as unsupported because the findings never said what level the role was. The findings now carry the role's level, and both prompts share one rule for mapping ratings to a level. The live check also caught the critic's output schema rejecting the new sections.
@@ -790,11 +882,15 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-19 · A must-have is met only by the interview (spec 03 D18)
 
+- **Asked:** "you said a must-have could be marked met from a CV line alone — is that right?"
+- **Kiro features:** spec-driven execution (D18 decision recorded); steering `safety-and-privacy.md` (evidence must be from the interview, not from the AI guessing from the CV alone); the rule is in code after quotes are located, so a model can't override it; two unit tests pin the boundary.
 - **What came out:** the open question from the spec 03 exit gate is decided. A must-have or knock-out counts as met only when the candidate's own words in the interview show it; a CV line alone keeps its quote but stays "unknown", and the review says "In the CV only; not shown in the interview". The rule is in code after the quotes are located, so the model's answer can't override it; the policy prompt's version 2 says the same.
 - **Verification:** two new unit tests for the rule; the assessment integration suite passes (10).
 
 ### 2026-11-19 · Live suggestions inside the 4 s budget (spec 06 D35, task 30)
 
+- **Asked:** "fix the latency so the p90 is inside 4 s." (Owner-approved continuation of the stopped task 30, $0.15.)
+- **Kiro features:** spec-driven execution (task 30 closed, D35 recorded); five measured changes each justified by the drop-reason log added to the copilot's turn log (codes only); `coding-standards.md` (prompt version 2 for the new stable-prefix layout); the **`evals-on-prompt-change` hook** ran the fixture suites after each prompt change; the live classifier's new eval suite added.
 - **What came out:** the latency run that stopped on 18 Nov now passes: from the end of the candidate's speech to the first suggestion list, p50 3.73 s and p90 3.86 s (budget 4 s), and every turn got a list. Five changes, each measured with a paid run: the live safety check returns verdicts without a reason (about 15 output tokens per item instead of 50; p50 1.22 s → about 0.95 s) and gets 2 s instead of 1.5 s; the suggestion prompt's version 2 puts what changes every turn last, so the provider can reuse the cached start, and asks for shorter key points; claims get 4 s (most had timed out at 2 s); a turn stays open while the candidate is still talking (2 to 5 answers per run had been cut in the middle); and the fallback re-offers plan questions that are still open, so a slow turn always gets the plan's questions at 2.5 s.
 - **What went wrong and how it was fixed:** after the first three changes the p90 was still 4.8 s, and 2 to 4 turns per run got no list at all. Counting drop reasons in the copilot's turn log (codes only, new) showed the fallback had nothing left to show on most turns: the latency script's interview had no plan, and once every must-have question had been shown, there was nothing new. Real interviews have a plan (spec 05 writes one when an interview is scheduled), so the script now seeds one, and the fallback re-offers open plan questions. A practice test and an opening-suggestions test were flaky (a row checked before it was written; rows inserted together sorted by their random IDs); both fixed.
 - **Verification:** realtime unit 19 and integration 22 (twice); ai 265; the live classifier's new eval suite passes on fixtures and live (22 cases, accuracy 1); the suggestion suite's live score is unchanged from version 1 (type recall 0.5, the known gap).
@@ -802,6 +898,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-19 · CVs that can't be read as text: quality check and OCR (spec 04 task 14, ADR-024)
 
+- **Asked:** continue spec 04 task 14 — when a CV has no text layer (a scan, a photo or a design-tool export), fall back to OCR through the AI gateway.
+- **Kiro features:** spec-driven execution (task 14 ticked, ADR-024 written); steering `architecture.md` (every model call through the AI gateway; budget-capped run; OCR text treated the same as extracted text: facts keep their source spans); `coding-standards.md` (CV text is untrusted data; the instruction-injection page is in the test set); a new `cv.ocr` eval suite; the **`evals-on-prompt-change` hook** will run it on future OCR prompt edits.
 - **What came out:** every CV upload now goes through a quality check in code after text extraction. A PDF with no text layer (a scan or a phone photo) or with unusable text (a font without a character map, or a design-tool export whose words come out one per line in the wrong order) is rendered page by page and read by a vision model through the AI gateway, inside a short run with its own $0.10 budget, the workspace's spend limits and the usage ledger. The CV panel says "Text read with OCR" and asks to check names and dates, and each failure has its own message (over the AI limit, unreadable pages, and so on). Without AI configured, nothing changes.
 - **How:** page rendering follows unpdf's own `renderPageAsImage` with `@napi-rs/canvas` (MIT), in a worker thread with a time limit like text extraction; the page goes to the model as an image item. The prompt treats the page as data; the output is a schema, cleaned, and checked again.
 - **Test set:** seven formats built in code (single column, two columns, design-tool export, garbled text layer, scanned, photographed, DOCX) plus a page that tells the model to "ignore all previous instructions". Before: single-column, two-column and DOCX read 8 of 8 facts; the design-tool export 3 of 8; the garbled file 0; scans and photos failed. After, on the real vision model: 8 of 8 for every format, and the instruction page transcribed as text.
@@ -809,24 +907,32 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-19 · Interview prep agents on the real model (spec 05 task 12.4, owner-approved)
 
+- **Asked:** "run the prep agents against the real model and check the eval thresholds." (Owner-approved, $0.04.)
+- **Kiro features:** spec-driven execution (task 12.4 ticked; each agent's pass/fail recorded with time and cost); the evaluation harness (`pnpm eval --live`); the question writer's prompt version 2 written after the threshold miss and re-measured; `evals-on-prompt-change` hook fired on the new prompt version.
 - **What came out:** one live run per interview-prep agent, with time and cost. The coverage analyst (5 cases, 41 s, $0.013) and the answer guide (4 cases, 25 s, $0.001) pass every threshold. The question writer missed one: asked for two questions on a role with no must-have gap, it asked again about requirements the CV already covers well instead of the nice-to-have the CV says nothing about.
 - **Fix:** the question writer's prompt version 2 asks about any requirement with no evidence before partial coverage. Live rerun: every threshold passes, target recall 0.67 → 1.0 (6 cases, 49 s, $0.027).
 - **Verification:** ai unit 265 and the interview-prep integration suite (19) pass; fixtures baseline updated.
 
 ### 2026-11-19 · Screen-share check on Windows 11 (spec 06 task 31.5)
 
+- **Asked:** continue spec 06 task 31.5 — verify the window-protection self-check on a real Windows 11 desktop with a real screen share.
+- **Kiro features:** spec-driven execution (task 31.5 ticked, screenshots in `docs/kiro/media/`); the test is on-request (Windows only, real screen capture); steering `safety-and-privacy.md` (only the window's own area is captured, never the rest of the screen); evidence screenshots committed.
 - **What came out:** the check the owner was going to do by hand is now a test that runs on request on a real Windows desktop. A plain "call" page in Microsoft Edge shares the entire screen, the way browser meeting apps do, with the Kivra window in front of it. In the window's area, the shared picture shows only the call page behind it (99.9 % of the pixels). With protection switched off for a moment, the same capture shows Kivra, so the test can see windows at all.
 - **Privacy:** only the window's area is saved, never the rest of the screen.
 - **Evidence:** `docs/kiro/media/spec-06-share-window.png` (what the interviewer sees), `spec-06-share-seen-protected.png` (what the call sees), `spec-06-share-seen-unprotected.png` (the control).
 
 ### 2026-11-19 · In-person speaker labels: the provider says no, the interviewer's switch stays (spec 06 D36)
 
+- **Asked:** run the paid D36 probe for automatic in-person speaker labels via the diarizing realtime model. (Owner-approved, under a cent — the session was refused immediately.)
+- **Kiro features:** spec-driven execution (D36 decision recorded: automatic labels are out; the manual speaker switch built in task 12 is the documented path); steering `safety-and-privacy.md` (every other route would put the API key in the app or route audio through our servers, both forbidden).
 - **What came out:** the paid probe for automatic in-person speaker labels ran (a realtime transcription session on the diarizing model, through the desktop's short-lived secret, with the synthetic two-person room). The provider refused it: this organisation has no access to that model in realtime sessions. The earlier probe had shown the short-lived secret can't call file transcription either. Every other route sends audio through our servers or puts the API key in the app, which the spec forbids, so automatic labels are out for now.
 - **What the app does instead (already built):** in person, the interviewer marks who's speaking with two buttons or the I and C keys, new lines get that label, and any line can be fixed with one click. The per-line fix now also works in video calls, for a second remote person such as a co-interviewer.
 - **Spend:** under a cent (the session was refused before any audio was billed).
 
 ### 2026-11-19 · Interviews in other languages (ADR-029)
 
+- **Asked:** "can the AI use a different language for a role — like Arabic or Spanish?"
+- **Kiro features:** spec-driven execution (FR-609 cited: language proficiency assessed only when the role requires it; ADR-029 written); steering `ai-sdk.md` (one fixed instruction appended to each prompt's input, so the prompt template and cached prefix don't change); the evaluation harness ran `--language` on the question writer, answer guide and answer evaluator on the real models ($0.10); the safety-filter eval checked blocked and allowed questions in Spanish, French, Arabic and German ($0.005).
 - **What came out:** a role now has an interview language (English, Arabic, Spanish, French, German, Portuguese, Italian or Dutch). For that role, everything the AI writes for people follows it: the interview plan's questions and "what a good answer includes", live suggestions, the practice candidate's spoken answers, answer verdicts, ratings and the report. Quotes stay exactly as the candidate said them. The app's screens stay in English; Arabic text reads right to left in the app and in the report PDF.
 - **How:** one fixed instruction added after each prompt's input for non-English roles, so the prompt templates, their evals and the cached prefix don't change.
 - **What went wrong and how it was fixed:** the first Arabic PDF used Noto Sans Arabic. Letters joined, but the PDF engine dropped some dots, cut off the first letter of a line, and overlapped a sentence that mixed Arabic and English. Laying Arabic paragraphs out right to left fixed the order and alignment, and IBM Plex Sans Arabic fixed the dots (`docs/kiro/media/adr-029-arabic-report-pdf.jpg`).
@@ -834,6 +940,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-19 to 25 · Engineering review by role, and the fixes it led to
 
+- **Asked:** "do a full engineering review of the repository before we go further."
+- **Kiro features:** ten focused review sub-agents (architecture, backend, frontend, AI, security, QA, DevOps, performance, product and UX, adversarial) each given the whole repository and a role-specific lens; each reported findings with file and line evidence; an adversarial pass independently verified findings and found one more; the GitHub MCP server provided CI history to the security reviewer; the `semantic_reviewer` sub-agent assessed the diff for the most critical bugs.
 - **What happened:** ten review roles (architecture, backend, frontend, AI, security, QA, DevOps, performance, product and UX, and an adversarial reviewer who checked everyone else's findings against the code) read the whole repository and reported about 100 findings with file and line evidence. The adversarial pass confirmed most of the serious ones, downgraded a few and found one more.
 - **Fixed:**
   - A dropped idle database connection crashed the web, worker and realtime processes.
@@ -853,13 +961,16 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-26 · The app's screens in five languages
 
-- **What changed:** the web app's screens (dashboard, interviews, practice room, review and report, candidates, roles, rubric, policy, settings, sign-in and invitations) read their words from `apps/web/messages/{en,es,fr,ar,de}.json` through next-intl. The language is a cookie set from the account menu, falling back to the browser's language, then English; URLs don't change. Arabic lays the app out right to left and uses IBM Plex Sans Arabic beside Geist. The marketing site stays English.
+- **Done outside Kiro:** the whole job — wiring next-intl, the language cookie, the Arabic right-to-left layout with IBM Plex Sans Arabic beside Geist, the 1,275 strings per language, the key-check script and the overflow sweep. Nothing here counts as Kiro evidence, and the submission write-up must not claim it as such.
+- **What changed:** the web app's screens (dashboard, interviews, practice room, review and report, candidates, roles, rubric, policy, settings, sign-in and invitations) read their words from `apps/web/messages/{en,es,fr,ar,de}.json` through next-intl. The language is a cookie set from the account menu, falling back to the browser's language, then English; URLs don't change. Arabic lays the app out right to left. The marketing site stays English.
 - **Details:** dates and "Today/Tomorrow" follow the UI language; default stage and round names translate until someone renames them; the live panels shared with the desktop app take their words from a provider, so the desktop app stays English. A key missing in a translation shows the English text.
-- **Checks:** 1,275 strings per language; every message formats in all five locales (a script runs each through the ICU formatter); unit tests render components with the English messages; screenshots of the dashboard in Arabic and the interviews page in Spanish. Translations were written by hand, no paid calls.
+- **Checks:** every message formats in all five locales (a script runs each through the ICU formatter); screenshots of the dashboard in Arabic and the interviews page in Spanish. Translations were written by hand, no paid calls.
 - **Not translated:** AI-written content (it follows the interview language, ADR-029), workspace data, audit-log descriptions and API error messages.
 
 ### 2026-11-29 · Deploy package, AI scores, and a generated-voice test of the whole interview
 
+- **Asked:** "put together what we need to deploy on the VPS, decide when the AI's ratings count, and test the whole interview journey with a generated voice."
+- **Kiro features:** spec-driven execution (ADR-030 written: the AI's ratings count as the score straight away; a person can change any rating with a reason and still approve); the voice journey is a Playwright E2E test on the real providers (paid, about $0.60); steering `architecture.md` (Docker Desktop, Cloudflare Tunnel, one app image for web/realtime/worker); the fixes it found each have a regression test.
 - **Deploy package (VPS):** one app image for the web app, realtime service and worker (`infra/docker/Dockerfile`); `infra/docker/compose.prod.yml` with PostgreSQL, SeaweedFS and Caddy (automatic HTTPS, `/ws` to the realtime service, `files.<domain>` for signed uploads); a one-shot `init` service that sets the database role passwords, migrates and optionally seeds the demo and judge account; `infra/deploy/setup.sh` (random secrets), `backup.sh`, and the guide in `docs/deploy/vps.md`. The image's install and web build passed locally; saving it failed because this machine's disk filled, so the full production start is to be checked on the server.
 - **ADR-030:** the AI's ratings count as the score straight away; people can change any rating (with a reason) and still approve the report.
 - **Voice journey (paid, about $0.60):** `apps/desktop/test/e2e/voice-journey.spec.ts` plays a generated, mixed English/Spanish/Arabic interview into the real desktop app (Chromium's fake microphone, and in development a WAV for the call's audio), through real transcription, the live copilot, the worker's analysis, approval and the PDF. In person and video call both pass.
@@ -867,6 +978,7 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-29 · Real recordings: the final transcript, guided answers, English suggestions for Arabic
 
+- **Done outside Kiro:** the whole entry — testing with real interview recordings and browser checks (playing them through the app, observing the transcript, suggestions, analysis, score, approval and PDF), and the fixes the runs led to (ADR-032 final transcript, ADR-033 guided answers, D37, and all quality fixes). Nothing here counts as Kiro evidence, and the submission write-up must not claim it as such.
 - **Recordings (paid, owner-requested):** `apps/desktop/test/e2e/recording-journey.spec.ts` plays real interview recordings in person through the desktop app, with no key presses. One Creative Commons HR clip (5 min) and the owner's own Arabic technical interview (18 min, Egyptian Arabic with English terms) passed end to end: transcript, suggestions, analysis, score, approval, PDF. Recordings are never committed.
 - **What the Arabic run showed:** the live transcript was poor. Short fillers came out in Vietnamese, Japanese or Hindi, English terms were garbled, there was no punctuation, and many lines had no speaker. Suggestions came out in Arabic, and one "to clarify" card compared a sentence with itself.
 - **ADR-032, the final transcript:**
@@ -889,6 +1001,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-29 · Pipeline board, simpler roles, a real Ask Copilot, reports without the approval gate
 
+- **Asked:** "add a Kanban board to the candidates page, simplify the role creation form, make Ask Copilot work for real, and show reports before they're approved."
+- **Kiro features:** spec-driven execution (D38 decision: "board" tab; D39: reports visible before approval; ADR-034: Ask Copilot tools); steering `product` (AI suggests, humans decide; Ask Copilot proposes stage moves as a confirm card, never performs them silently) and `ui.md` (drag-and-drop accessible with keyboard); Context7 MCP checked dnd-kit's keyboard-navigation API; research logged in `docs/architecture/research-2026-11-29.md`.
 - **Board (D38):** the candidates page switches between List and Board. Cards drag between stage columns with dnd-kit (mouse, touch and keyboard). Moves show at once and are undone if the server refuses. Checked in the browser: a drag from Applied to Screening was still there after a reload.
 - **Roles (D38):** the form asks for the title, job description and language; everything else is under "More details". A role created with a description starts its AI scorecard draft at once.
 - **Ask Copilot (ADR-034):** read-only tools bound to the asker's visibility, no ranking, stage moves proposed and confirmed in the chat. Live checks on the demo data:
@@ -903,6 +1017,8 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-29 · Fewer tokens, cleaner live transcript, simulated candidates' CVs, every screen in the chosen language
 
+- **Asked:** "reduce the AI spend on the analysis and the final transcript, and tidy up what the recording runs found."
+- **Kiro features:** spec-driven execution (ADR-035 written: prompt caching fixed, tier optimisations); steering `ai-sdk.md` (explicit cache points after the stable prefix; gpt-5.6+ only, because gpt-5-nano rejected them); the usage ledger measured before and after for the Arabic interview (analysis $0.195 → $0.107); the **`evals-on-prompt-change` hook** ran fixture suites after the final-transcript and exchange-pairing prompts changed; the UI key-check unit test was added to catch missing or untranslated keys.
 - **ADR-035, token use:**
   - Prompt caching fixed. OpenAI's default cache point sits at a prompt's changing end, so nothing was reused; explicit points after the stable part now serve 99% of repeat input from cache. They're sent to gpt-5.6+ only, because gpt-5-nano rejected them (this broke the safety check until fixed).
   - One call for all competencies.
@@ -928,11 +1044,27 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
 
 ### 2026-11-29 · Kiviro becomes Chiro: a pixel bat, a ghost guide and light Kiroween touches
 
-- **D41, name and mark:** the product is now **Chiro** (from Chiroptera, bats: they find their way by listening, like the copilot). The rename covers everything, visible text and internal names alike: the `chiro://` desktop link scheme, the desktop user agent, `CHIRO_*` env names, the locale cookie and deploy paths. An installer built before the rename still opens `kiviro://` links, so it must be rebuilt. The logo is an original 19×10 pixel bat in pumpkin-to-violet (`PixelBat` in `@ii/ui`), drawn in three wing frames so the same mark is also the loader. Icons for the web and desktop app were rendered from it.
-- **D42, how far the theme goes:** light touches only, no dark mode (time). The app stays readable and calm; the theme shows up in small moments:
-  - flapping-bat loaders for CV coverage, the prep plan, Ask Copilot and running analyses;
-  - a floating pixel ghost in empty lists, the 404 and error pages, with playful copy that still says what to do (all 5 languages);
-  - on the landing page: a bat flock crossing the hero once, a new headline, a "Built with Kiro for Kiroween 2026" badge, and a "Stitched together, brought to life" section showing the parts Chiro is sewn from (Frankenstein category);
-  - a few bats fly off when a report is approved, and an echo ping on the copilot icon when a new question arrives;
-  - the aurora palette nudged toward pumpkin and violet.
-- **Checks:** typecheck and lint clean; web and UI tests pass (three timing-sensitive web tests fail only under a full parallel run and pass alone).
+- **Done outside Kiro:** the whole job. The name choice (Chiro, from Chiroptera — bats find their way by listening, like the copilot), the design of the 19×10 pixel-bat logo in pumpkin-to-violet with its three wing frames, the ghost guide and the copy, and the implementation of the rename and the Kiroween touches across the codebase (commits `66eaee7` … `d70b718`): the `chiro://` link scheme, the desktop user agent, `CHIRO_*` env names, the locale cookie, deploy paths, the flapping-bat loaders, the bat flock on the landing page, the "Stitched together, brought to life" section, the bats on approval and the echo ping on new questions. Nothing here counts as Kiro evidence, and the submission write-up must not claim it as such.
+- **What came out:** the product is now **Chiro**. The rename covers everything, visible text and internal names alike: the `chiro://` desktop link scheme, the desktop user agent, `CHIRO_*` env names, the locale cookie and deploy paths. An installer built before the rename still opens `kiviro://` links, so it must be rebuilt. The logo is an original 19×10 pixel bat in pumpkin-to-violet (`PixelBat` in `@ii/ui`), drawn in three wing frames so the same mark is also the loader. Icons for the web and desktop app were rendered from it. Light touches only, no dark mode: flapping-bat loaders, a floating pixel ghost for empty lists and lost pages, playful copy that still says what to do (all 5 languages), the bat flock on the hero, a "Built with Kiro for Kiroween 2026" badge, the Frankenstein "stitched together" section, a few bats flying off when a report is approved, and the echo ping on the copilot icon; the aurora palette nudged toward pumpkin and violet.
+- **Checks (run after the fact):** typecheck and lint clean; web and UI tests pass (three timing-sensitive web tests fail only under a full parallel run and pass alone).
+
+### 2026-11-29 · In-person AI speaker labels (ADR-031) and CV analysis on application
+
+- **Asked:** "the provider probe failed for automatic in-person labels — can we use an AI speaker-split model instead after the fact? Also, CVs should be analysed as soon as the candidate is tied to a job, not on demand."
+- **Kiro features:** spec-driven execution (ADR-031 recorded: the realtime service sends every in-person turn to a `copilot.speaker` prompt that returns the split points; the interviewer's I/C/Auto override always wins); steering `safety-and-privacy.md` (speaker labels come from text content and the interviewer's signal, never voice biometrics — only cut points are used from the model, never speaker identities); the `tests-on-save` hook ran the realtime suite after each change.
+- **What came out:** in an in-person interview, the AI now proposes who is speaking for each new line (a new `copilot.speaker` agent, run after each turn's transcript is complete), and the interviewer can override with I, C or Auto. The CV analysis starts automatically once a candidate is tied to a job role (or when the CV is parsed if the application already exists), so the "Analyse CV" manual step is gone. Cards and forms no longer chain overflow to the page.
+- **What went wrong and how it was fixed:** the recording-journey test was routing all Arabic recordings as screening interviews; they now run as technical interviews, which is what the content is.
+- **Verification:** realtime integration 20 pass; `pnpm lint`, `pnpm typecheck`, `pnpm test` clean.
+
+### 2026-11-30 · Judge accounts, a sign-up gate, a faster live transcript and final desktop fixes
+
+- **Asked:** "set up the app for the judges: one account per judge, sign-up closed to the public, finished demo reports in every workspace"; then make the live transcript keep up with the speaker, and fix what an end-to-end video-call run turned up.
+- **Done outside Kiro:** everything in this entry: the changes below, the end-to-end runs with real and generated interview audio, and the fixes those runs led to.
+- **What came out:**
+  - `SIGNUPS=closed` closes new sign-ups with a "By invitation" message and still lets the judge accounts in; production defaults to closed (commit cd94c6e). Production refuses to seed without its own `DEMO_PASSWORD` (61f8dda).
+  - The seed creates one account and one demo workspace per judge, each with two finished AI reports copied from the voice-journey test's scripted dialogue, so judges can see a complete review without running a live interview (cd94c6e, 19bde9e). `SEED_VIDEO=1` adds one more demo workspace (2a93219).
+  - Live transcript words appear as soon as they're heard: tokens carry `delay: "minimal"` (`STT_REALTIME_DELAY` overrides it; ADR-036, 63e17e6). Measured on the same recorded answer: the first word 0.5 s after speech starts instead of 1.2 s, with the same text.
+  - Video calls: a session waits for both audio channels (the call and the microphone) before it completes, so the second upload is no longer refused (20aba20); the final transcript keeps one line per turn instead of joining turns (2558319); a final-transcript piece is retried before it counts as failed (86fe6b7).
+  - Desktop: the app registers `chiro://` with its own folder in development (8c012db), comes to the front when the browser opens an interview (275709a), and waits up to 4 s for the transcription socket before it starts capturing, so the live words don't fall behind (29a04ac). With these, a measured live session showed each finished line about 1.1 s after the speaker paused, half a second of which is the pause itself.
+  - Tests: the fake call audio stays in step with the fake microphone in end-to-end runs (742a396).
+- **Verification:** unit and integration tests of the changed packages: desktop 60, worker 28 unit and 41 integration, AI 296, validation 68; typecheck clean for each.
