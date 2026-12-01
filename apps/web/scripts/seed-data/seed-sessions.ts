@@ -12,11 +12,11 @@ import {
   transitionSession,
   type Scope,
 } from "@ii/database";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 /**
  * One finished interview session for the demo workspace (spec 06 task 27): a fictional
- * technical round from yesterday with a synthetic transcript, a flag, a note and the session
+ * screening round from yesterday with a synthetic transcript, a flag, a note and the session
  * record, so the dashboard shows a completed session and its playback page without a desktop
  * app. Transcript only: the demo has no recorded audio. Idempotent: the session record carries
  * `{ seeded: true }`.
@@ -100,11 +100,17 @@ export async function seedFinishedSession(
     return 0;
   }
 
-  // Reuse a seeded interview's application and rubric version.
+  // Reuse a seeded interview's application and rubric version: the first screening round that
+  // wasn't cancelled, so every database gets the same finished interview.
   const [base] = await scope.tx
     .select()
     .from(schema.interviews)
     .where(eq(schema.interviews.workspaceId, ws))
+    .orderBy(
+      sql`${schema.interviews.roundType} <> 'screening'`,
+      sql`${schema.interviews.status} = 'cancelled'`,
+      asc(schema.interviews.scheduledAt),
+    )
     .limit(1);
   if (!base) return 0;
 
