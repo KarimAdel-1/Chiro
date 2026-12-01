@@ -30,7 +30,6 @@ import {
   type PracticeSessionView,
   type StartPracticeBody,
 } from "@ii/validation";
-import { aiEnabled } from "../ai";
 import { getEnv } from "../env";
 import { enqueue } from "../jobs";
 import { visibleRoleIds } from "./visibility";
@@ -194,8 +193,9 @@ export async function endPractice(scope: Scope, sessionId: string): Promise<Inte
     resourceType: "session",
     resourceId: s.id,
   });
-  // Spec 03 D13/D15: the practice review.
-  if (aiEnabled())
+  // Spec 03 D13/D15: the practice review. Starting a practice works in fake mode too, so ending
+  // one must queue its review there as well (not only wait for the 5-minute sweep).
+  if (practiceAvailable())
     await enqueue(scope, JOBS.assessmentStart, {
       workspaceId: scope.ctx.workspaceId,
       sessionId: s.id,
