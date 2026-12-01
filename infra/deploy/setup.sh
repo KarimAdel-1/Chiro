@@ -83,5 +83,7 @@ cat > s3.json <<EOF
   ]
 }
 EOF
-chmod 600 s3.json
+# The file store runs as a non-root user in its container and must read this file (the server has
+# no other users; .env.production above stays 600).
+chmod 644 s3.json
 echo "Wrote infra/deploy/s3.json."
