@@ -1,5 +1,7 @@
 # Design: Desktop App, Live Copilot & Practice Interviews (Phase 3)
 
+> **Later changes:** this design is the one that was built. Later decisions are listed in `requirements.md` ("Later changes") and noted where they apply below: D32 (every window hidden from screen sharing), D35 (latency), D36 and ADR-031 (in-person speaker labels), ADR-032 (final transcript from the recording), D40 in `docs/architecture/decisions.md` (no download link), ADR-036 (live words as soon as they're heard) and the VPS deploy. This spec's D37 to D39 are not the decisions with those numbers in `docs/architecture/decisions.md`.
+
 ## Overview
 
 Audio goes from the client straight to OpenAI (ADR-009) and recording chunks go straight to private storage. Only text, small JSON bodies and status reach our servers.
@@ -221,33 +223,34 @@ All routes use `withApi` (authenticate → params → membership → permission 
 
 Workspace routes below are relative to `/api/v1/workspaces/[workspaceId]`.
 
-| Route                                                 | Permission                                  | Purpose                                                                    | Reqs   |
-| ----------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------- | ------ |
+| Route                                                 | Permission                                  | Purpose                                                                   | Reqs   |
+| ----------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------- | ------ |
 | page `/desktop/sign-in` (browser)                     | signed in                                   | Create a one-time code for the PKCE challenge, redirect to `chiro://auth` | 1      |
-| `POST /api/v1/desktop/auth/exchange`                  | public                                      | Code + verifier → Better Auth session token                                | 1      |
-| `POST /api/v1/desktop/auth/revoke`                    | authenticated                               | Revoke the current desktop session                                         | 1      |
-| `GET /desktop/interviews?range=today\|week`           | `sessions.run`                              | Assigned interviews                                                        | 2      |
-| `GET /interviews/[interviewId]/briefing`              | `sessions.run`                              | CV summary, requirements, plan, follow-ups, current notice version         | 3, 4   |
-| `POST /interviews/[interviewId]/consents`             | `sessions.run`                              | Record `confirmed` or `declined`                                           | 5      |
-| `POST /interviews/[interviewId]/sessions`             | `sessions.run`                              | Bind the consent, create the session `in_progress`                         | 5, 6   |
-| `POST /sessions/[sessionId]/stt-token`                | `sessions.run`                              | One client secret for one channel                                          | 7      |
-| `POST /sessions/[sessionId]/events`                   | `sessions.run`                              | Append pause, resume, disconnect, quality events (≤ 100)                   | 12     |
-| `POST /sessions/[sessionId]/media/[channel]/chunks`   | `sessions.run`                              | Up to 20 chunk descriptors → presigned PUT URLs or "stored"                | 11     |
-| `GET /sessions/[sessionId]/media/[channel]`           | `sessions.run`                              | Upload state: verified, missing, manifest hash                             | 11     |
-| `POST /sessions/[sessionId]/media/[channel]/complete` | `sessions.run`                              | Manifest; enqueue `media.finalize`                                         | 11     |
-| `POST /sessions/[sessionId]/end`                      | `sessions.run`                              | `in_progress` → `syncing`                                                  | 6, 25  |
-| `POST /sessions/[sessionId]/record`                   | `sessions.run`                              | Session record (idempotent by session); enqueue `session.finalize`         | 25     |
-| `POST /sessions/[sessionId]/retry`                    | `sessions.run`                              | `failed` → `syncing`                                                       | 6      |
-| `GET /sessions/[sessionId]`                           | `sessions.read`                             | Status, record, events, consent summary (no text)                          | 26     |
-| `GET /sessions/[sessionId]/transcript`                | `recordings.play`                           | Segments, flags and notes for playback                                     | 27     |
-| `POST /sessions/[sessionId]/playback-url`             | `recordings.play`                           | 5-minute signed GET for one channel; audited                               | 27     |
-| `GET`, `PUT /capture-settings`                        | `workspace.read`, `capture_settings.manage` | Read (consent screen, Settings); owner update                              | 4      |
-| `GET /practice/personas?roleId=`                      | `practice.run`                              | Personas for a role                                                        | 30     |
-| `POST /practice/personas`                             | `practice.run`                              | Start the `practice.persona` workflow for a role                           | 30     |
-| `POST /practice-sessions`                             | `practice.run`                              | Start a practice session (caps checked)                                    | 30, 34 |
-| `POST /practice-sessions/[sessionId]/stt-token`       | `practice.run`                              | Client secret for the browser microphone                                   | 31     |
-| `POST /practice-sessions/[sessionId]/end`             | `practice.run`                              | `in_progress` → `completed`                                                | 6, 32  |
-| `GET /practice-sessions/[sessionId]`                  | `practice.run`                              | Own practice session, transcript, review status                            | 32, 33 |
+| `POST /api/v1/desktop/auth/exchange`                  | public                                      | Code + verifier → Better Auth session token                               | 1      |
+| `POST /api/v1/desktop/auth/revoke`                    | authenticated                               | Revoke the current desktop session                                        | 1      |
+| `DELETE /api/v1/desktop/sessions`                     | authenticated                               | Sign out every desktop session of the user (added in task 29.1)           | 1, 29  |
+| `GET /desktop/interviews?range=today\|week`           | `sessions.run`                              | Assigned interviews                                                       | 2      |
+| `GET /interviews/[interviewId]/briefing`              | `sessions.run`                              | CV summary, requirements, plan, follow-ups, current notice version        | 3, 4   |
+| `POST /interviews/[interviewId]/consents`             | `sessions.run`                              | Record `confirmed` or `declined`                                          | 5      |
+| `POST /interviews/[interviewId]/sessions`             | `sessions.run`                              | Bind the consent, create the session `in_progress`                        | 5, 6   |
+| `POST /sessions/[sessionId]/stt-token`                | `sessions.run`                              | One client secret for one channel                                         | 7      |
+| `POST /sessions/[sessionId]/events`                   | `sessions.run`                              | Append pause, resume, disconnect, quality events (≤ 100)                  | 12     |
+| `POST /sessions/[sessionId]/media/[channel]/chunks`   | `sessions.run`                              | Up to 20 chunk descriptors → presigned PUT URLs or "stored"               | 11     |
+| `GET /sessions/[sessionId]/media/[channel]`           | `sessions.run`                              | Upload state: verified, missing, manifest hash                            | 11     |
+| `POST /sessions/[sessionId]/media/[channel]/complete` | `sessions.run`                              | Manifest; enqueue `media.finalize`                                        | 11     |
+| `POST /sessions/[sessionId]/end`                      | `sessions.run`                              | `in_progress` → `syncing`                                                 | 6, 25  |
+| `POST /sessions/[sessionId]/record`                   | `sessions.run`                              | Session record (idempotent by session); enqueue `session.finalize`        | 25     |
+| `POST /sessions/[sessionId]/retry`                    | `sessions.run`                              | `failed` → `syncing`                                                      | 6      |
+| `GET /sessions/[sessionId]`                           | `sessions.read`                             | Status, record, events, consent summary (no text)                         | 26     |
+| `GET /sessions/[sessionId]/transcript`                | `recordings.play`                           | Segments, flags and notes for playback                                    | 27     |
+| `POST /sessions/[sessionId]/playback-url`             | `recordings.play`                           | 5-minute signed GET for one channel; audited                              | 27     |
+| `GET`, `PUT /capture-settings`                        | `workspace.read`, `capture_settings.manage` | Read (consent screen, Settings); owner update                             | 4      |
+| `GET /practice/personas?roleId=`                      | `practice.run`                              | Personas for a role                                                       | 30     |
+| `POST /practice/personas`                             | `practice.run`                              | Start the `practice.persona` workflow for a role                          | 30     |
+| `POST /practice-sessions`                             | `practice.run`                              | Start a practice session (caps checked)                                   | 30, 34 |
+| `POST /practice-sessions/[sessionId]/stt-token`       | `practice.run`                              | Client secret for the browser microphone                                  | 31     |
+| `POST /practice-sessions/[sessionId]/end`             | `practice.run`                              | `in_progress` → `completed`                                               | 6, 32  |
+| `GET /practice-sessions/[sessionId]`                  | `practice.run`                              | Own practice session, transcript, review status                           | 32, 33 |
 
 **Rules for every route**
 
@@ -413,6 +416,7 @@ The existing service stays as it is: one `/ws` path; identity verified during th
 | `segment.final`          | `seq`, `channel`, `speaker`, `startMs`, `endMs`, `text` (≤ 4,000), `confidence?`, `silenceMs` (D8) | idempotent by `(sessionId, seq)`; answered with `segment.ack` |
 | `transcript.edit`        | `segmentId`, `text` (≤ 4,000)                                                                      | keeps `original_text`; audited                                |
 | `speaker.assign`         | `speaker`, `role`                                                                                  | in-person "this is the candidate" and fixes; audited          |
+| `segment.speaker`        | `segmentId`, `role`                                                                                | one line's speaker (added 18 Nov 2026, task 12); audited      |
 | `capture.state`          | `state` (`recording`, `paused`, `transcript_only`, `offline`), `atMs`                              | paused: no generation                                         |
 | `suggestion.action`      | `actionId`, `suggestionId`, `action` (`asked`, `dismissed`, `pinned`)                              | idempotent by `actionId`                                      |
 | `note.add`               | `noteId`, `kind`, `atMs`, `text?` (≤ 1,000)                                                        | idempotent by `noteId`                                        |
@@ -441,6 +445,8 @@ The existing service stays as it is: one `/ws` path; identity verified during th
 `SuggestionOut` is `Suggestion` plus `id`, `status`, `origin` and `shownAt`. Every push carries `serverSeq`; on a reconnect within 2 minutes the server replays from `suggested_questions`, `coverage_events`, `coverage_overrides` and `transcript_segments`. Any message updates `last_client_at`, at most once per 30 s. Logs hold session ID, message type and counts only.
 
 **`TranscriptSource`.** The copilot engine consumes final segments from a `TranscriptSource` (`desktop`, `practice`, `fixture`). The desktop and practice sources are fed by `segment.final`; the practice source also emits the simulated candidate's segments (`channel = synthetic`); the fixture source replays an `evals/datasets` transcript with its recorded timings (D12).
+
+> **As built (checked 30 Nov 2026):** `TranscriptSource` sits in the desktop app's main process (`apps/desktop/src/main/capture/stt.ts`: `ProviderSource` and `FixtureSource`), and `apps/realtime/src/live/hub.ts` handles practice turns itself. The fixture source plays a fixed synthetic script whenever the server hands out a fake token (`AI_FAKE=1`), so it follows fake mode, not the workspace.
 
 ## Copilot
 
@@ -490,6 +496,8 @@ segment.final stored with silenceMs (T0 = arrival of the turn's last final segme
     publish fallback questions; later valid output is appended below (Requirement 21.4)
 ```
 
+> **As built:** generation starts when the turn is confirmed, not speculatively at T0; finals arrived after the 900 ms gap in every measured turn (task 7). Since D35, a piece sent while the speaker was talking again holds the turn open for at most 6 s (`TURN_HOLD_MS`).
+
 ### Graph (`packages/ai/src/workflows/copilot-live.ts`)
 
 ```
@@ -499,6 +507,8 @@ load_context (code) ─┬─► suggest (LLM fast, streamed) ─► each questi
                      └─► claims (LLM fast) ─► match_claims (code) ─► clash_template (code) ─► safety ─► publish (append)
 after publish, every 6 turns: summarise (LLM small) → rolling_summary
 ```
+
+> **Later change (18 Nov 2026, D34):** coverage, the summary and term explanations run on the `fast` tier like the rest of the live path. Since ADR-031 (29 Nov), in person, `copilot.speaker` (`small` tier) also labels unlabelled lines.
 
 | Node             | Kind | What it does                                                                                                                                                                                                                                                                                                                             |
 | ---------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -544,6 +554,8 @@ Measured in the task 1 spike (17 Nov 2026, Windows 11, natural-voice fixtures; `
 - Live timeouts: classifier 1,500 ms per question (fail closed), `suggest` stream 3,500 ms.
 - In person, a piece's speaker label arrives 2.6–3.3 s after the piece (D29); the turn controller assumes alternation until then, so labelling doesn't delay suggestions.
 - Each turn records step durations as numbers only, for the latency test and the paid run.
+
+> **Later changes (19 to 29 Nov 2026):** D35 raised the live classifier's limit to 2,000 ms (with its own prompt, `safety.classify_live`) and claims to 4,000 ms. The paid run on 19 Nov measured p90 3.86 s from the end of speech to the first list. That counts the first list of any kind: on half the turns it was the fallback's plan questions (dev log 2026-11-19 to 25). D29's labels weren't built. In person, the interviewer's switch (D36) and then a small model reading the text (ADR-031) label the lines.
 
 ### Agent registry entries
 
@@ -611,13 +623,13 @@ browser (practice page)                         apps/realtime (practice.live run
 
 ### Process model and screens
 
-| Process  | Job                                                                                                                                     | Node access |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| Process  | Job                                                                                                                                    | Node access |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | main     | Windows, `chiro://` deep link, `safeStorage` token and keys, audio capture, encrypt, chunk, upload queue, STT sockets, realtime socket | yes         |
 | preload  | `contextBridge` exposes one typed `window.chiro`; no raw `ipcRenderer`                                                                 | limited     |
-| renderer | React UI with the live panels from `packages/ui`: Sign in, Today, Briefing, Setup, Consent, Live, End & sync, Settings (spec.md §16.8)  | no          |
+| renderer | React UI with the live panels from `packages/ui`: Sign in, Today, Briefing, Setup, Consent, Live, End & sync, Settings (spec.md §16.8) | no          |
 
-Window settings: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`. The CSP allows only our API and realtime origins: STT and storage connections run in main, so the renderer needs neither OpenAI nor storage origins. Navigation and `window.open` are denied, except the sign-in URL, which opens in the system browser. Content protection is turned on when the live window opens (D9). The renderer never sees the desktop token, client secrets, the session key or signed URLs.
+Window settings: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`. The CSP allows only our API and realtime origins: STT and storage connections run in main, so the renderer needs neither OpenAI nor storage origins. Navigation and `window.open` are denied, except the sign-in URL, which opens in the system browser. Content protection is turned on when the live window opens (D9). _Later change (18 Nov 2026, D32): it is on for the window from the moment it opens, on every screen._ The renderer never sees the desktop token, client secrets, the session key or signed URLs.
 
 ### IPC surface (`packages/validation/src/desktop-ipc.ts`; Zod on both sides; sender frame checked)
 
@@ -632,11 +644,15 @@ Window settings: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: t
 | `settings:devices`, `settings:get`                                                         | renderer → main | Settings screen (devices, account, version) |
 | `event:live` (server messages), `event:capture`, `event:upload`                            | main → renderer | Requirements 13, 17, 25                     |
 
+Added while building (`packages/validation/src/desktop-ipc.ts`): `workspace:select`, `settings:set`, `capture:stopCheck`, `capture:protectionCheck`, `capture:restart`, `capture:speaker`, `window:openDashboard`, `open:take`, and the events `event:auth`, `event:transcript` and `event:open`.
+
 ### Capture path
 
 A hidden capture window with its own preload runs the audio graph. Video call: system loopback (`system`) and microphone (`mic`). In person: microphone only (`mic`). Each channel feeds two consumers: PCM to its own provider transcription connection (opened by main with that channel's client secret; the exact connection is confirmed in the spike) and MediaRecorder timeslices for the local recording. Main gives final segments one session-wide `seq` across channels and sends them as `segment.final`. If a provider connection drops, recording continues and main renews the token and reconnects with backoff.
 
 Per channel, an energy VAD on the PCM tap commits a piece after 500 ms of silence (`gpt-live-transcribe` has no server VAD, D26) and tracks how long the channel has been silent, sent as `segment.final.silenceMs` (D8). The loopback track is requested with echo cancellation, noise suppression and gain control off. Echo (D28): main compares the two channels' levels for the headphones warning and drops a `mic` segment that overlaps a `system` segment with a token Jaccard similarity of at least 0.5. In person (D29): main also sends each committed piece's PCM to file transcription with speaker labels and the two reference clips; the segment shows "Speaker?" until the label arrives as a `speaker.assign`.
+
+> **Later changes:** D29 wasn't built (D36). In person, each piece carries the speaker set by the interviewer's switch (`capture:speaker`, keys I and C). Since ADR-031 (29 Nov 2026), `apps/realtime` labels a line that has no speaker with `copilot.speaker`. ADR-036 (30 Nov 2026): tokens carry `delay: "minimal"`, and main waits up to 4 s for the provider socket to open before it starts sending audio.
 
 ### Local store and upload (B1)
 
@@ -671,6 +687,8 @@ The app learns of a revoked session from a 401 on any call or a 4401 close. It s
 
 All jobs are idempotent and retryable, take IDs only, and log IDs and codes only.
 
+> **Later change (29 Nov 2026, ADR-032):** a session with a recording gets the worker job `transcript.final` (`apps/worker/src/jobs/transcript.ts`), which transcribes the recording again before spec 03's analysis starts. On 30 Nov a video call also waits for both audio channels before it completes (commit 20aba20).
+
 ## AI modes and fake providers (S3, S4)
 
 | Mode | When                                 | `apps/web`                                            | `apps/realtime`                                 | `apps/worker`           |
@@ -681,6 +699,7 @@ All jobs are idempotent and retryable, take IDs only, and log IDs and codes only
 
 - `@ii/ai/stt` is a new `exports` entry in `packages/ai/package.json`, next to `./start`. It exports `SttTokenMinter`, `FakeSttTokenMinter` and `loadSttTokenMinter(env)`, which `import()`s `providers/openai-stt.ts` only in live mode. That provider is the one module that calls `client.realtime.clientSecrets.create({ expires_after: { anchor: "created_at", seconds }, session })` with a `RealtimeTranscriptionSessionCreateRequest` (`type: "transcription"`), checked against the installed `client-secrets.d.ts`. `apps/web` never imports `@ii/ai` itself, so the gateway, prompts and graphs never load there; the OpenAI SDK loads only in the token routes and only in live mode.
 - Env additions in `packages/validation/src/env.ts`: `AI_FAKE` (literal `"1"`, refused when `NODE_ENV=production`). `webEnv` gains `STT_MODEL_REALTIME` (required when AI is live; `gpt-live-transcribe`, D26), `STT_MODEL_LABELS` (in-person labels, D29), `OBJECT_STORAGE_PUBLIC_ENDPOINT`, `DESKTOP_DOWNLOAD_URL`. `realtimeEnv` gains `aiOptionalEnv`, `AI_FAKE`, the `LLM_MODEL_*` tiers, `TTS_MODEL`, `TTS_VOICE`, `COPILOT_SESSION_BUDGET_USD`, `TURN_GAP_MS` (900), `COPILOT_FALLBACK_MS` (2,500), `LLM_LIVE_SERVICE_TIER` (`priority`).
+- _Later changes:_ `DESKTOP_DOWNLOAD_URL` was removed (D40 in `docs/architecture/decisions.md`, 29 Nov 2026). `STT_MODEL_LABELS` is still in the env schema but nothing reads it, because D29 wasn't built (D36). New since: `STT_MODEL_BATCH` (the final transcript from the recording, ADR-032) and `STT_REALTIME_DELAY` (ADR-036). The desktop build takes `DESKTOP_API_URL` and `DESKTOP_REALTIME_URL` (D38).
 - E2E and CI keep `AI_DISABLED=1` and add `AI_FAKE=1` (`infra/dev/dev-e2e.mjs`, the E2E job in `.github/workflows/ci.yml`); `dev-e2e.mjs` also starts `@ii/realtime`.
 
 ## UI wiring (ui.md: connect the existing screens, don't redesign them)
@@ -688,11 +707,13 @@ All jobs are idempotent and retryable, take IDs only, and log IDs and codes only
 | Screen                              | Change                                                                                                                                                                           |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Interviews (`interview-board.tsx`)  | Spec 05's `toBoardStatus` and `Interview` view type, extended (board mapping above: labels, failed reason); a "Practice interview" button; live status from the dashboard socket |
-| `widgets.tsx` `DesktopAppCard`      | "Download for Windows" links to `DESKTOP_DOWNLOAD_URL`; state from the user's most recent Better Auth session whose user agent starts `ChiroDesktop/`; unsigned-build note      |
+| `widgets.tsx` `DesktopAppCard`      | "Download for Windows" links to `DESKTOP_DOWNLOAD_URL`; state from the user's most recent Better Auth session whose user agent starts `ChiroDesktop/`; unsigned-build note       |
 | Interview detail (spec 05's page)   | Session section: status, session record, consent summary, two synced audio tracks with the transcript, flags, notes, "Copy notice line", "Open in desktop app"                   |
 | Practice setup and live (new pages) | `interviews/practice/page.tsx` and `interviews/practice/[sessionId]/page.tsx`, built from `components/app/kit.tsx` (`Panel`, `Pill`, …) and the live panels                      |
 | Settings                            | New "Recording & consent" page under `settings/` (owner): notice texts, mode, recording, retention, practice caps                                                                |
-| Desktop sign-in                     | `apps/web/src/app/desktop/sign-in/page.tsx`: a signed-in browser page that creates the code and redirects to `chiro://auth`                                                     |
+| Desktop sign-in                     | `apps/web/src/app/desktop/sign-in/page.tsx`: a signed-in browser page that creates the code and redirects to `chiro://auth`                                                      |
+
+> **Later changes:** `DesktopAppCard` has no download link (D40 in `docs/architecture/decisions.md`, 29 Nov 2026); it shows the signed-in state and "Open Chiro". "Start" on the board opens `apps/web/src/app/app/[workspace]/interviews/[interviewId]/launch/page.tsx`, which asks the browser to open the desktop app at that interview (`chiro://interview/<id>?workspace=<id>`; dev log 2026-11-18). The practice pages live under `apps/web/src/app/app/[workspace]/interviews/practice/`, and the kit is `apps/web/src/components/app/kit.tsx`.
 
 The live panels live in `packages/ui/src/live/` (transcript with edit and speaker controls, suggestions with key points and sources, coverage with manual ticks and the reminder, term popover, status line). The practice page and the desktop renderer both use them. They follow ui.md (frosted panels, no shadows, solid ink bars, no gradients) and show no score.
 
@@ -734,6 +755,8 @@ Each property in the table above, and where it runs (fast-check):
 - The Cloudflare Tunnel routes `/ws` on the app host to `apps/realtime`, so browsers send the session cookie and pass the `Origin` check.
 - The S3 API of SeaweedFS is reachable on its own host through the tunnel (`OBJECT_STORAGE_PUBLIC_ENDPOINT`), with CORS for `GET` from `APP_URL` (playback) and `PUT` from the desktop app (no `Origin`).
 - `apps/realtime` holds live runs in memory, so it runs as one instance; a restart re-attaches runs by session ID.
+
+> **Later change (29 Nov 2026):** the deploy package targets a VPS with Caddy in place of the tunnel (commit 71f00f5, `docs/deploy/vps.md`). `infra/deploy/Caddyfile` sends `/ws` to `apps/realtime` on the app host and serves the bucket on `files.<domain>` (`OBJECT_STORAGE_PUBLIC_ENDPOINT` in `infra/docker/compose.prod.yml`). No CORS rule is set: playback uses a plain `<audio>` element, and the desktop app uploads from its main process.
 
 ## Risks
 

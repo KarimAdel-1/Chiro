@@ -12,12 +12,20 @@ Sources of truth:
 
 **Exit gate:** a sample two-agent workflow (fan-out + validator + human interrupt) runs end to end on a fake provider in tests and on OpenAI in a manual check. It is checkpointed, resumable after a forced failure, within budget, fully traced and recorded in the usage ledger, and isolated per workspace.
 
+## Later changes
+
+The requirements below are kept as written on 9–14 Nov 2026. Accepted decisions since then (docs/architecture/decisions.md) changed the engine in these places:
+
+- **15 Nov 2026, ADR-024:** a sixth tier, `vision`, for the CV OCR fallback (Req 1.2). It is configured by env like the others.
+- **17 Nov 2026, spec 06 D13:** `WorkflowRunner.startLive()` adds live runs for the copilot and practice sessions. A live run reserves its budget and respects the workspace limits like any run (Req 2.3), but it runs turns in `apps/realtime` without a job or checkpointer (Req 7.2), and the run is deleted when it finishes.
+- **29 Nov 2026, ADR-035:** prompts send explicit prompt-cache points after their stable part (Req 5.4). With `LLM_BACKGROUND_SERVICE_TIER=flex`, worker calls use the cheaper flex tier, and the last attempt always uses the standard tier.
+
 ## Out of scope
 
 - Product workflows (prep, copilot, analysis): later specs.
-- Speech-to-text and the desktop app: Phase 3 spec.
+- Speech-to-text and the desktop app: Phase 3 spec (`.kiro/specs/06-desktop-live-copilot/`).
 - Billing and credits (ADR-015).
-- AI Ops dashboard UI: Phase 5 (this spec provides its data API).
+- AI Ops dashboard UI: Phase 5 (this spec provides its data API). The current roadmap (docs/product/spec.md §12) no longer lists this screen. The aggregates exist (`aggregateUsage`, `workflowRunSummary` in `packages/database/src/repositories/ai-runs.ts`), but no screen uses them yet.
 
 ## Requirements
 

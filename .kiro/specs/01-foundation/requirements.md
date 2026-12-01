@@ -14,6 +14,7 @@ Source of truth: #[[file:docs/product/spec.md]] (§2, §5 M1/M9, §8, §9, §11,
 
 - Job roles, rubrics, candidates, interviews, desktop app, realtime audio, AI providers.
 - Email delivery of invitations (invite links are copied manually in Phase 0).
+  > **Later change (10 Nov 2026):** email was brought into Phase 0 after all: invitation, verification and password-reset emails go through a `Mailer` interface (Resend in production, a file outbox at `/dev/outbox` in development; ADR-016 in docs/architecture/decisions.md, task 10.6). The copy-link button stays.
 - SSO, client organizations, billing.
 
 ## Requirements

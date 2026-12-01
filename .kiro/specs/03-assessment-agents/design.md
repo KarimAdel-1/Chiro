@@ -1,6 +1,8 @@
 # Design: Assessment Agents, Candidate Score and Company Policy
 
-**Revision 2 (18 Nov 2026).** Builds on `packages/ai` (spec 02), the interview plan (spec 05) and sessions, transcripts, clashes and practice (spec 06). Catalogue and formula: `docs/product/agents.md`. Decisions D1–D15: `requirements.md`.
+**Revision 2 (18 Nov 2026).** Builds on `packages/ai` (spec 02), the interview plan (spec 05) and sessions, transcripts, clashes and practice (spec 06). Catalogue and formula: `docs/product/agents.md`. Decisions D1–D18: `requirements.md`.
+
+> **Later changes (29 Nov 2026):** ADR-029 (languages), ADR-030 (the AI's ratings count straight away), ADR-032 (final transcript from the recording), ADR-033 (exchanges and guidance), ADR-035 (one call for all competencies, cheaper tiers) and D39 (reports not held back for approval) changed parts of this design. They are listed in `requirements.md` under "Later changes" and noted below where they apply.
 
 ## Overview
 
@@ -28,6 +30,8 @@ session completed (desktop upload done, or practice ended)       D15
 human review (web)       verdicts, ratings, policy checks → confirmed score recomputed in code
   → approve report       version frozen; audit report.approved; board shows Completed
 ```
+
+> **Later changes (29 Nov 2026):** with a recording, the worker job `transcript.final` runs first and then starts the analysis (ADR-032); `pair` is preceded by the `assessment.exchanges` agent, with this pairing as the fallback (ADR-033); one `assessment.competencies` call replaces the per-competency assessors (ADR-035); and `store` also writes the confirmed ratings and confirmed score from the AI's levels (ADR-030).
 
 A failed assessor never fails the run (Req 4.5). Load failures, a spent budget or cancellation fail the run with a code; earlier assessments stay as they were.
 
@@ -81,7 +85,7 @@ comparison_summaries     id, workspace_id, role_id, application_ids uuid[], inpu
                          workflow_run_id, created_at       UNIQUE (workspace_id, input_hash)
 ```
 
-Enums: `assessment_status` (`needs_review`, `approved`, `superseded`: the row is written when the run stores its results; the view adds `queued`, `running` and `failed` from the workflow run, as spec 05 does for plans); `answer_verdict` (five values, Req 2.1); `cv_check_result` (`supported`, `contradicted`, `not_discussed`); `rating_level` (`below`, `partially_meets`, `meets`, `exceeds`, `not_assessed`); `policy_result` (`met`, `not_met`, `unknown`).
+Enums: `assessment_status` (`needs_review`, `approved`, `superseded`: the row is written when the run stores its results; the view adds `queued`, `running` and `failed` from the workflow run, as spec 05 does for plans); `answer_verdict` (five values, Req 2.1); `cv_check_result` (`supported`, `contradicted`, `not_discussed`); `rating_level` (`below`, `partially_meets`, `meets`, `exceeds`, `not_assessed`); `policy_result` (`met`, `not_met`, `unknown`); `report_status` (`draft`, `needs_review`, `approved`).
 
 Notice and consent (Req 9) stay in spec 06's `notice_versions`, `workspace_capture_settings` and `interview_consents`; the report reads them.
 
@@ -111,7 +115,7 @@ Rules: weights are positive integers; `not_assessed` and `null` are excluded and
 
 **Properties (fast-check):** score within 25..100 when not null; adding a `not_assessed` rating never changes the score; scaling every weight by k leaves score and coverage unchanged; raising one level never lowers the score; coverage = 1 when all are assessed; permuting ratings changes nothing.
 
-## Agents (registry entries, prompts in `packages/ai/prompts/assessment/`)
+## Agents (registry entries in `packages/ai/src/workflows/assessment-agents.ts`, prompts in `packages/ai/prompts/assessment.<name>/v<n>.md`)
 
 All output schemas are strict Zod objects with flat sources the code turns into references and validates. No schema has a score, ranking, recommendation or hire field except the rating `level` (rubric level). Inputs never contain the candidate's name.
 
@@ -127,6 +131,10 @@ All output schemas are strict Zod objects with flat sources the code turns into 
 | `assessment.critic`                 | advanced | `{ pass, issues: [{ section, index, code, detail ≤ 30 words }] }` (codes: UNSUPPORTED, QUOTE_MISMATCH, POLICY, BIASED_WORDING) |
 | `assessment.comparison`             | balanced | `{ competencies: [{ competencyId, differences ≤ 60 words, perCandidate: [{ applicationKey, evidence[], missing bool }] }] }`   |
 
+Prompt IDs differ from agent IDs. As built (29 Nov 2026): `assessment.answer_evaluator` uses prompt `assessment.answers` v2 (ADR-033), `assessment.cv_consistency` v1, `assessment.competency_assessor` `assessment.competency` v2 (ADR-033), `assessment.communication_assessor` `assessment.communication` v1, `assessment.language_assessor` `assessment.language` v1, `assessment.policy_agent` `assessment.policy` v2 (D18), `assessment.report_writer` `assessment.report` v2 (D17), `assessment.critic` `assessment.critic` v2 (D17), `assessment.comparison` v1.
+
+> **Later changes (29 Nov 2026):** two agents were added: `assessment.exchanges` (balanced, prompt `assessment.exchanges` v1) groups the transcript into exchanges (ADR-033), and `assessment.competencies_assessor` (advanced, prompt `assessment.competencies` v1) rates all of the role's competencies in one call; the workflow uses it instead of the per-competency `assessment.competency_assessor`, which stays registered (ADR-035). The critic and the communication assessor moved to the balanced tier (ADR-035). The evaluator's output also carries `guidance` and what the interviewer supplied (ADR-033). All AI text follows the language the candidate spoke (ADR-029).
+
 Quotes are located by code (`locateQuote`, spec 02) in the session's segment texts (or the CV text for CV quotes) and stored with segment IDs; a quote that can't be found is dropped (`QUOTE_NOT_FOUND`). The competency assessor's "Not assessed" is a level, never a low level (FR-603).
 
 Report sections assembled by code around the writer's text: header (candidate, role, round, date, interviewer, consent outcome and notice version), summary, answer review (from `answer_evaluations`), points to clarify (contradicted CV checks + live clashes, fixed neutral wording), competency ratings incl. communication and language, policy checks, score breakdown, strengths, concerns, job fit per requirement, open questions for the next round, transcript limitations (pending speakers, reconnects, paused time).
@@ -138,13 +146,17 @@ Fake provider (`AI_FAKE=1`): deterministic handlers for every agent built from t
 - `WORKFLOW_SPECS["assessment.analyse"]`: input `{ sessionId }`, budget $0.60 (D, Req 11.4), `maxConcurrency: 4`.
 - Nodes: `load`, `pair`, `evaluate_answers`, `cv_consistency`, `assess` (competencies and languages), `policy`, `validate`, `draft_score`, `report`, `critic`, `repair_report`, `fairness`, `store`. Failed fan-out items set `failed = true` and the item's level/result to `not_assessed`/`unknown` with the label "Not assessed: analysis failed".
 - Store is one transaction: the new assessment's rows, `candidate_scores(kind = 'draft')`, `assessment_reports` v1, status `needs_review`, earlier non-superseded assessment of the session marked `superseded`.
-- `WorkflowError` codes: `ASSESSMENT_NOT_FOUND`, `ASSESSMENT_NO_TRANSCRIPT`, `ASSESSMENT_NO_SPEAKERS`, `ASSESSMENT_NO_RUBRIC`, plus the engine's `BUDGET_EXCEEDED`, `RUN_CANCELLED`.
+  > **Later change (29 Nov 2026):** store also sets each rating's confirmed level to the AI's level (`confirmed_by` null) and writes `candidate_scores(kind = 'confirmed')` equal to the draft; see ADR-030.
+- As built, the graph has four checkpointed nodes: `load`, `analyse` (pairing, the agents, validation and the draft score), `write_report` (writer, critic, one repair, fairness guard) and `store`.
+- `WorkflowError` codes: `ASSESSMENT_NOT_FOUND`, `ASSESSMENT_NOT_COMPLETED`, `ASSESSMENT_NO_TRANSCRIPT`, `ASSESSMENT_NO_SPEAKERS`, `ASSESSMENT_NO_RUBRIC`, plus the engine's `BUDGET_EXCEEDED`, `RUN_CANCELLED`.
 - Comparison: `WORKFLOW_SPECS["assessment.compare"]`, input `{ roleId, applicationIds (2..5) }`, budget $0.15, inputs = confirmed ratings, rationales and evidence quotes only.
 
 ## Worker
 
 - `JOBS.assessmentStart = "assessment.start"` `{ workspaceId, sessionId }`: enqueued by the session-complete path (desktop `complete` and practice end) when the transcript has a candidate segment and AI isn't disabled; starts the workflow run with an idempotency key `assessment:<sessionId>:auto`.
-- The policy loader (`loadPolicy`) of spec 05 is implemented from `hiring_policies` (must-haves and rules reach the planner).
+- The policy loader (`loadPolicy`) of spec 05 is implemented from `hiring_policies` as `dbPolicyLoader` (must-haves and rules reach the planner).
+- A 5-minute sweep enqueues completed sessions of the last 48 hours that have transcript text but no assessment or run.
+  > **Later change (29 Nov 2026):** with a transcription model configured, a completed session first goes to `transcript.final`, which then starts the analysis; see ADR-032.
 
 ## API (all through `withApi`)
 
@@ -165,13 +177,18 @@ Fake provider (`AI_FAKE=1`): deterministic handlers for every agent built from t
 | `POST roles/:roleId/comparison` `{ applicationIds }`           | `candidates.read` + not interviewer-limited | runs or reuses the comparison (D14)                                         |
 | `GET/PUT question-bank/answers`                                | `policies.edit`                             | key points per question-bank chunk                                          |
 
+As built: the policy and question-bank routes pass `workspace.read` (role policy: `roles.read`) to `withApi`, and the service checks `canEditPolicy` for writes, because the recruiter rule depends on the workspace policy (D6). Routes added during the build: `GET roles/:roleId/comparison`, `GET/POST question-bank` and `PATCH/DELETE question-bank/:questionId` (task 3.3), and `GET interviews/:interviewId/report-pdf` (`assessments.read`, D16).
+
+> **Later changes (29 Nov 2026):** ratings start confirmed at the AI's level, so `accept-all` has nothing left to accept and approval's "every rating confirmed" check is always met (ADR-030); the PDF route also serves unapproved reports, marked "AI report · not reviewed yet" (D39).
+
 New permissions in `packages/shared/src/permissions.ts`: `policies.edit` (owner; recruiter when the workspace policy allows), `assessments.review` (owner, recruiter, interviewer limited to assigned interviews), `assessments.read` (owner, recruiter, hiring manager limited to assigned roles, interviewer for assigned interviews). New error codes with safe messages: `ASSESSMENT_REVIEWED`, `RATINGS_NOT_OPENED`, `RATINGS_UNCONFIRMED`, `REPORT_STALE`, `REPORT_APPROVED`, `ASSESSMENT_RUNNING`.
 
 ## Web
 
 - **Interview page** (spec 05/06): an "Assessment" section with the state (Req 11.2), "Run analysis" / "Try again", and "Open review".
-- **Review page** `/app/[workspace]/interviews/[interviewId]/review` (and `/app/[workspace]/interviews/practice/[sessionId]/review`): the existing `ReportReview` design on real data: answer review with accept/override, ratings with quotes and the matched anchor (opening a rating records it), "Accept all", policy checks with flags, the draft score while reviewing and the confirmed score with breakdown and coverage (recomputed live by `computeScore`), report editor, Approve. Quotes link to the transcript on the interview page (`#seg-<id>`).
+- **Review page** `/app/[workspace]/interviews/[interviewId]/review` (and `/app/[workspace]/interviews/practice/[sessionId]/review`): the existing review design on real data (`AssessmentReview` in `apps/web/src/components/app/assessment-review.tsx`): answer review with accept/override, ratings with quotes and the matched anchor (opening a rating records it), "Accept all", policy checks with flags, the draft score while reviewing and the confirmed score with breakdown and coverage (recomputed live by `computeScore`), report editor, Approve. Quotes link to the transcript on the interview page (the `#session` anchor).
 - **Reports** list: real reports (reviewers see drafts; hiring managers approved only).
+  > **Later change (29 Nov 2026):** hiring managers see unapproved AI reports in the list too, marked "AI report · not reviewed yet"; see D39.
 - **Candidates and role lists**: the confirmed score via the existing score cell, sortable; never highlighted.
 - **Comparison**: on a role's candidate list, select 2–5 candidates with confirmed scores → a grid per competency with levels, points, weights and evidence links, and the comparison summary.
 - **Settings → Assessment policy** and the role page's "Assessment policy" tab: threshold, weights per competency, must-haves, knock-outs, languages, rules, the recruiter toggle (owner only), the version history.

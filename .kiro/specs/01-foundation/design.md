@@ -49,8 +49,9 @@ packages/
   storage/    private S3 helper (signed URLs, key scoping)
   ui/         shared React components (buttons, forms, tables, states)
 tests/
-  integration/  cross-package + tenant-isolation tests
   e2e/          Playwright smoke test
+(integration tests sit next to the code as *.int.test.ts,
+ e.g. apps/web/test/isolation.int.test.ts for tenant isolation)
 .github/workflows/ci.yml
 docker-compose.yml   postgres (pgvector), seaweedfs (+ bucket init)
 .env.example
@@ -62,7 +63,7 @@ All tables: `id uuid pk default gen_random_uuid()`, `created_at timestamptz defa
 
 ```
 users
-  id, auth_provider_id (unique), email (unique, citext), display_name, created_at, updated_at
+  id, auth_provider_id (unique), email (unique, lower-cased), display_name, created_at, updated_at
 
 workspaces
   id, name, slug (unique), plan (default 'free'), created_at, updated_at
@@ -75,7 +76,7 @@ workspace_memberships            -- tenant-owned
   unique (workspace_id, id)      -- target for composite FKs later
 
 invitations                      -- tenant-owned
-  id, workspace_id → workspaces, email (citext), role, token_hash (unique),
+  id, workspace_id → workspaces, email (lower-cased), role, token_hash (unique),
   invited_by → users, expires_at, accepted_at?, accepted_by?, revoked_at?, created_at
   index (workspace_id, email) where accepted_at is null and revoked_at is null
 
@@ -106,6 +107,8 @@ Auth-library tables (`auth.user`, `auth.session`, `auth.account`, `auth.verifica
   - `app.upsert_user(auth_provider_id, email, display_name)`: creates/updates our `users` row on sign-in (there is no `INSERT` grant on `users`). Added with task 4.3; made safe for concurrent first sign-ins in migration 0004.
 
   These are the only bypasses, and each one has its own test. See `docs/architecture/tenant-isolation.md`.
+
+  > **Later changes:** migration `0011_upsert_user_advisory_lock.sql` (14 Nov 2026) made `app.upsert_user` take a transaction-scoped advisory lock on the email, because the 20-way race test still deadlocked occasionally. Migration `0014_sweep_workspace_ids.sql` (17 Nov 2026, spec 06) added a fifth function, `app.list_workspace_ids()`, which returns workspace IDs only so scheduled sweeps can visit each workspace through `withWorkspace()`.
 
 ## Components and interfaces
 
@@ -233,7 +236,7 @@ Role changes and removals run in a transaction that locks the workspace's owner 
 - **realtime:**
   - validates env
   - runs a `ws` server
-  - on upgrade, verifies the session through `AuthService`, closing with `4401` if invalid
+  - on upgrade, verifies the session through `AuthService`, closing with `4401` if invalid (as built in task 9: a `SessionVerifier` that calls the web app's `GET /api/v1/me` with the caller's cookie and fails closed)
   - echoes a `{type:"ping"}` message
   - HTTP `/health` and `/ready`
 
@@ -259,7 +262,7 @@ SENTRY_DSN              # optional
 ## Testing strategy
 
 - **Unit:** permission matrix snapshot, `can()`, env schemas, `buildKey` and key-scope checks, invitation token hashing and expiry, last-owner rule logic, error mapping.
-- **Integration** (real PostgreSQL via the embedded test harness locally and in CI; SeaweedFS for storage tests):
+- **Integration** (real PostgreSQL: the embedded test harness locally, a `pgvector/pgvector:pg17` service container in CI; SeaweedFS for storage tests):
   - migrations apply from empty
   - RLS returns 0 rows without context and only own rows with context; insert with a mismatched `workspace_id` fails
   - **tenant isolation suite:** two workspaces; for every Phase 0 endpoint, a member of A calling with B's IDs gets 404 and B's data is unchanged

@@ -2,6 +2,16 @@
 
 **Revision history:** Rev 2 (15 Nov 2026): review fixes (docs/kiro/reviews/spec-05-crew-review.md), aligned with spec 06 rev 2. Rev 1 written by Kiro Crew run plan_1794722161374597000.
 
+## Later changes
+
+The spec was built as written on 15 Nov 2026 (tasks 0–13). Later decisions changed some details. The original text below stays as it was, with a dated note where it matters.
+
+- **18 Nov 2026, spec 03 rev 2:** spec 03 dropped its own notice table; notice and consent are spec 06's `interview_consents` (spec 03 Requirement 9). Spec 03 task 3.4 built `hiring_policies` and wired the real policy loader (`dbPolicyLoader` in `packages/ai/src/workflows/interview-prep.ts`) into both prep workflows. The stored policy version is now the effective `"<workspace>.<role>"` version (spec 03 D5) or `null` (Requirement 16).
+- **19 Nov 2026, task 12.4:** the owner-approved live eval run led to prompt `interview.prep.questions` v2. It asks about requirements with no CV evidence before partially covered ones. The question writer uses v2.
+- **19 Nov 2026, ADR-029 (updated 26 Nov):** each role has an interview language (`job_roles.interview_language`). The planner passes it to the three prep agents, so plan questions, "why" lines, key points and coverage notes are written in the role's language, and quotes stay as written in the CV. The plan is made before anyone speaks, so the role's language applies. Prompt templates and their versions didn't change. The safety classifier prompt is now `safety.classify` v3.
+- **26 Nov 2026, five-language UI (dev log):** the web screens read their words from `apps/web/messages/{en,es,fr,ar,de}.json` (next-intl). The UI strings quoted in this spec are the English texts. Dates follow the UI language and the viewer's time zone (Requirement 10.6).
+- **29 Nov 2026, ADR-035:** prep runs execute in the worker, so with `LLM_BACKGROUND_SERVICE_TIER=flex` their model calls use the cheaper flex tier (the last attempt uses the standard tier). Requests send the instructions with an explicit prompt-cache point on models that accept it. Tiers, budgets and prompts of the prep agents are unchanged.
+
 ## Introduction
 
 This spec covers module M4 (interview prep) and roadmap Phase 2 ("Prep") of `docs/product/spec.md` §12. It adds the interview entities (`interview_round_types`, `interviews`, `interview_participants`, `interview_plans`, `interview_plan_items`), scheduling, and the **planner**: a prep workflow that compares a candidate's parsed CV with a role's requirements and produces an interview plan (CV coverage per requirement, claims to verify, gaps, ordered questions with sources and key points, and carry-over from earlier rounds). It replaces the sample interview data behind the existing **Interviews** screen, the Dashboard schedule and the candidate profile, and fills the "CV vs requirements" panel that spec 04 left as "Not analysed yet".
@@ -26,6 +36,7 @@ Sources of truth:
 - **Spec 02, tasks 1 to 7:** plan generation uses the gateway, agent registry, `WorkflowRunner`, safety layer and fake providers. Scheduling, plan editing, templates and the screens work without it and are built first.
 - **Spec 06 (rev 2):** it reads the entities defined here and writes every interview status after `scheduled` through its `transitionSession`. It owns consent in its own `interview_consents` table (no consent columns on `interviews`) and the candidate notice texts, including the line for interview invitations and "Copy notice line" on the interview page (spec 06 D20). It imports this spec's `SourceRef`, `KeyPoint`, `PrepStatus` and board mapping function and extends them; it doesn't redefine them. If the two specs still disagree on a name or shape, the task that first touches it fixes both documents.
 - **Spec 03 (assessment agents):** owns `hiring_policies`. When spec 03 has built it, the planner reads the role's or workspace's current policy (Requirement 16); Phase 2 creates no policy. Spec 03 also still defines its own `candidate_notices`, which disagrees with spec 06's `interview_consents`; that is for spec 03 to fix and is outside this spec.
+  > **Later change (18 Nov 2026):** spec 03 rev 2 fixed this: notice and consent are spec 06's (spec 03 Requirement 9), and spec 03 task 3.4 built `hiring_policies` and the real policy loader.
 
 ## Out of scope
 
@@ -185,6 +196,7 @@ Sources of truth:
 4. The **interview prep page** SHALL show the plan (CV coverage, claims to verify, gaps, questions with sources and key points), carry-over, the plan form (count and mix), "Generate plan", "Generate more", "Regenerate plan" and the generation status. "Start live session" SHALL show as unavailable ("Available in the desktop app") until spec 06.
 5. Screens SHALL work at 1440 px and 390 px, be keyboard operable and carry no meaning by colour alone (WCAG 2.2 AA).
 6. Dates SHALL be shown in the viewer's locale. No preformatted date strings are stored.
+   > **Later change (26 Nov 2026):** with the five-language UI, dates follow the UI language chosen in the account menu and the viewer's time zone (`components/app/local-time.tsx`).
 7. Every other consumer of the demo interview data SHALL be wired to real data or removed: the "Next up" panel (the viewer's next visible interview, with its claims to verify and gaps only when the viewer can read its plan), the Today, This week and To review stats, the schedule widget (its round tabs come from the workspace round types, including Behavioural), the Dashboard's schedule and to-review count, and "Next interview" on the candidate profile and in the candidate drawer. The demo `INTERVIEWS` export SHALL be deleted only once nothing imports it.
 8. The board's "Briefing" link SHALL open the interview prep page, and its "Start" button SHALL show as unavailable until spec 06. The "Candidate notice: Sent with the invitation" tile SHALL be removed, because nothing sends invitations; spec 06 shows the real notice state.
 
@@ -224,6 +236,7 @@ Sources of truth:
 2. The workflows SHALL be registered in `WORKFLOW_SPECS` with IDs-and-settings-only input (no content), a budget and a concurrency limit, like the existing workflows. The `interview.prep.start` job SHALL be added to the job contract in `packages/validation/src/jobs.ts` with an IDs-only payload.
 3. IF a model call fails or times out THEN the retry policy of spec 02 SHALL apply, and after the final failure the plan's `PrepStatus` SHALL be `failed` with a safe message (Req 4.7).
 4. Every model call SHALL go through the AI gateway. The OpenAI SDK SHALL NOT be imported anywhere else, and the web app SHALL import only `@ii/ai/start` and the light entries `@ii/ai/safety` and `@ii/ai/prep`, which load neither the SDK nor LangGraph.
+   > **Later change:** later specs added more entries that the web app imports: `@ii/ai/assessment` (spec 03), `@ii/ai/stt` (spec 06) and `@ii/ai/assistant`, which only the Ask Copilot route loads (ADR-034, 29 Nov 2026). The interview prep code still uses only the three entries above.
 
 ### Requirement 14: Tests and evaluation
 
@@ -260,3 +273,5 @@ Sources of truth:
 2. The custom rules SHALL be passed to the question writer as the company's instructions of record in the stable prompt prefix, separate from CV data. They SHALL only steer which questions are asked; every question they lead to SHALL still pass validation and the safety layer, and they SHALL NOT add a verdict, score or ranking.
 3. WHEN no policy exists THEN must-haves SHALL come from `job_requirements.priority = 'must'` and the step SHALL be skipped without an error.
 4. The plan's `generation` record SHALL store the policy version used, or `null`, next to the agent and prompt versions.
+
+> **Later change (18 Nov 2026):** spec 03 task 3.4 built `hiring_policies`. Both prep workflows now use `dbPolicyLoader` by default (`packages/ai/src/workflows/interview-prep.ts`), which returns `null` while neither the workspace nor the role has saved a policy. The stored version is the effective `"<workspace>.<role>"` string (spec 03 D5).

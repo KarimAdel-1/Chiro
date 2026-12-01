@@ -28,15 +28,20 @@ packages/ai/
     providers/     types.ts (LlmProvider), openai.ts, fake.ts
     gateway/       gateway.ts, router.ts, budget.ts, retry.ts, structured.ts, ledger.ts, cost.ts
     registry/      agents.ts, prompts.ts, tools.ts
-    runtime/       runner.ts, checkpointer.ts, executor.ts, context.ts, errors.ts
+    runtime/       runner.ts, checkpointer.ts, executor.ts, nodes.ts (fan-out limiter, degraded outputs)
     safety/        blocklist.ts, classifier.ts, grounding.ts, untrusted.ts
-    rag/           ingest.ts, chunk.ts, embed.ts, retrieve.ts
-    observability/ tracing.ts (OTel spans + Langfuse exporter)
+    rag/           ingest.ts (embeds with the cache), chunk.ts, rrf.ts, retrieve.ts
+    observability/ tracing.ts (OTel spans), setup.ts (startTracing: OTLP / Langfuse exporter)
+    testing/       FakeLlmProvider export (@ii/ai/testing)
+    errors.ts      AiError and the error codes below
     index.ts
-evals/
-  datasets/<agent-id>/*.jsonl
-  runner.ts
+evals/                               workspace package @ii/evals
+  datasets/<suite-id>/v<N>.jsonl
+  baselines/<suite-id>.<mode>.json
+  src/runner.ts, src/cli.ts, src/suites/
 ```
+
+As built, 14 Nov 2026. Later specs added `workflows/`, speech and transcription providers, and more safety helpers (`light.ts`, `locate.ts`) to the same package. See "Later changes" in requirements.md for the decisions that changed the engine after this design.
 
 ## Key interfaces
 
@@ -49,7 +54,7 @@ interface LlmProvider {
   embed(
     req: { model: string; input: string[]; dimensions: number },
     signal: AbortSignal,
-  ): Promise<number[][]>;
+  ): Promise<{ vectors: number[][]; usage: Usage }>;
 }
 
 interface CallContext {

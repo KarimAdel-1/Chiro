@@ -15,6 +15,16 @@ Sources of truth:
 
 **Dependency:** AI rubric drafting (Req 5) and AI CV structuring (Req 8.4–8.7) use `packages/ai` (spec 02, tasks 1–7). Everything else in this spec works without it and is built first.
 
+## Later changes
+
+The requirements below are kept as written. Decisions made after they were built changed some screens and fields; see `docs/architecture/decisions.md` and `docs/kiro/dev-log.md`.
+
+- **15 Nov 2026, ADR-024:** CVs without usable text are read with an OCR fallback. Added as Requirement 15 (task 14).
+- **19 Nov 2026, ADR-029:** each role has an interview language (`job_roles.interview_language`, migration `0017_interview_language.sql`), set in the role form; the AI writes in it.
+- **26 Nov 2026 (dev log):** the web app's screens, Roles and Candidates included, are in five languages (`apps/web/messages/{en,es,fr,ar,de}.json`). Default stage names translate until a workspace renames them.
+- **29 Nov 2026, D38:** the Candidates page has a List and a Board view (`?view=board`) with drag between stage columns. The role form asks for title, job description and interview language, with the other fields under "More details". A new role with a job description starts its AI rubric draft at once.
+- **29 Nov 2026 (dev log):** a candidate's CV is analysed against the role's requirements as soon as they are tied to a job (`interview.cv_analysis`, spec 05), so "CV vs requirements" is no longer "Not analysed yet".
+
 ## Out of scope
 
 - Interview scheduling and the interview plan, including "CV vs requirements" coverage: Phase 2. Until then the profile shows the requirements with a "not analysed yet" state, never a guessed match.
@@ -25,7 +35,7 @@ Sources of truth:
 
 ## Decisions recorded in this spec
 
-- **D1. Pipeline stages.** Stages are configurable per workspace (FR-305). The **default** set is the six stages the built screens already use (Applied, Screening, Interview, Assessment, Offer, Hired) plus two closed outcomes (Not selected, Withdrawn). This differs from the spec.md FR-305 example list (Sourced/Interviewing); the built UI wins per `ui.md`, and the names are configuration, not code. _Pending product-owner confirmation._
+- **D1. Pipeline stages.** Stages are configurable per workspace (FR-305). The **default** set is the six stages the built screens already use (Applied, Screening, Interview, Assessment, Offer, Hired) plus two closed outcomes (Not selected, Withdrawn). This differs from the spec.md FR-305 example list (Sourced/Interviewing); the built UI wins per `ui.md`, and the names are configuration, not code. _Pending product-owner confirmation when written; confirmed 12 Nov 2026 (tasks.md, task 0)._
 - **D2. Interviewers** get no direct access to roles or candidates in Phase 1. From Phase 2 they see only the candidates of interviews assigned to them (spec.md §2).
 - **D3. Hiring managers** see only the roles they are assigned to, and those roles' candidates (spec.md §2).
 
@@ -50,6 +60,9 @@ Sources of truth:
 #### Acceptance criteria
 
 1. A recruiter SHALL be able to create and edit a role with: title (required), team, seniority, employment type, work location type, salary range (free text), job description, status (`draft`, `open`, `paused`) and assigned hiring managers (workspace members with the hiring-manager role).
+
+   > **Later change (19 and 29 Nov 2026):** roles also have an interview language (ADR-029). The form asks for title, job description and interview language first; the rest is under "More details", and the form's status default is `open` (D38).
+
 2. WHEN a role is created or edited THEN the system SHALL record an audit event (`role.created`, `role.updated`), without the job description text in the metadata.
 3. The Roles screen SHALL list the workspace's roles with the existing tabs (All, Active, Paused, Draft) and search by title, using real data.
 4. Each role card SHALL show counts derived from real applications: applicants (all applications), interviewing (applications in an active stage after the first), hired (applications in the hired stage). No hard-coded counters.
@@ -89,6 +102,8 @@ Sources of truth:
 4. The AI SHALL never publish or lock a version; a person reviews and edits the draft.
 5. The call SHALL respect the workspace's AI budget; IF the budget is exceeded or the provider fails THEN the recruiter SHALL see a clear message and can still write the rubric by hand.
 6. Tests SHALL use the fake provider only.
+
+> **Later change (29 Nov 2026):** a role created with a job description starts the same AI draft straight away, without the click (D38). The result is still an unpublished draft (5.4).
 
 ### Requirement 6: Candidates
 
@@ -151,6 +166,9 @@ Sources of truth:
 3. Stage changes SHALL be human-only: there SHALL be no code path where an AI agent, job or workflow changes a stage (a test asserts the stage-change service is only reachable from the HTTP handler).
 4. Moving to the stage the application is already in SHALL be rejected (409).
 5. The Candidates screen SHALL offer "Move stage" from the drawer and the profile, operable by keyboard (no drag-and-drop requirement).
+
+   > **Later change (29 Nov 2026):** the Candidates page also has a Board view where cards are dragged between stage columns (`@dnd-kit/core`; mouse, touch and keyboard). A drag calls the same stage-move API as "Move stage" and is undone if refused (D38).
+
 6. Owners SHALL be able to rename and reorder stages and add stages, but not delete a stage that applications are in; this SHALL be audited.
 
 ### Requirement 11: Candidate timeline
@@ -172,6 +190,9 @@ Sources of truth:
 1. The Roles screen, Candidates list, candidate drawer and candidate profile SHALL load real data in server components through tenant-scoped services, keeping their current layout, components and visual rules (`ui.md`).
 2. Search, tabs and the role filter SHALL work through query parameters and server queries.
 3. Fields without real data yet SHALL show honest empty states: "Not scored" (Phase 4), "Not scheduled" (Phase 2), "Not analysed yet" for CV-vs-requirements (Phase 2). No sample data SHALL appear on these screens.
+
+   > **Later change:** spec 05 filled "CV vs requirements" with a real analysis, and since 29 Nov 2026 it starts as soon as the candidate is tied to a job (dev log 2026-11-29).
+
 4. New actions (create/edit role, edit requirements and rubric, add candidate, upload CV, move stage, add note) SHALL use the existing building blocks (`Panel`, `Pill`, buttons, portal drawers/modals) and work at 1440 px and 390 px.
 5. Demo exports that nothing imports any more SHALL be deleted. Screens still on sample data (dashboard, interviews, reports) SHALL keep working, and their links into candidates SHALL lead to the Candidates list search instead of a profile that doesn't exist.
 6. The dashboard SHALL keep its current content until its own phase; this spec doesn't change it except for broken links.
