@@ -12,6 +12,9 @@ allowBuilds:
   "@embedded-postgres/windows-x64": true
   # Linux variant: CI runners (ubuntu) and the Docker images install it too.
   "@embedded-postgres/linux-x64": true
+  # macOS variants: the desktop release builds the disk images on a Mac runner.
+  "@embedded-postgres/darwin-arm64": true
+  "@embedded-postgres/darwin-x64": true
   esbuild: true
   # Electron's postinstall downloads its binary (desktop app, spec 06 task 22).
   electron: true
