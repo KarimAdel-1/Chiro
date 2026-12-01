@@ -53,6 +53,14 @@ let B: InterviewWs;
 let aSession: InterviewSession;
 let practice: InterviewSession;
 
+/** Speech that takes longer than the turn gap, as a real provider does. */
+class SlowSpeech extends FakeSpeechProvider {
+  override async *speak(...args: Parameters<FakeSpeechProvider["speak"]>) {
+    await new Promise((r) => setTimeout(r, 900));
+    yield* super.speak(...args);
+  }
+}
+
 beforeAll(async () => {
   tracing = startTracing({ serviceName: "realtime-test", env: {}, exporter: spans });
   const ai = createAiRuntime({
@@ -61,7 +69,7 @@ beforeAll(async () => {
     models: MODELS,
     promptsDir: PROMPTS_DIR,
     enqueue: async () => {},
-    speech: { provider: new FakeSpeechProvider(), model: "fake", voice: "marin" },
+    speech: { provider: new SlowSpeech(), model: "fake", voice: "marin" },
   });
   server = await startRealtime({
     port: 0,
@@ -341,16 +349,18 @@ describe("practice voice loop (Req 31, D31)", () => {
     });
     const t1 = await p.next((m) => m.type === "practice.candidate_text");
     expect(t1.text).toMatch(/Pretty good/);
-    const end1 = await p.next((m) => m.type === "practice.audio_end" && m.turnSeq === t1.turnSeq);
-    expect(end1.durationMs as number).toBeGreaterThan(0);
-    expect(p.of("practice.audio").length).toBeGreaterThan(0);
-    p.send({ type: "practice.playback_done", turnSeq: t1.turnSeq });
-
+    // The next question arrives while the first answer is still being spoken and stored: the
+    // second answer must wait for it, or the candidate doesn't know what it already said.
     p.send({
       type: "practice.text_turn",
       turnId: crypto.randomUUID(),
       text: "Tell me about the team you led on the checkout service.",
     });
+    const end1 = await p.next((m) => m.type === "practice.audio_end" && m.turnSeq === t1.turnSeq);
+    expect(end1.durationMs as number).toBeGreaterThan(0);
+    expect(p.of("practice.audio").length).toBeGreaterThan(0);
+    p.send({ type: "practice.playback_done", turnSeq: t1.turnSeq });
+
     const t2 = await p.next((m) => m.type === "practice.candidate_text" && m.turnSeq === 2);
     expect(t2.text).toMatch(/team of 12/);
     await p.next((m) => m.type === "practice.audio_end" && m.turnSeq === 2);

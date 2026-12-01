@@ -126,6 +126,8 @@ export class LiveSession {
   private termCalls: number[] = [];
   private practice = {
     answers: 0,
+    /** The last queued candidate answer: the next one starts when it's spoken and stored. */
+    queue: Promise.resolve(),
     waiting: null as null | { turnSeq: number; segmentIds: string[] },
     /** `playback_done` that arrived before the answer's segment was stored. */
     played: new Set<number>(),
@@ -896,8 +898,18 @@ export class LiveSession {
     });
   }
 
+  /**
+   * One answer at a time: a question asked while the candidate is still speaking is answered after
+   * that answer is stored, so the candidate always knows what it already said.
+   */
+  private practiceAnswer(): Promise<void> {
+    const next = this.practice.queue.then(() => this.answerAsCandidate());
+    this.practice.queue = next.catch(() => {});
+    return next;
+  }
+
   /** The simulated candidate's answer (Req 31): text, then speech, then the copilot turn. */
-  private async practiceAnswer(): Promise<void> {
+  private async answerAsCandidate(): Promise<void> {
     if (!this.stat?.persona || this.ended) return;
     const ai = this.hub.opts.ai;
     const turnNo = ++this.practice.answers;
