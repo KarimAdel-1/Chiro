@@ -134,6 +134,8 @@ test.describe.serial("interview prep journey", () => {
     await page.getByRole("button", { name: "New role" }).click();
     const roleDialog = page.getByRole("dialog", { name: "New role" });
     await roleDialog.getByLabel("Job title").fill(roleTitle);
+    // D38: the essentials come first; seniority and status sit under "More details".
+    await roleDialog.locator("summary", { hasText: "More details" }).click();
     await roleDialog.getByLabel("Seniority").fill("Senior");
     await roleDialog.getByLabel("Status").selectOption({ label: "Active" });
     await roleDialog
@@ -219,7 +221,8 @@ test.describe.serial("interview prep journey", () => {
     ).toBeVisible();
     await expect(page.getByText("AI is not configured")).toBeVisible();
     await expect(page.getByText("No questions yet.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Start live session" })).toBeDisabled();
+    // The session runs in the desktop app, which this link opens (it records without AI too).
+    await expect(page.getByRole("link", { name: "Start in Chiro" })).toBeVisible();
 
     // Template questions: one per uncovered must-have, in fixed wording.
     await page.getByRole("button", { name: "Add template questions" }).click();
@@ -304,7 +307,9 @@ test.describe.serial("interview prep journey", () => {
     // No way into the Candidates screen from here (D9).
     await expect(iv.getByRole("heading", { level: 1 }).getByRole("link")).toHaveCount(0);
     await iv.goto(screeningUrl);
-    await expect(iv.getByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
+    await expect(
+      iv.getByRole("heading", { name: "This page vanished into the fog" }),
+    ).toBeVisible();
     await ivCtx.close();
 
     ownerState = await page.context().storageState();

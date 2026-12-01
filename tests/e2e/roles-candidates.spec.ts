@@ -58,6 +58,8 @@ test.describe.serial("roles and candidates journey", () => {
     await page.getByRole("button", { name: "New role" }).click();
     const roleDialog = page.getByRole("dialog", { name: "New role" });
     await roleDialog.getByLabel("Job title").fill(roleTitle);
+    // D38: the essentials come first; seniority and status sit under "More details".
+    await roleDialog.locator("summary", { hasText: "More details" }).click();
     await roleDialog.getByLabel("Seniority").fill("Senior");
     await roleDialog.getByLabel("Status").selectOption({ label: "Active" });
     await roleDialog

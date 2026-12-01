@@ -275,11 +275,24 @@ describe("row-level security on the spec 06 tables", () => {
         names.map((n) => sql`${n}`),
         sql`, `,
       )})`);
+    // ADR-032: transcript lines get one more rule, restrictive (it narrows the tenant policy, never
+    // widens it) and only for deletes: the app may delete recording lines, never live ones.
+    const extra = await mig.db.execute<{ permissive: boolean; cmd: string; using: string }>(sql`
+      SELECT p.polpermissive AS permissive, p.polcmd::text AS cmd,
+             pg_get_expr(p.polqual, p.polrelid) AS using
+      FROM pg_policy p WHERE p.polname = 'transcript_segments_delete_recording_only'`);
     await mig.close();
+    expect(extra.rows).toEqual([
+      { permissive: false, cmd: "d", using: "(source = 'recording'::text)" },
+    ]);
     expect(res.rows).toHaveLength(names.length);
     for (const r of res.rows) {
       expect(r.rls, r.table).toBe(true);
-      expect(r.policies).toEqual([`${r.table}_isolation`]);
+      expect([...r.policies].sort(), r.table).toEqual(
+        r.table === "transcript_segments"
+          ? ["transcript_segments_delete_recording_only", "transcript_segments_isolation"]
+          : [`${r.table}_isolation`],
+      );
     }
   });
 

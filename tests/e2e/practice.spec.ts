@@ -91,6 +91,7 @@ test("@fake practice interview: answers, suggestions, coverage, clash, keys, ter
     timeout: 120_000,
   });
   await expect(page.getByRole("heading", { name: "Competency ratings" })).toBeVisible();
-  await expect(page.getByText("Draft score from proposals")).toBeVisible();
+  // ADR-030: the AI's ratings count straight away.
+  await expect(page.getByText(/(\d+) of \1 ratings confirmed/).first()).toBeVisible();
   expect(errors).toEqual([]);
 });

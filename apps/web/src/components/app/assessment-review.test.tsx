@@ -157,7 +157,7 @@ describe("review states before a review exists", () => {
     vi.useFakeTimers();
     api.mockResolvedValue({ ok: true, data: payload({ state: "running", assessment: null }) });
     renderReview(payload({ state: "queued", assessment: null }));
-    expect(screen.getByText(/Analysing the interview/)).toBeTruthy();
+    expect(screen.getByText(/Listening back through the interview/)).toBeTruthy();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3_100);
     });
@@ -183,7 +183,7 @@ describe("review states before a review exists", () => {
       method: "POST",
       body: {},
     });
-    expect(screen.getByText(/Analysing the interview/)).toBeTruthy();
+    expect(screen.getByText(/Listening back through the interview/)).toBeTruthy();
   });
 
   it("none: runs on demand only when allowed, otherwise says it starts on its own", () => {

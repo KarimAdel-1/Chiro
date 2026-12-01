@@ -24,10 +24,10 @@ import { ReportDocument } from "./report-document";
 import { ScoreRing } from "./score-ring";
 
 /**
- * The post-interview review (spec 03 task 6.2, Req 2–8): answer verdicts and proposed ratings are
- * drafts; the interviewer accepts or changes each (a change needs a reason), the confirmed score
- * updates from confirmed ratings only, and the report is approved once every rating is confirmed.
- * Hiring managers get the read-only view of the approved report (D7).
+ * The post-interview review (spec 03 task 6.2, Req 2–8): the AI's answer verdicts and ratings
+ * count straight away (ADR-030); the interviewer can change any of them (a change needs a reason),
+ * the score follows, and a person approves the report. Hiring managers get the read-only view of
+ * the approved report (D7).
  */
 
 /** Labels come from the `review` messages: `verdict.<key>`, `policy.<key>`, `cv.<key>`. */

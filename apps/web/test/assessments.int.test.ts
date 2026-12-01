@@ -333,8 +333,9 @@ describe("reviewing (FR-604, FR-611, Req 7.4, D11)", () => {
     };
     const pdf = (as: Member) =>
       call(reportPdf.GET, { as, params: { workspaceId: W.id, interviewId: interviewIdOf } });
-    // D16: no PDF before approval, for anyone.
-    expect((await pdf(W.members.interviewer)).status).toBe(404);
+    // D39: a reviewer gets the PDF before approval (it says nobody has reviewed it yet); the
+    // hiring manager's view of this interview still waits for an approved report.
+    expect((await pdf(W.members.interviewer)).status).toBe(200);
     expect((await pdf(W.members.hiring_manager)).status).toBe(404);
     const stale = await call(reportEdit.PUT, {
       as: W.members.interviewer,
@@ -441,7 +442,7 @@ describe("reviewing (FR-604, FR-611, Req 7.4, D11)", () => {
 });
 
 describe("reports list (task 6.3)", () => {
-  it("lists the interview's report for reviewers; hiring managers only once approved", async () => {
+  it("lists the interview's report for reviewers and, marked unapproved, hiring managers", async () => {
     const owner = await withWorkspace(
       app.db,
       { workspaceId: W.id, userId: W.members.owner.userId },
@@ -455,10 +456,8 @@ describe("reports list (task 6.3)", () => {
       { workspaceId: W.id, userId: W.members.hiring_manager.userId },
       (s) => listReportItems(s, "hiring_manager"),
     );
-    // Version 2 is a draft, but version 1 was approved: the hiring manager sees it as approved.
-    expect(hm).toEqual([
-      expect.objectContaining({ assessmentId, status: "approved", summary: "" }),
-    ]);
+    // D39: reports aren't held back from the list; the status says nobody has approved this one.
+    expect(hm).toEqual([expect.objectContaining({ assessmentId, status: "draft", version: 2 })]);
     const other = await withWorkspace(
       app.db,
       { workspaceId: W.id, userId: otherInterviewer.userId },

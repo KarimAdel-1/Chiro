@@ -4,8 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
  * Spec 03 task 8.1 @fake: the post-interview review of the seeded finished interview, with fake
  * AI on the web app and the worker (`pnpm dev:e2e:fake`). Signs in as the demo owner, opens the
  * interview's review (running the analysis if needed, or re-running it when an earlier run left
- * it approved), changes one proposed rating with a reason, opens the others and accepts them,
- * approves the report and finds the interview under Completed. The hiring manager's read-only
+ * it approved), finds every rating already counted (ADR-030), changes one with a reason, approves
+ * the report and finds the interview under Completed. The hiring manager's read-only
  * view is covered by the web integration tests (the seeded manager isn't on this role).
  */
 
@@ -37,9 +37,7 @@ async function openFinishedInterview(page: Page): Promise<string> {
   throw new Error("The seeded finished interview isn't on the board (run pnpm db:seed).");
 }
 
-test("@fake review: change a rating with a reason, accept the rest, approve, Completed", async ({
-  page,
-}) => {
+test("@fake review: change a rating with a reason, approve, Completed", async ({ page }) => {
   test.setTimeout(600_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -54,7 +52,12 @@ test("@fake review: change a rating with a reason, accept the rest, approve, Com
   await page.goto(`${interview}/review`);
   const answers = page.getByRole("heading", { name: "Answer review" });
   const run = page.getByRole("button", { name: /^(Run analysis|Try again)$/ });
-  await expect(answers.or(run).or(page.getByText("Analysing the interview")).first()).toBeVisible({
+  await expect(
+    answers
+      .or(run)
+      .or(page.getByText(/Listening back through the interview/))
+      .first(),
+  ).toBeVisible({
     timeout: 120_000,
   });
   if (await run.isVisible().catch(() => false)) await run.click();
@@ -70,7 +73,9 @@ test("@fake review: change a rating with a reason, accept the rest, approve, Com
   ) {
     await page.getByRole("button", { name: "Re-run analysis" }).click();
     await page.getByRole("button", { name: "Discard my review and re-run" }).click();
-    await expect(page.getByText(/A new analysis is running|Analysing the interview/)).toBeVisible({
+    await expect(
+      page.getByText(/A new analysis is running|Listening back through the interview/),
+    ).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.getByText("Approved", { exact: true })).toHaveCount(0, { timeout: 180_000 });
@@ -84,25 +89,20 @@ test("@fake review: change a rating with a reason, accept the rest, approve, Com
   const n = await groups.count();
   expect(n).toBeGreaterThan(0);
 
+  // ADR-030: the AI's ratings count straight away, so there is nothing to accept.
+  const complete = page.getByText(`${n} of ${n} ratings confirmed`).first();
+  await expect(complete).toBeVisible({ timeout: 30_000 });
+  await expect(ratings.getByRole("button", { name: "Accept all proposals" })).toHaveCount(0);
+
   // The fake never proposes Below: choosing it is a change, which needs a reason (FR-604).
   await groups.first().getByRole("radio", { name: "Below" }).click();
   await ratings.getByLabel(/^Why Below instead of/).fill("Couldn't explain the query plan step.");
   await ratings.getByRole("button", { name: "Confirm Below" }).click();
-  await expect(page.getByText(`1 of ${n} ratings confirmed`).first()).toBeVisible({
+  await expect(ratings.getByText(/Couldn't explain the query plan step/)).toBeVisible({
     timeout: 30_000,
   });
-
-  // Accept all only after every rating was opened (FR-611).
-  const closed = ratings.locator('button[aria-expanded="false"]');
-  while ((await closed.count()) > 0) await closed.first().click();
-  const acceptAll = ratings.getByRole("button", { name: "Accept all proposals" });
-  if (n > 1) {
-    await expect(acceptAll).toBeEnabled({ timeout: 30_000 });
-    await acceptAll.click();
-  }
-  await expect(page.getByText(`${n} of ${n} ratings confirmed`).first()).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(groups.first().getByRole("radio", { name: "Below" })).toBeChecked();
+  await expect(complete).toBeVisible();
 
   await page.getByRole("button", { name: "Approve report" }).click();
   await expect(page.getByText("Approved", { exact: true }).first()).toBeVisible({

@@ -41,6 +41,7 @@ import { buildKey } from "@ii/storage";
 import * as documentUrl from "@/app/api/v1/workspaces/[workspaceId]/candidates/[candidateId]/documents/[documentId]/url/route";
 import * as documents from "@/app/api/v1/workspaces/[workspaceId]/candidates/[candidateId]/documents/route";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import * as assistant from "@/app/api/v1/workspaces/[workspaceId]/assistant/route";
 import * as audit from "@/app/api/v1/workspaces/[workspaceId]/audit-events/route";
 import * as invitation from "@/app/api/v1/workspaces/[workspaceId]/invitations/[invitationId]/route";
 import * as notes from "@/app/api/v1/workspaces/[workspaceId]/applications/[applicationId]/notes/route";
@@ -337,6 +338,15 @@ const endpoints: Endpoint[] = [
     params: (i) => ({ workspaceId: i.workspaceId, roleId: i.roleId }),
     body: (i) => ({ applicationIds: [i.applicationId, i.interviewApplicationId] }),
     hasResource: true,
+  },
+  // ADR-034: Ask Copilot answers from the workspace's data.
+  {
+    route: "workspaces/[workspaceId]/assistant/route.ts",
+    method: "POST",
+    handler: assistant.POST,
+    permission: "candidates.read",
+    params: (i) => ({ workspaceId: i.workspaceId }),
+    body: () => ({ messages: [{ from: "you", text: "Who is waiting for a review?" }] }),
   },
   // Spec 03: hiring policy (workspace and role) and question-bank answers.
   {
