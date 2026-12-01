@@ -51,8 +51,8 @@ export default tseslint.config(
   },
   {
     // Playwright tests and capture scripts: `page.evaluate` callbacks run in the browser, and
-    // the capture scripts are CLI tools that report progress on stdout.
-    files: ["tests/**/*.{ts,mjs}"],
+    // the capture and message-check scripts are CLI tools that report on stdout.
+    files: ["tests/**/*.{ts,mjs}", "apps/web/scripts/**/*.mjs"],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
     rules: { "no-console": "off" },
   },

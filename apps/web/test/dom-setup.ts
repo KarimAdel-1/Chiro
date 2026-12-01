@@ -1,8 +1,9 @@
+import type * as NextIntl from "next-intl";
 import { afterEach, vi } from "vitest";
 
 // Components read their words with next-intl; tests render them in English without a provider.
 vi.mock("next-intl", async (importOriginal) => {
-  const real = await importOriginal<typeof import("next-intl")>();
+  const real = await importOriginal<typeof NextIntl>();
   const messages = (await import("../messages/en.json")).default;
   return {
     ...real,

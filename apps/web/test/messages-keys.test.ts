@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 describe("translation keys", () => {
   it("are all defined, in every language", () => {
     const script = fileURLToPath(new URL("../scripts/check-messages.mjs", import.meta.url));
-    let out = "";
+    let out: string;
     let ok = true;
     try {
       out = execFileSync(process.execPath, [script], { encoding: "utf8" });

@@ -143,8 +143,9 @@ async function tracks(env: Record<string, string>) {
     const gap = silence(GAP_S);
     const quiet = silence(seconds(pcm));
     room.push(pcm, gap);
-    if (line.who === "interviewer") (mic.push(pcm, gap), call.push(quiet, gap));
-    else (call.push(pcm, gap), mic.push(quiet, gap));
+    const [speaker, listener] = line.who === "interviewer" ? [mic, call] : [call, mic];
+    speaker.push(pcm, gap);
+    listener.push(quiet, gap);
     schedule.push({ who: line.who, from: t, to: t + seconds(pcm) });
     t += seconds(pcm) + GAP_S;
   }
