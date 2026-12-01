@@ -9,7 +9,7 @@
 Chiro prepares every interview from the CV and the role, suggests the next best question while you talk, and turns the conversation into an evidence-backed scorecard. People make every decision.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-0d0d10.svg)](LICENSE)
-[![Kiroween 2026](https://img.shields.io/badge/Kiroween%202026-Frankenstein-9a86ff.svg)](https://kiroween.devpost.com/)
+![Kiroween 2026](https://img.shields.io/badge/Kiroween%202026-Frankenstein-9a86ff.svg)
 [![Built with Kiro](https://img.shields.io/badge/built%20with-Kiro-ff5fae.svg)](https://kiro.dev)
 ![Node 24](https://img.shields.io/badge/node-24-0d0d10.svg)
 
@@ -19,43 +19,45 @@ Chiro prepares every interview from the CV and the role, suggests the next best 
 
 <br />
 
-![Chiro dashboard](docs/media/landing-dashboard.png)
+![Chiro dashboard](docs/media/app-dashboard.png)
 
 ## Why Chiro
 
 Most interviews are run from memory and judged by gut feeling. Interviewers juggle notes, questions and the conversation at once. Candidates for the same role are asked different things, and hiring teams end up comparing impressions instead of evidence.
 
-Chiro gives every interview the same structure and keeps the interviewer present:
+Chiro (from _Chiroptera_: bats find their way by listening) gives every interview the same structure and keeps the interviewer present:
 
-- **Before:** a briefing maps the CV against the role's must-haves, flags claims worth probing and plans questions for every competency.
-- **During:** a desktop copilot listens (after the candidate is told and agrees), tracks which competencies are covered and suggests the next best follow-up, grounded in what was just said.
-- **After:** each competency gets a proposed rating with quotes as evidence. Missing evidence is labelled _not assessed_, never guessed. The interviewer confirms every rating, approves the report, and the team compares candidates on the same rubric.
+- **Before:** it reads the CV, compares it with the role's must-haves, flags claims worth probing and writes a question plan.
+- **During:** a desktop copilot listens (after the candidate is told and agrees), shows a live transcript, tracks which requirements are covered and suggests the next follow-up, citing what was just said.
+- **After:** every answer gets a draft verdict with the candidate's own words as evidence, each competency a rating and the interview a 0–100 score. Missing evidence is labelled _not assessed_, never guessed.
 
-> **AI drafts; people decide.** Chiro never rejects, shortlists, ranks or hires anyone on its own. Scores come only from ratings a person has confirmed.
+> **AI drafts; people decide.** Chiro never rejects, shortlists, ranks or hires anyone. The AI's ratings count towards the score as soon as the analysis is ready, and the report is marked "not reviewed yet" until a person approves it. Anyone with permission can change a verdict, or a rating with a reason; the score is computed in code and shows its breakdown.
 
 ## Features
 
-| Module                     | What it does                                                                                       | Status                       |
-| -------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------- |
-| **Workspaces & access**    | Multi-tenant workspaces, roles and permissions, invitations, audit log                             | ✅ Built                     |
-| **Candidates & roles**     | Pipeline per role, CV extraction you can check, rubrics with weighted competencies                 | ✅ Built                     |
-| **Interview preparation**  | CV-to-role briefing, claims to verify, question plan per competency, every item cited              | ✅ Built                     |
-| **Live copilot**           | Live transcript, coverage tracking, cited follow-up suggestions, safety filter on every suggestion | ✅ Built · 🔧 final checks   |
-| **Practice interview**     | A voice interview with a simulated candidate in the browser, with the same copilot beside it       | ✅ Built                     |
-| **Desktop app (Electron)** | Works beside any video call or in the room; consent gate; separate mic and system-audio channels   | ✅ Built · 🔧 installer next |
-| **Ratings & reports**      | Proposed levels with quotes, human confirmation, explainable 0–100 score, approval workflow        | 🎨 UI built · 🔧 next        |
-| **Comparison & selection** | Side-by-side comparison on the same rubric, gaps shown honestly, decisions recorded with reasons   | 🔧 Planned                   |
+| Module                    | What it does                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Workspaces & access**   | Multi-tenant workspaces, roles and permissions, invitations, audit log; sign-up can be closed                            |
+| **Roles & candidates**    | Pipeline as a list or a drag-and-drop board, rubrics with weighted competencies, CV extraction you check (OCR for scans) |
+| **Interview preparation** | Scheduling, CV-against-requirements analysis, claims to verify, a question plan with every item cited                    |
+| **Desktop app**           | Electron, beside any video call or in the room: consent gate, audio check, hidden from screen sharing                    |
+| **Live copilot**          | Live transcript, coverage, cited follow-up suggestions behind a safety filter, CV contradictions, term explanations      |
+| **Practice interview**    | A voice or typed interview with a simulated candidate in the browser, with the same copilot beside it                    |
+| **Ratings & reports**     | Final transcript from the recording, answer review, CV consistency, ratings with quotes, policy checks, score, PDF       |
+| **Comparison**            | Candidates side by side on the same rubric, with an AI summary of the differences that names no winner                   |
+| **Ask Copilot**           | Questions about your pipeline, answered from the workspace's own data                                                    |
+| **Languages**             | The app in English, Spanish, French, Arabic and German; interviews in eight languages                                    |
 
-The product screens are responsive (desktop and phone). Screens for modules that aren't built yet (ratings, reports, comparison) run on fictional sample data.
+Not built yet: recording selection decisions with their reasons. All screenshots show fictional data.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/media/app-dashboard.png" alt="Dashboard" /></td>
-    <td width="50%"><img src="docs/media/app-report-review.png" alt="Report review: confirm each rating, live confirmed score" /></td>
+    <td width="50%"><img src="docs/media/app-live.png" alt="Desktop app: live transcript, suggested questions and coverage" /></td>
+    <td width="50%"><img src="docs/media/app-report-review.png" alt="Interview review: verdicts with quotes, score and approval" /></td>
   </tr>
   <tr>
-    <td><img src="docs/media/app-candidate.png" alt="Candidate profile: CV vs requirements, score breakdown" /></td>
-    <td><img src="docs/media/app-phone.png" alt="Phone: dashboard, candidates and Copilot" /></td>
+    <td><img src="docs/media/app-candidate.png" alt="Candidate profile: work experience and the CV against the role's requirements" /></td>
+    <td><img src="docs/media/app-ask.png" alt="Ask Copilot answering a question about a candidate" /></td>
   </tr>
 </table>
 
@@ -68,7 +70,7 @@ flowchart LR
   subgraph Desktop["Desktop app · Electron"]
     cap["Mic + system audio<br/>consent gate, local recording"]
   end
-  subgraph Server["Self-hosted Windows server · Docker"]
+  subgraph Server["Self-hosted server · Docker"]
     rt["Realtime server<br/>WebSocket"]
     stt["Streaming speech-to-text"]
     ai["AI engine<br/>LangGraph multi-agent + RAG"]
@@ -86,24 +88,26 @@ flowchart LR
   web -- reports, ratings --> ai
 ```
 
-| Layer          | Technology                                                                                           |
-| -------------- | ---------------------------------------------------------------------------------------------------- |
-| Web app        | Next.js 16 (App Router), React 19, Tailwind CSS 4, Motion, GSAP + Lenis (public site)                |
-| Auth & data    | Better Auth, Drizzle ORM, PostgreSQL 17 + pgvector, row-level security per workspace                 |
-| AI             | OpenAI (configurable model tiers), LangGraph multi-agent workflows, hybrid RAG, evaluation harness   |
-| Live           | Electron desktop app, WebSocket realtime server, streaming speech-to-text                            |
-| Infrastructure | pnpm + Turborepo monorepo, Docker on a self-hosted Windows server, SeaweedFS (S3 API)                |
-| Quality        | TypeScript strict, Vitest (unit + integration against a real PostgreSQL), Playwright, property tests |
+| Layer          | Technology                                                                                            |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| Web app        | Next.js 16 (App Router), React 19, Tailwind CSS 4, Motion, GSAP + Lenis (public site)                 |
+| Auth & data    | Better Auth, Drizzle ORM, PostgreSQL 17 + pgvector, row-level security per workspace                  |
+| AI             | OpenAI (configurable model tiers), LangGraph multi-agent workflows, hybrid retrieval, evaluation sets |
+| Live           | Electron desktop app, WebSocket realtime server, streaming speech-to-text                             |
+| Infrastructure | pnpm + Turborepo monorepo, Docker Compose on a Linux server with Caddy HTTPS, SeaweedFS (S3 API)      |
+| Quality        | TypeScript strict, Vitest (unit + integration against a real PostgreSQL), Playwright, property tests  |
 
 ## Built with Kiro
 
 Chiro is developed spec-first with [Kiro](https://kiro.dev). Everything Kiro works from is committed:
 
-- **[`.kiro/specs/`](.kiro/specs/):** one spec per roadmap phase, with requirements, design and tasks (foundation, AI engine, assessment agents, and more as each phase starts).
-- **[`.kiro/steering/`](.kiro/steering/):** product rules, architecture, coding standards, safety and privacy, UI rules and the hackathon plan, so every Kiro session starts with the same context.
-- **[`.kiro/hooks/`](.kiro/hooks/):** tests on save, isolation tests when a migration changes, evals when a prompt changes, a secret scan before commits, a screenshot check for UI files, and a dev-log reminder when a task is done.
-- **Property-based tests:** fast-check properties for the rules that must always hold (AI budgets, workspace-scoped storage keys, source and quote checks, plan merging, turn detection, the safety blocklist); each spec's design lists them.
-- **[`docs/kiro/dev-log.md`](docs/kiro/dev-log.md):** a dated, factual log of how Kiro was used: what was asked, which feature, what came out, and what we learned.
+- **[`.kiro/specs/`](.kiro/specs/):** six specs, each with requirements, design and tasks: foundation, AI engine, assessment agents, roles and candidates, interview preparation, and the desktop app with the live copilot.
+- **[`.kiro/steering/`](.kiro/steering/):** seven files (product, architecture, coding standards, AI SDK calls, safety and privacy, UI, hackathon), so sessions start with the same rules.
+- **[`.kiro/hooks/`](.kiro/hooks/):** seven hooks: package tests on save, isolation tests for new or changed migrations, AI evals when a prompt changes, a secret scan before commits, a screenshot check for UI files and a dev-log entry when a task is done.
+- **[`.kiro/settings/mcp.json`](.kiro/settings/mcp.json):** MCP servers for GitHub (read-only CI), Playwright, Postgres and Context7.
+- **[`.kiro/crew/`](.kiro/crew/):** the Kiro Crew briefs that drafted the specs for interview preparation and the desktop app.
+- **Property-based tests:** fast-check properties for the rules that must always hold (AI budgets, workspace-scoped storage keys, source and quote checks, plan merging, turn detection, the safety blocklist, the score); each spec's design lists them.
+- **[`docs/kiro/dev-log.md`](docs/kiro/dev-log.md):** a dated log of what was asked, which Kiro feature was used, what came out and what we learned. It also marks work done outside Kiro.
 
 ## Getting started
 
@@ -135,6 +139,8 @@ pnpm dev                      # web :3000, worker health :4100, realtime :4200
 
 Open http://localhost:3000 for the website, then sign in and go to `/app`. PostgreSQL runs on port **5433** so it doesn't clash with a local installation on 5432.
 
+For real AI, set `OPENAI_API_KEY` and the model names in `.env` (`LLM_MODEL_*`, `STT_MODEL_*`, and `TTS_MODEL` / `TTS_VOICE` for the practice candidate's voice).
+
 ### Try it without an API key (fake mode)
 
 Set `AI_FAKE=1` (in `.env`, or run `pnpm dev:e2e:fake`) and every AI feature answers from a built-in fake provider: interview plans, the live copilot's suggestions with sources and key points, coverage, the clarification question when a candidate contradicts their CV, term explanations, and the practice candidate's answers. Nothing is sent to a paid provider, the answers are the same on every run, and the services refuse to start with `AI_FAKE` in production. With an `OPENAI_API_KEY` and no `AI_FAKE`, the real models are used.
@@ -142,7 +148,8 @@ Set `AI_FAKE=1` (in `.env`, or run `pnpm dev:e2e:fake`) and every AI feature ans
 ### The desktop app
 
 ```bash
-pnpm --filter @ii/desktop start   # builds and opens the app; in development it uses http://localhost:3000
+pnpm --filter @ii/desktop start       # builds and opens the app; in development it uses http://localhost:3000
+pnpm --filter @ii/desktop build:win   # Windows installer (build:mac, on a Mac, for disk images)
 ```
 
 Sign in from the app (it opens the browser), pick an interview under **Today**, run the audio check, confirm the candidate's consent and start. The app's window is hidden from screen sharing. After **End**, the recording uploads (encrypted on disk until then) and the session appears on the interview's page in the dashboard.
@@ -153,7 +160,7 @@ Health checks: `GET /api/health` and `/api/ready` on the web app, `/health` and 
 
 ### Demo accounts (local only)
 
-`pnpm db:seed` creates two workspaces with one verified account per role. The password for all of them is `demo-password-2026` (set `DEMO_PASSWORD` to change it; the seed refuses to run in production).
+`pnpm db:seed` creates the Northwind Recruiting and Contoso Talent workspaces with one verified account per role. It also creates logins for evaluators (`judge@chiro.demo`, plus a separate demo workspace per evaluator). The local password for all of them is `demo-password-2026`; set `DEMO_PASSWORD` to change it. In production the seed runs only with `ALLOW_DEMO_SEED=1` and its own `DEMO_PASSWORD`.
 
 | Workspace            | Owner                         | Recruiter                         | Hiring manager                         | Interviewer                         |
 | -------------------- | ----------------------------- | --------------------------------- | -------------------------------------- | ----------------------------------- |
@@ -179,6 +186,8 @@ With `EMAIL_PROVIDER=outbox` (the default), verification, password-reset and inv
 | `pnpm dev:e2e:fake`     | `pnpm dev:e2e` with `AI_FAKE=1` (web, worker and realtime)                      |
 | `pnpm test:e2e:fake`    | The `@fake` Playwright tests (practice interview) against `pnpm dev:e2e:fake`   |
 | `pnpm licenses:check`   | Fails on production dependencies outside the licence allow-list (ADR-014)       |
+| `pnpm eval --fixtures`  | AI evaluation sets against recorded answers (no paid calls)                     |
+| `pnpm test:hooks`       | Tests for the secret-scan hook                                                  |
 | `pnpm db:bootstrap`     | Create database, roles and schema on an empty server (`DATABASE_SUPERUSER_URL`) |
 | `pnpm build`            | Production build                                                                |
 | `pnpm format`           | Prettier                                                                        |
@@ -190,6 +199,10 @@ Visual checks (Playwright, Microsoft Edge) live in [`tests/e2e/`](tests/e2e/). F
 Desktop app tests: `pnpm --filter @ii/desktop test` (unit) and `pnpm --filter @ii/desktop test:e2e` (Electron, against a local stub server). On Windows, run them from a terminal where `ELECTRON_RUN_AS_NODE` is not set.
 
 CI (`.github/workflows/ci.yml`) runs the static checks, unit tests and licence check; the integration tests on PostgreSQL and SeaweedFS containers; the Playwright smoke test; and the fake-mode E2E run.
+
+## Deploying
+
+One Linux server runs everything with Docker Compose, and Caddy handles HTTPS. The guide is [docs/deploy/vps.md](docs/deploy/vps.md). Production refuses fake AI mode and needs a real email provider; the deploy package closes sign-up by default.
 
 ## Repository layout
 
@@ -207,10 +220,11 @@ packages/
   storage/        Private object storage: workspace-scoped keys, short-lived signed URLs
   ui/             Shared React components, including the live copilot panels
 infra/            Database and object-storage bootstrap, CI licence check
-docs/             Product spec, architecture decisions, Kiro dev log, hackathon rules
+evals/            AI evaluation datasets, baselines and runner
+docs/             Product spec, architecture decisions, deploy guide, Kiro dev log, hackathon rules
 tests/e2e/        Playwright smoke, keyboard and visual checks
 .github/          CI workflow
-.kiro/            Kiro specs, steering and hooks
+.kiro/            Kiro specs, steering, hooks, MCP settings and Crew briefs
 ```
 
 ## Security and privacy
@@ -224,16 +238,16 @@ tests/e2e/        Playwright smoke, keyboard and visual checks
 
 ## Roadmap
 
-| Phase                          | Status          |
-| ------------------------------ | --------------- |
-| 0 · Foundation                 | ✅ Done         |
-| 1a · AI engine                 | ✅ Done         |
-| 1 · Roles & candidates         | ✅ Done         |
-| 2 · Interview preparation      | ✅ Done         |
-| 3 · Desktop app & live copilot | 🔧 Final checks |
-| 4 · Ratings & reports          | 🎨 UI ready     |
-| 5 · Comparison & selection     | Planned         |
-| 6 · Hardening & demo           | Planned         |
+| Phase                          | Status                                                |
+| ------------------------------ | ----------------------------------------------------- |
+| 0 · Foundation                 | ✅ Done                                               |
+| 1a · AI engine                 | ✅ Done                                               |
+| 1 · Roles & candidates         | ✅ Done                                               |
+| 2 · Interview preparation      | ✅ Done                                               |
+| 3 · Desktop app & live copilot | ✅ Built · 🔧 production run and installer check left |
+| 4 · Ratings & reports          | ✅ Done                                               |
+| 5 · Comparison & selection     | ✅ Comparison · Planned: decisions with reasons       |
+| 6 · Hardening & demo           | 🔧 In progress                                        |
 
 Full plan and exit gates: [product spec §12](docs/product/spec.md).
 
