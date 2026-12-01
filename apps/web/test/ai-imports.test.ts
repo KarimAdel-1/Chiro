@@ -21,7 +21,8 @@ const ALLOWED = new Set([
  * lazily (`await import`), so no other page or route pays for it.
  */
 const LAZY_ONLY: Record<string, RegExp> = {
-  "@ii/ai/assistant": /[\\/]api[\\/]v1[\\/]workspaces[\\/]\[workspaceId\][\\/]assistant[\\/]route\.ts$/,
+  "@ii/ai/assistant":
+    /[\\/]api[\\/]v1[\\/]workspaces[\\/]\[workspaceId\][\\/]assistant[\\/]route\.ts$/,
 };
 
 async function files(dir: string): Promise<string[]> {

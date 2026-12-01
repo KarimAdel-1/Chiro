@@ -55,7 +55,10 @@ describe("mintTranscriptionSecret", () => {
     const transcription = (b: Record<string, unknown>) =>
       (b as { session: { audio: { input: { transcription: Record<string, unknown> } } } }).session
         .audio.input.transcription;
-    expect(transcription(bodies[0]!)).toMatchObject({ model: "gpt-live-transcribe", delay: "minimal" });
+    expect(transcription(bodies[0]!)).toMatchObject({
+      model: "gpt-live-transcribe",
+      delay: "minimal",
+    });
     expect(transcription(bodies[1]!)).not.toHaveProperty("delay");
   });
 

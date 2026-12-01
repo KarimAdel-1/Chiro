@@ -341,8 +341,11 @@ export function InterviewReportPdf({ m }: { m: ReportPdfModel }) {
 
         <View style={s.footerLine} fixed />
         <Text style={s.footerText} fixed>
-          {m.approvedBy ? `Approved by ${m.approvedBy} · ` : "AI report, not reviewed by a person yet · "}Report version {m.version} · Written
-          by AI from the interview; ratings confirmed by the interviewer
+          {m.approvedBy
+            ? `Approved by ${m.approvedBy} · `
+            : "AI report, not reviewed by a person yet · "}
+          Report version {m.version} · Written by AI from the interview; ratings confirmed by the
+          interviewer
         </Text>
       </Page>
     </Document>

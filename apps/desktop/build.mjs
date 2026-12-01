@@ -112,10 +112,7 @@ await writeFile(join(out, "renderer", "styles.css"), css.css);
 await copyFile(join(src, "renderer", "index.html"), join(out, "renderer", "index.html"));
 for (const f of ["index.html", "tap-worklet.js"])
   await copyFile(join(src, "capture", f), join(out, "renderer", "capture", f));
-await copyFile(
-  join(web, "src", "assets", "chiro-mark-128.png"),
-  join(out, "renderer", "mark.png"),
-);
+await copyFile(join(web, "src", "assets", "chiro-mark-128.png"), join(out, "renderer", "mark.png"));
 await copyFile(
   join(web, "node_modules", "geist", "dist", "fonts", "geist-sans", "Geist-Variable.woff2"),
   join(out, "renderer", "fonts", "Geist-Variable.woff2"),

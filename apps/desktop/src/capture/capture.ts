@@ -254,8 +254,7 @@ async function restart() {
 }
 
 window.chiroCapture.onCommand((cmd) => {
-  if (cmd.type === "start")
-    void start(cmd).catch(() => window.chiroCapture.failed("audio_failed"));
+  if (cmd.type === "start") void start(cmd).catch(() => window.chiroCapture.failed("audio_failed"));
   else if (cmd.type === "stop") void stop().then(() => window.chiroCapture.stopped());
   else if (cmd.type === "restart")
     void restart().catch(() => window.chiroCapture.failed("audio_failed"));

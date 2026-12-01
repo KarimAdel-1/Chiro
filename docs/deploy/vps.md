@@ -13,10 +13,10 @@ One Linux server runs everything with Docker Compose. Caddy gets HTTPS certifica
 
 Point two records at the server's IP address (replace `chiro.example.com` with your domain):
 
-| Type | Name | Value |
-|---|---|---|
-| A | `chiro.example.com` | server IP |
-| A | `files.chiro.example.com` | server IP |
+| Type | Name                      | Value     |
+| ---- | ------------------------- | --------- |
+| A    | `chiro.example.com`       | server IP |
+| A    | `files.chiro.example.com` | server IP |
 
 `files.` serves the signed upload and download links for recordings and CVs. Wait until both names resolve (`ping chiro.example.com`) before step 4, or the certificates fail.
 
@@ -101,13 +101,13 @@ Every night this saves a database dump and the file store in `infra/deploy/backu
 
 ## Troubleshooting
 
-| Symptom | Check |
-|---|---|
+| Symptom                                     | Check                                                                              |
+| ------------------------------------------- | ---------------------------------------------------------------------------------- |
 | The browser says the certificate is invalid | DNS for both names points at this server; ports 80 and 443 are open; `logs caddy`. |
-| `init` failed | `logs init`. Usually a missing value in `.env.production`. |
-| The web app restarts | `logs web`. A missing required setting is named in the log. |
-| The practice mic says AI isn't configured | `STT_MODEL_REALTIME` and `OPENAI_API_KEY` are set; restart. |
-| The live copilot never connects | `logs realtime`; the page must be opened over `https://` on the same domain. |
-| The desktop app can't upload a recording | `files.<domain>` resolves and has a certificate (`logs caddy`). |
+| `init` failed                               | `logs init`. Usually a missing value in `.env.production`.                         |
+| The web app restarts                        | `logs web`. A missing required setting is named in the log.                        |
+| The practice mic says AI isn't configured   | `STT_MODEL_REALTIME` and `OPENAI_API_KEY` are set; restart.                        |
+| The live copilot never connects             | `logs realtime`; the page must be opened over `https://` on the same domain.       |
+| The desktop app can't upload a recording    | `files.<domain>` resolves and has a certificate (`logs caddy`).                    |
 
 Don't change `POSTGRES_PASSWORD` after the first start: the database keeps the first one. The app passwords (`APP_USER_PASSWORD`, `APP_MIGRATOR_PASSWORD`) are set again on every start, so changing them is fine. To start over completely, run `down -v` with the same `-f` and `--env-file` options. That deletes all data.

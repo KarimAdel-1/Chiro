@@ -334,9 +334,9 @@ export function Setup({
         <Panel className="p-5 sm:p-6" label="Screen sharing">
           <PanelHeader title="Screen sharing" />
           <p className="mt-3 text-[13px] leading-relaxed text-muted">
-            On this computer Chiro can&apos;t hide its window from screen sharing. If you share
-            your whole screen during the interview, the candidate may see the copilot. Share a
-            single window instead.
+            On this computer Chiro can&apos;t hide its window from screen sharing. If you share your
+            whole screen during the interview, the candidate may see the copilot. Share a single
+            window instead.
           </p>
           <label className="mt-4 flex items-start gap-3 text-[13px]">
             <input

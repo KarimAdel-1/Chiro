@@ -364,11 +364,11 @@ Billing and credits (Stripe), customer API keys, webhooks, feature flags, agent 
 - `gpt-live-transcribe` streams words while the person speaks, and its `delay` setting (`minimal`, `low`, `medium`, `high`, `xhigh`) trades how soon words appear against how much audio the model hears first. Chiro never set it.
 - Measured on 30 Nov 2026: the same 7.5 s answer streamed in real time in 100 ms slices, as the desktop app sends it.
 
-| `delay` | first word after speech starts | last live word after speech ends | final after commit |
-| --- | --- | --- | --- |
-| provider default | 1,231 ms | 797 ms | 648 ms |
-| `low` | 1,010 ms | 619 ms | 662 ms |
-| `minimal` | 500 ms | 167 ms | 504 ms |
+| `delay`          | first word after speech starts | last live word after speech ends | final after commit |
+| ---------------- | ------------------------------ | -------------------------------- | ------------------ |
+| provider default | 1,231 ms                       | 797 ms                           | 648 ms             |
+| `low`            | 1,010 ms                       | 619 ms                           | 662 ms             |
+| `minimal`        | 500 ms                         | 167 ms                           | 504 ms             |
 
 The text was identical across the three settings.
 

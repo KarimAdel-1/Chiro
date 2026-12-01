@@ -71,7 +71,11 @@ describe("ChannelStt start", () => {
     const p = await provider(() => {});
     server!.on("connection", () => opened++);
     const stt = new ChannelStt({
-      mint: async () => ({ token: "ek_live", expiresAt: new Date(Date.now() + 600_000), mode: "live" }),
+      mint: async () => ({
+        token: "ek_live",
+        expiresAt: new Date(Date.now() + 600_000),
+        mode: "live",
+      }),
       fixtureLines: [],
       providerUrl: p.url,
       events: { onPartial: () => {}, onFinal: () => {}, onError: () => {}, onState: () => {} },
@@ -84,7 +88,11 @@ describe("ChannelStt start", () => {
 
   it("doesn't hold capture up when the provider can't be reached", async () => {
     const stt = new ChannelStt({
-      mint: async () => ({ token: "ek_live", expiresAt: new Date(Date.now() + 600_000), mode: "live" }),
+      mint: async () => ({
+        token: "ek_live",
+        expiresAt: new Date(Date.now() + 600_000),
+        mode: "live",
+      }),
       fixtureLines: [],
       providerUrl: "ws://127.0.0.1:9/closed",
       events: { onPartial: () => {}, onFinal: () => {}, onError: () => {}, onState: () => {} },
