@@ -1,8 +1,20 @@
 # Kiro dev log
 
-Evidence of how Kiro was used to build Kivra (Kiroween 2026). One entry per meaningful step:
+Evidence of how Kiro was used to build Chiro (Kiroween 2026; earlier names: Kivra, Kiviro). One entry per meaningful step:
 what was asked, which Kiro feature (spec, steering, hook, MCP, PBT, custom agent, Crew, power,
 IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots go in `media/`.
+
+## Work done outside Kiro
+
+Everything else in this log was built with Kiro. This work was not, and the dated entries below mark it "Done outside Kiro" too:
+
+- **Before Kiro credits were available:** the first commit (11 Nov 2026, 279 files) with the public website, the first `/app` screens, and spec 01 tasks 1 to 7 (monorepo, local infrastructure, database and row-level security, authentication, permissions, workspaces and members, the tenant isolation suite). Kiro's entries start at spec 01 task 8.
+- **Renaming the product to Chiro** (29 Nov 2026).
+- **The pixel-bat logo and the light Kiroween touches** (29 Nov 2026).
+- **Testing with real interview recordings and browser checks** (from 29 Nov 2026).
+- **Fixing the bugs those runs and the CI runs turned up** (29 Nov to 2 Dec 2026).
+- **Adding the interface languages** (Arabic, French, German and Spanish beside English, with right-to-left layout for Arabic).
+- **Deploying the app** to a server at chiro.cam (1 to 2 Dec 2026).
 
 ## Entries
 
@@ -1068,3 +1080,18 @@ IDE/CLI/Web), what came out, what went wrong, and what we learned. Screenshots g
   - Desktop: the app registers `chiro://` with its own folder in development (8c012db), comes to the front when the browser opens an interview (275709a), and waits up to 4 s for the transcription socket before it starts capturing, so the live words don't fall behind (29a04ac). With these, a measured live session showed each finished line about 1.1 s after the speaker paused, half a second of which is the pause itself.
   - Tests: the fake call audio stays in step with the fake microphone in end-to-end runs (742a396).
 - **Verification:** unit and integration tests of the changed packages: desktop 60, worker 28 unit and 41 integration, AI 296, validation 68; typecheck clean for each.
+
+### 2026-12-01 to 12-02 · CI fixes, a live server at chiro.cam and the judge workspace
+
+- **Asked:** fix the four failing GitHub Actions jobs (lint, integration tests, and the AI-off and fake-AI browser tests), then put the app on a server for the judges.
+- **Done outside Kiro:** the whole entry: the fixes below, the local runs of every CI job, and the deployment.
+- **What came out:**
+  - A real race in practice interviews: a second question sent while the first answer was still being spoken could be answered before that answer was stored. Answers now run one at a time (315ab04), with a test that reproduces it.
+  - The fake AI provider didn't cover the exchanges and competencies agents added on 29 Nov, so fake mode couldn't draft a review; it does now, and the recorded eval fixtures match the current agent versions (e23abd2).
+  - Dates rendered differently on the server and in the browser, which caused a hydration error that rebuilt the page and could clear the invite form; all client dates now go through one hook (1571c06).
+  - Ending a practice queued its review only when a real API key was set, so in fake mode the review waited for the 5-minute sweep; it is queued at once now (a9f570d).
+  - The finished sample interview is now the same one on every new database (f4cd397), and the main judge workspace gets the two finished sample reports too (745e9ce). Lint errors (ecdadb8) and tests that no longer matched ADR-030, ADR-032 and decisions D38 and D39 were brought up to date (24e6007), including isolation coverage for the Ask Copilot route.
+  - The macOS desktop build stopped at `pnpm install` because one install script wasn't allowed (8d0a56e).
+  - Server: a Hetzner CX23 (2 vCPU, 4 GB RAM, 4 GB swap) behind Caddy at https://chiro.cam, email through Resend, sign-ups closed, demo logins for the judges, a nightly backup. First start failed because `setup.sh` made `s3.json` readable only by root while the file store runs as another user; fixed (aa25a34).
+- **What went wrong and how it was fixed:** the first local browser runs timed out because three leftover background workers were sharing the machine's last free memory; stopping them and lengthening the limits locally (not in the repository) made the runs reliable.
+- **Verification:** AI-off browser tests (smoke, keyboard, roles and candidates, interview prep): 7 passed; fake-AI browser tests (practice, review): 2 passed; `pnpm lint`, `pnpm typecheck` and `pnpm format:check` clean. On the live server: health 200, valid certificate, judge and evaluator sign-in 200, wrong password 401, `/dev/outbox` 404.
