@@ -13,7 +13,7 @@ Chiro prepares every interview from the CV and the role, suggests the next best 
 [![Built with Kiro](https://img.shields.io/badge/built%20with-Kiro-ff5fae.svg)](https://kiro.dev)
 ![Node 24](https://img.shields.io/badge/node-24-0d0d10.svg)
 
-[Product spec](docs/product/spec.md) · [Architecture decisions](docs/architecture/decisions.md) · [Kiro specs](.kiro/specs/) · [Kiro dev log](docs/kiro/dev-log.md)
+**[Live app: chiro.cam](https://chiro.cam)** · [Product spec](docs/product/spec.md) · [Architecture decisions](docs/architecture/decisions.md) · [Kiro specs](.kiro/specs/) · [Kiro dev log](docs/kiro/dev-log.md)
 
 </div>
 
@@ -238,16 +238,16 @@ tests/e2e/        Playwright smoke, keyboard and visual checks
 
 ## Roadmap
 
-| Phase                          | Status                                                |
-| ------------------------------ | ----------------------------------------------------- |
-| 0 · Foundation                 | ✅ Done                                               |
-| 1a · AI engine                 | ✅ Done                                               |
-| 1 · Roles & candidates         | ✅ Done                                               |
-| 2 · Interview preparation      | ✅ Done                                               |
-| 3 · Desktop app & live copilot | ✅ Built · 🔧 production run and installer check left |
-| 4 · Ratings & reports          | ✅ Done                                               |
-| 5 · Comparison & selection     | ✅ Comparison · Planned: decisions with reasons       |
-| 6 · Hardening & demo           | 🔧 In progress                                        |
+| Phase                          | Status                                          |
+| ------------------------------ | ----------------------------------------------- |
+| 0 · Foundation                 | ✅ Done                                         |
+| 1a · AI engine                 | ✅ Done                                         |
+| 1 · Roles & candidates         | ✅ Done                                         |
+| 2 · Interview preparation      | ✅ Done                                         |
+| 3 · Desktop app & live copilot | ✅ Built and deployed · 🔧 installer check left |
+| 4 · Ratings & reports          | ✅ Done                                         |
+| 5 · Comparison & selection     | ✅ Comparison · Planned: decisions with reasons |
+| 6 · Hardening & demo           | 🔧 In progress                                  |
 
 Full plan and exit gates: [product spec §12](docs/product/spec.md).
 

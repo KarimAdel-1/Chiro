@@ -1,4 +1,4 @@
-// Writes the spike's fixture audio with OpenAI text-to-speech (natural voices, ChatGPT-voice
+// Writes the spike's fixture audio with OpenAI text-to-speech (natural voices, assistant-voice
 // quality). PAID (a few cents; owner asked for realistic audio, 17 Nov 2026). Needs --live.
 //   fixtures/candidate.wav     candidate turns only, 2.5 s of silence after each
 //   fixtures/interviewer.wav   interviewer turns only

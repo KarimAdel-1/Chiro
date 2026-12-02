@@ -489,7 +489,7 @@ Everything else in this log was built with Kiro. This work was not, and the date
 ### 2026-11-17 · Spec 06 task 1: capture and latency spike; the latency budget failed as designed
 
 - **Kiro features:** spec-driven execution (the paid spike, owner-approved, is the spec's own task 1); the findings went into ADR-level decisions (D8/D14/D27–D29 revised) and into steering `ai-sdk.md` (the exact realtime-transcription calls, so later code never guesses them); the latency budget honestly reported as failed, which is what the task's stop rule asked for.
-- **Asked:** run the whole of task 1, with the paid run approved; then "the audio should be more realistic, something like chatgpt voice" (fixtures regenerated with OpenAI TTS, `cedar` and `marin`), and the practice page and the desktop app must share the dashboard UI (D30).
+- **Asked:** run the whole of task 1, with the paid run approved; then "the audio should be more realistic, something like a natural assistant voice" (fixtures regenerated with OpenAI TTS, `cedar` and `marin`), and the practice page and the desktop app must share the dashboard UI (D30).
 - **What came out:** `spikes/desktop-capture/` (its own pnpm root, outside the workspace, nothing imports it): an Electron 45 app for capture and content protection, a "generic call window" that plays the candidate from a separate process, a latency script and four probes. The exact realtime-transcription calls (client secret, Node and browser connections, events, speaker labels) are now in `ai-sdk.md`.
 - **Findings:**
   - Loopback and mic capture work as two channels on Windows 11 build 26300; content protection hides the live window from a screen capture (100 % → 0 % of its pixels), and a self-check can tell.
