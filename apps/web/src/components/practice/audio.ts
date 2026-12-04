@@ -11,6 +11,8 @@
  * The microphone audio is never recorded or stored.
  */
 
+import { VOICE_RATE, adpcmDecode } from "@ii/shared/voice-codec";
+
 const RATE = 24_000;
 
 export class PcmPlayer {
@@ -29,15 +31,25 @@ export class PcmPlayer {
     this.context();
   }
 
-  play(turnSeq: number, base64: string) {
+  /** One part of the candidate's voice: 24 kHz PCM, or a coded 16 kHz part ("adpcm16"). */
+  play(turnSeq: number, base64: string, codec?: "adpcm16") {
     const ctx = this.context();
     const bin = atob(base64);
-    const n = Math.floor(bin.length / 2);
-    const buf = ctx.createBuffer(1, n, RATE);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) {
-      const v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8);
-      ch[i] = (v >= 0x8000 ? v - 0x10000 : v) / 0x8000;
+    let buf: AudioBuffer;
+    if (codec === "adpcm16") {
+      const samples = adpcmDecode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+      if (!samples.length) return;
+      buf = ctx.createBuffer(1, samples.length, VOICE_RATE);
+      buf.getChannelData(0).set(samples);
+    } else {
+      const n = Math.floor(bin.length / 2);
+      if (!n) return;
+      buf = ctx.createBuffer(1, n, RATE);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) {
+        const v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8);
+        ch[i] = (v >= 0x8000 ? v - 0x10000 : v) / 0x8000;
+      }
     }
     const src = ctx.createBufferSource();
     src.buffer = buf;

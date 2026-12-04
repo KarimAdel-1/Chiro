@@ -188,7 +188,7 @@ export function PracticeLive({
           armWatchdog(m.turnSeq);
           return;
         case "practice.audio":
-          player.current.play(m.turnSeq, m.data);
+          player.current.play(m.turnSeq, m.data, m.codec);
           armWatchdog(m.turnSeq);
           return;
         case "practice.audio_end": {

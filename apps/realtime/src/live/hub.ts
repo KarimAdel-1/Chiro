@@ -55,6 +55,7 @@ import {
   type Role,
 } from "@ii/shared";
 import type { ClientMessage, CoverageItem, ServerMessage, SuggestionOut } from "@ii/validation";
+import { encodeVoicePart } from "@ii/shared/voice-codec";
 import type { Logger } from "pino";
 import { loadPack, loadStaticContext, speakerRole, type StaticContext } from "./context";
 import { GenerationSlot } from "./generation";
@@ -986,7 +987,10 @@ export class LiveSession {
     } else this.practice.waiting = { turnSeq, segmentIds: [segment.id] };
   }
 
-  /** Stream speech as base64 PCM parts of at most 48 KiB; 0 when speech is off or fails. */
+  /**
+   * Stream speech in parts of half a second, each coded to a sixth of its PCM size
+   * (`@ii/shared/voice-codec`) so it keeps up on a slow connection; 0 when speech is off or fails.
+   */
   private async speak(text: string, turnSeq: number): Promise<number> {
     const ai = this.hub.opts.ai;
     if (!ai || !this.run || !this.hub.opts.speechReady) {
@@ -1003,7 +1007,14 @@ export class LiveSession {
       const buf = Buffer.concat(
         pending.map((p) => Buffer.from(p.buffer, p.byteOffset, p.byteLength)),
       );
-      this.send({ type: "practice.audio", turnSeq, part: part++, data: buf.toString("base64") });
+      const coded = Buffer.from(encodeVoicePart(buf));
+      this.send({
+        type: "practice.audio",
+        turnSeq,
+        part: part++,
+        data: coded.toString("base64"),
+        codec: "adpcm16",
+      });
       pending = [];
       pendingBytes = 0;
     };
@@ -1027,7 +1038,8 @@ export class LiveSession {
         total += chunk.byteLength;
         pending.push(chunk);
         pendingBytes += chunk.byteLength;
-        if (pendingBytes >= 48 * 1024) flush();
+        // Half a second: playback starts sooner, and each part stays small on a slow link.
+        if (pendingBytes >= 24 * 1024) flush();
       }
       flush();
     } catch (e) {

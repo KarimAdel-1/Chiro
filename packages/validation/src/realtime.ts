@@ -186,7 +186,9 @@ export const ServerMessage = z.discriminatedUnion("type", [
     type: z.literal("practice.audio"),
     turnSeq: z.int().min(0),
     part: z.int().min(0),
-    data: z.string().max(65_536), // base64 of ≤ 48 KiB of PCM
+    data: z.string().max(65_536), // base64 of ≤ 48 KiB of PCM, or of one coded part
+    /** "adpcm16": 16 kHz IMA ADPCM (`@ii/shared/voice-codec`); absent: 24 kHz PCM. */
+    codec: z.literal("adpcm16").optional(),
   }),
   z.strictObject({
     type: z.literal("practice.audio_end"),
