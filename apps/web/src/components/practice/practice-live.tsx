@@ -107,6 +107,43 @@ export function PracticeLive({
 
   /** Term explanations waiting for their `term.explanation` (Req 22). */
   const terms = useRef(new Map<string, (text: string | null) => void>());
+
+  /**
+   * The end of the candidate's turn: mic back on, copilot told. Runs once per turn, from
+   * `practice.audio_end` or from the watchdog below, whichever comes first.
+   */
+  const finished = useRef(new Set<number>());
+  const watchdog = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const finishTurn = useCallback((turnSeq: number) => {
+    clearTimeout(watchdog.current.get(turnSeq));
+    watchdog.current.delete(turnSeq);
+    if (finished.current.has(turnSeq)) return;
+    finished.current.add(turnSeq);
+    setSpeaking(false);
+    stt.current?.setMuted(false);
+    setLines((cur) => cur.map((l) => (l.id === `live-${turnSeq}` ? { ...l, live: false } : l)));
+    send.current({ type: "practice.playback_done", turnSeq });
+  }, []);
+  /**
+   * A dropped connection can lose the rest of the voice and its `audio_end`, which left the room
+   * stuck on "answering" with the mic paused. With no audio for 10 s past what's already queued
+   * to play, the turn ends anyway.
+   */
+  const armWatchdog = useCallback(
+    (turnSeq: number) => {
+      clearTimeout(watchdog.current.get(turnSeq));
+      const ms = player.current.remainingMs(turnSeq) + 10_000;
+      watchdog.current.set(
+        turnSeq,
+        setTimeout(() => finishTurn(turnSeq), ms),
+      );
+    },
+    [finishTurn],
+  );
+  useEffect(() => {
+    const timers = watchdog.current;
+    return () => timers.forEach((t) => clearTimeout(t));
+  }, []);
   const onMessage = useCallback(
     (m: ServerMessage) => {
       switch (m.type) {
@@ -148,20 +185,16 @@ export function PracticeLive({
               note: m.scripted ? t("scripted") : undefined,
             },
           ]);
+          armWatchdog(m.turnSeq);
           return;
         case "practice.audio":
           player.current.play(m.turnSeq, m.data);
+          armWatchdog(m.turnSeq);
           return;
         case "practice.audio_end": {
+          clearTimeout(watchdog.current.get(m.turnSeq));
           const wait = m.durationMs > 0 ? player.current.remainingMs(m.turnSeq) : 0;
-          setTimeout(() => {
-            setSpeaking(false);
-            stt.current?.setMuted(false);
-            setLines((cur) =>
-              cur.map((l) => (l.id === `live-${m.turnSeq}` ? { ...l, live: false } : l)),
-            );
-            send.current({ type: "practice.playback_done", turnSeq: m.turnSeq });
-          }, wait + 150);
+          setTimeout(() => finishTurn(m.turnSeq), wait + 150);
           return;
         }
         case "suggestions.update":
@@ -194,7 +227,7 @@ export function PracticeLive({
           return;
       }
     },
-    [initial.persona.name, you, elapsed, t],
+    [initial.persona.name, you, elapsed, t, armWatchdog, finishTurn],
   );
 
   const socket = useLiveSocket({
