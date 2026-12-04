@@ -90,9 +90,13 @@ export function PracticeLive({
   const stt = useRef<BrowserStt | null>(null);
   const seq = useRef(0);
   const startedAt = useMemo(() => Date.parse(initial.startedAt), [initial.startedAt]);
-  const [now, setNow] = useState(() => Date.now());
+  // Starts at the session's start, not Date.now(): the server renders this page too, and a clock
+  // read on each side differs by the time it takes to load (a hydration mismatch). The real time
+  // follows straight after hydration.
+  const [now, setNow] = useState(startedAt);
 
   useEffect(() => {
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
