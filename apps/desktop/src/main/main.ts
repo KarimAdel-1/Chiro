@@ -237,12 +237,13 @@ const uploader = new Uploader({
   api: controller.api,
   put: async (url, body) => {
     // Straight to storage with the signed type and length; no token goes with it.
+    // A dropped connection is status 0: the uploader waits and tries again instead of failing.
     const res = await fetch(url, {
       method: "PUT",
       headers: { "content-type": "audio/webm", "content-length": String(body.byteLength) },
       body: new Uint8Array(body),
-    });
-    return { ok: res.ok, status: res.status };
+    }).catch(() => null);
+    return res ? { ok: res.ok, status: res.status } : { ok: false, status: 0 };
   },
   receiptsDir: RECEIPTS_DIR,
   onProgress: (p) => send("event:upload", p),

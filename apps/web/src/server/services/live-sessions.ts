@@ -533,7 +533,18 @@ export async function chunkUrls(
 ): Promise<ChunkUrlsResponse> {
   const s = await requireRunnable(scope, sessionId);
   if (!s.recordingEnabled) throw errors.recordingOff();
-  if (s.status === "completed") throw errors.sessionStateInvalid();
+  if (s.status === "completed") {
+    // A retry after the upload already finished (a slow link can outlast the server's check):
+    // every chunk is stored and verified with the same hash, so say so instead of refusing.
+    const done = (await listMediaAssets(scope, s.id)).find((a) => a.channel === channel);
+    const have = new Map(done ? (await listChunks(scope, done.id)).map((c) => [c.idx, c]) : []);
+    const allStored = body.chunks.every((c) => {
+      const r = have.get(c.idx);
+      return !!r?.verifiedAt && r.sha256 === c.sha256 && r.sizeBytes === c.sizeBytes;
+    });
+    if (!allStored) throw errors.sessionStateInvalid();
+    return { chunks: body.chunks.map((c) => ({ idx: c.idx, state: "stored" as const })) };
+  }
   rateLimit(`chunks:${s.id}`, 20, 1_000);
   const prefix = await mediaPrefix(scope, s, channel);
   const asset = await ensureMediaAsset(scope, s.id, channel, `${prefix}/full`);
@@ -576,8 +587,11 @@ export async function mediaState(
     return { channel, uploadStatus: "uploading", verified: 0, missing: [], manifestSha256: null };
   const chunks = await listChunks(scope, asset.id);
   const have = new Set(chunks.map((c) => c.idx));
+  // A chunk that isn't verified yet is missing only once `media.finalize` has looked for it:
+  // before that it is just waiting to be checked, and listing it makes the app send it again.
+  const checked = asset.finalizeAttempts > 0;
   const missing = [
-    ...chunks.filter((c) => !c.verifiedAt).map((c) => c.idx),
+    ...(checked ? chunks.filter((c) => !c.verifiedAt).map((c) => c.idx) : []),
     ...Array.from({ length: asset.chunkCount ?? 0 }, (_, i) => i).filter((i) => !have.has(i)),
   ];
   return {

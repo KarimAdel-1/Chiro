@@ -6,6 +6,8 @@ import {
   createDatabase,
   insertWorkflowRun,
   listMediaAssets,
+  markChunkVerified,
+  transitionSession,
   updateMediaAsset,
   withWorkspace,
   schema,
@@ -29,6 +31,7 @@ import * as transcriptRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions
 import * as playbackRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/playback-url/route";
 import * as chunksRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/media/[channel]/chunks/route";
 import * as completeRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/media/[channel]/complete/route";
+import * as mediaRoute from "@/app/api/v1/workspaces/[workspaceId]/sessions/[sessionId]/media/[channel]/route";
 import { call, makeWorkspace, type WorkspaceFixture } from "./helpers";
 import { makeCandidate, makeRole, scheduleAs } from "./interview-fixtures";
 
@@ -533,6 +536,51 @@ describe("playback (Req 27)", () => {
       expect(t.body.transcript.channels).toContainEqual(
         expect.objectContaining({ channel: "mic", state: "ready" }),
       );
+    },
+  );
+});
+
+describe("upload retries on a slow link", () => {
+  it.skipIf(!storageConfig)(
+    "lists a chunk as missing only after the check, and confirms a finished upload on retry",
+    async () => {
+      const p = { as: W.members.interviewer, params: { ...ws(), sessionId, channel: "mic" } };
+      const sys = { workspaceId: W.id, userId: null };
+      const asset = (await withWorkspace(app.db, sys, (sc) => listMediaAssets(sc, sessionId))).find(
+        (a) => a.channel === "mic",
+      )!;
+      const chunk = {
+        idx: 0,
+        sizeBytes: 7,
+        sha256: createHash("sha256").update("chunk-0").digest("hex"),
+      };
+      // Not checked yet: nothing to send again.
+      expect((await call(mediaRoute.GET, p)).body.missing).toEqual([]);
+      // The check ran and didn't find it: now it's missing.
+      await withWorkspace(app.db, sys, (sc) =>
+        updateMediaAsset(sc, asset.id, { bumpAttempts: true }),
+      );
+      expect((await call(mediaRoute.GET, p)).body.missing).toEqual([0]);
+
+      // The upload finished and the session completed while the app was still retrying.
+      await withWorkspace(app.db, sys, async (sc) => {
+        await markChunkVerified(sc, asset.id, 0);
+        await transitionSession(sc, sessionId, "completed");
+      });
+      const again = await call(chunksRoute.POST, {
+        ...p,
+        method: "POST",
+        body: { chunks: [chunk] },
+      });
+      expect(again.status).toBe(200);
+      expect(again.body.chunks).toEqual([{ idx: 0, state: "stored" }]);
+      // Anything else is still refused once the session is completed.
+      const other = await call(chunksRoute.POST, {
+        ...p,
+        method: "POST",
+        body: { chunks: [{ ...chunk, sha256: "c".repeat(64) }] },
+      });
+      expect(other.body.error.code).toBe("SESSION_STATE_INVALID");
     },
   );
 });
