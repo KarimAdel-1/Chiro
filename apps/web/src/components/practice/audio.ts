@@ -102,6 +102,8 @@ export class BrowserStt {
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: {
+          // The system's default microphone, where the browser offers it (Chrome, Edge).
+          deviceId: { ideal: "default" },
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true,
