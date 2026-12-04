@@ -255,9 +255,13 @@ export function PracticeLive({
       setMic("demo");
       return;
     }
+    // The microphone's times count from when it was turned on; the transcript counts from the
+    // start of the practice. Without this, the candidate's replies looked up to minutes late.
+    let offsetMs = 0;
     const s = new BrowserStt({
       onPartial: setPartial,
-      onFinal: (seg) => {
+      onFinal: (raw) => {
+        const seg = { ...raw, startMs: raw.startMs + offsetMs, endMs: raw.endMs + offsetMs };
         socket.send({
           type: "segment.final",
           seq: seq.current++,
@@ -287,6 +291,8 @@ export function PracticeLive({
     });
     stt.current = s;
     await s.start(res.data.token);
+    // `start` sets its clock just before it resolves.
+    offsetMs = Math.max(0, Date.now() - startedAt);
     if (stt.current === s) setMic((m) => (m === "starting" ? "on" : m));
   };
 
