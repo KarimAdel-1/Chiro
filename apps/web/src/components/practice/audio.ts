@@ -139,7 +139,15 @@ export class BrowserStt {
   }
 
   private onAudio(frame: Float32Array) {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    if (!this.ws) return;
+    if (this.ws.readyState !== WebSocket.OPEN) {
+      // Keep what's said while the connection opens; the first flush after it opens sends it.
+      if (this.ws.readyState === WebSocket.CONNECTING && !this.muted) {
+        this.pending.push(frame);
+        this.pendingLen += frame.length;
+      }
+      return;
+    }
     let sum = 0;
     for (const v of frame) sum += v * v;
     const db = 20 * Math.log10(Math.sqrt(sum / frame.length) + 1e-9);

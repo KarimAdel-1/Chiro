@@ -33,6 +33,14 @@ test("@fake practice interview: answers, suggestions, coverage, clash, keys, ter
   await page.getByRole("button", { name: "Start practice" }).click();
   await page.waitForURL(/interviews\/practice\/[0-9a-f-]{36}$/, { timeout: 120_000 });
   await expect(page.getByText("Practice in progress").first()).toBeVisible({ timeout: 60_000 });
+  // The room must allow the microphone when reached from the setup page, without a reload.
+  expect(
+    await page.evaluate(() =>
+      (
+        document as Document & { featurePolicy?: { allowsFeature(name: string): boolean } }
+      ).featurePolicy?.allowsFeature("microphone"),
+    ),
+  ).not.toBe(false);
 
   const ask = async (q: string) => {
     const box = page.locator("#practice-question:visible").first();

@@ -3,7 +3,6 @@
 import { PersonaCard } from "@ii/ui/live";
 import { PersonaCvButton } from "./persona-cv";
 import type { PersonaView, WeakSpot } from "@ii/validation";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { api } from "@/lib/api-client";
@@ -37,7 +36,6 @@ export function PracticeSetup({
   available: boolean;
 }) {
   const t = useTranslations("practice");
-  const router = useRouter();
   const [roleId, setRoleId] = useState(roles[0]?.id ?? "");
   const role = useMemo(() => roles.find((r) => r.id === roleId), [roles, roleId]);
   const [personaId, setPersonaId] = useState(role?.personas[0]?.id ?? "");
@@ -74,7 +72,9 @@ export function PracticeSetup({
       },
     );
     if (res.ok) {
-      router.push(`/app/${slug}/interviews/practice/${res.data.session.id}`);
+      // A full page load, not router.push: only the practice room's own response allows the
+      // microphone (Permissions-Policy), and a client-side navigation keeps the old page's policy.
+      window.location.assign(`/app/${slug}/interviews/practice/${res.data.session.id}`);
       return;
     }
     setError(res.error.message);

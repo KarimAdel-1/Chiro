@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Panel, PanelHeader, Pill } from "@/components/app/kit";
 import { LocalDateTime } from "@/components/app/local-time";
@@ -35,7 +34,9 @@ export function PracticeHistory({
           const running = s.status === "in_progress";
           return (
             <li key={s.id}>
-              <Link
+              {/* A plain link (full page load): the practice room's response allows the
+                  microphone; a client-side navigation would keep this page's policy. */}
+              <a
                 href={`/app/${slug}/interviews/practice/${s.id}`}
                 className="flex flex-wrap items-center gap-3 rounded-2xl bg-white/80 px-4 py-3 text-[13px] transition-colors hover:bg-white"
               >
@@ -59,7 +60,7 @@ export function PracticeHistory({
                 <span className="text-[12.5px] font-medium">
                   {running ? t("resume") : t("open")}
                 </span>
-              </Link>
+              </a>
             </li>
           );
         })}
