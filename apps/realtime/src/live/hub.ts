@@ -55,7 +55,7 @@ import {
   type Role,
 } from "@ii/shared";
 import type { ClientMessage, CoverageItem, ServerMessage, SuggestionOut } from "@ii/validation";
-import { encodeVoicePart } from "@ii/shared/voice-codec";
+import { VoicePacker } from "@ii/shared/voice-codec";
 import type { Logger } from "pino";
 import { loadPack, loadStaticContext, speakerRole, type StaticContext } from "./context";
 import { GenerationSlot } from "./generation";
@@ -999,24 +999,17 @@ export class LiveSession {
     }
     const rt = this.run.runtime;
     let part = 0;
-    let pending: Uint8Array[] = [];
-    let pendingBytes = 0;
     let total = 0;
-    const flush = () => {
-      if (!pendingBytes) return;
-      const buf = Buffer.concat(
-        pending.map((p) => Buffer.from(p.buffer, p.byteOffset, p.byteLength)),
-      );
-      const coded = Buffer.from(encodeVoicePart(buf));
+    const packer = new VoicePacker();
+    const send = (coded: Uint8Array | null) => {
+      if (!coded) return;
       this.send({
         type: "practice.audio",
         turnSeq,
         part: part++,
-        data: coded.toString("base64"),
+        data: Buffer.from(coded.buffer, coded.byteOffset, coded.byteLength).toString("base64"),
         codec: "adpcm16",
       });
-      pending = [];
-      pendingBytes = 0;
     };
     try {
       const it = ai.gateway.speak(
@@ -1036,12 +1029,10 @@ export class LiveSession {
       );
       for await (const chunk of it) {
         total += chunk.byteLength;
-        pending.push(chunk);
-        pendingBytes += chunk.byteLength;
-        // Half a second: playback starts sooner, and each part stays small on a slow link.
-        if (pendingBytes >= 24 * 1024) flush();
+        // Parts of half a second: playback starts sooner, and each stays small on a slow link.
+        send(packer.push(chunk));
       }
-      flush();
+      send(packer.take());
     } catch (e) {
       this.fail("speech", e);
     }

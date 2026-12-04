@@ -5,6 +5,7 @@ import {
   adpcmEncode,
   encodeVoicePart,
   resampleTo16k,
+  VoicePacker,
 } from "./voice-codec";
 
 const tone = (rate: number, hz: number, ms: number, amp = 12_000) =>
@@ -43,5 +44,31 @@ describe("voice codec", () => {
     expect(adpcmDecode(adpcmEncode(Int16Array.of(-1234)))[0]).toBeCloseTo(-1234 / 32768);
     expect(adpcmDecode(adpcmEncode(tone(VOICE_RATE, 200, 1))).length).toBeGreaterThan(0);
     expect(encodeVoicePart(new Uint8Array(3)).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("cuts odd-sized provider chunks on whole samples, so no part turns to static", () => {
+    // Speech-like audio, 3 s at 24 kHz, sent in chunks of odd sizes like the provider's.
+    const pcm = Int16Array.from({ length: 72_000 }, (_, i) =>
+      Math.round(9_000 * Math.sin(i / 7) + 3_000 * Math.sin(i / 3)),
+    );
+    const bytes = new Uint8Array(pcm.buffer);
+    const packer = new VoicePacker();
+    const parts: Uint8Array[] = [];
+    for (let o = 0, size = 1001; o < bytes.length; o += size, size = size === 1001 ? 2047 : 1001) {
+      const part = packer.push(bytes.subarray(o, o + size));
+      if (part) parts.push(part);
+    }
+    const last = packer.take();
+    if (last) parts.push(last);
+    expect(parts.length).toBeGreaterThan(3);
+    const got = parts.flatMap((p) => Array.from(adpcmDecode(p)));
+    const want = resampleTo16k(pcm);
+    let sig = 0;
+    let err = 0;
+    for (let i = 0; i < Math.min(got.length, want.length); i++) {
+      sig += want[i]! ** 2;
+      err += (got[i]! * 32768 - want[i]!) ** 2;
+    }
+    expect(10 * Math.log10(sig / err)).toBeGreaterThan(15);
   });
 });

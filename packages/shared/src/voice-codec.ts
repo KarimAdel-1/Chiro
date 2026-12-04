@@ -113,3 +113,38 @@ export function encodeVoicePart(pcmBytes: Uint8Array): Uint8Array {
   for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true);
   return adpcmEncode(resampleTo16k(samples));
 }
+
+/**
+ * Cuts the provider's PCM stream into coded parts of about `partBytes`. The provider's chunks
+ * have any byte length; a part always ends on a whole 16-bit sample and the leftover bytes start
+ * the next part (cut anywhere else, every later part was read one byte off and played as static).
+ */
+export class VoicePacker {
+  private pending: Uint8Array[] = [];
+  private pendingBytes = 0;
+
+  constructor(private readonly partBytes = 24 * 1024) {}
+
+  /** Adds a provider chunk; returns a coded part when enough has built up. */
+  push(chunk: Uint8Array): Uint8Array | null {
+    this.pending.push(chunk);
+    this.pendingBytes += chunk.byteLength;
+    return this.pendingBytes >= this.partBytes ? this.take() : null;
+  }
+
+  /** Codes what's waiting (the end of the speech); null when there's nothing to send. */
+  take(): Uint8Array | null {
+    const all = new Uint8Array(this.pendingBytes);
+    let o = 0;
+    for (const p of this.pending) {
+      all.set(p, o);
+      o += p.byteLength;
+    }
+    // Whole samples (2 bytes), in whole groups of three (the 24 → 16 kHz step is 3 : 2), so
+    // the parts join up exactly.
+    const even = all.length - (all.length % 6);
+    this.pending = even < all.length ? [all.subarray(even)] : [];
+    this.pendingBytes = all.length - even;
+    return even ? encodeVoicePart(all.subarray(0, even)) : null;
+  }
+}
